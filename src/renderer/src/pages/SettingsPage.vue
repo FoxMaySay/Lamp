@@ -1,57 +1,99 @@
 <script setup lang="ts">
 /**
- * Settings: appearance, persisted composer defaults, and runtime facts from the main process.
+ * Settings: appearance, interface language, runtime facts and the user data folder.
  *
- * Every control has a real effect (theme class, stored defaults, clipboard, shell open); there are
- * no decorative toggles.
+ * Every control has a real effect (theme class, stored locale, clipboard, shell open); there are no
+ * decorative toggles.
  */
 
 import type { ThemePreference } from '@renderer/composables/useAppearance'
+import type { AppLocale } from '@renderer/i18n'
 import Badge from '@renderer/components/ui/Badge.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
-import Field from '@renderer/components/ui/Field.vue'
 import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
-import Select from '@renderer/components/ui/Select.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
-import { usePreferences } from '@renderer/composables/usePreferences'
 import { useRuntimeInfo } from '@renderer/composables/useRuntimeInfo'
 import { useToast } from '@renderer/composables/useToast'
-import { episodeOptions, genreOptions } from '@renderer/data/demo'
-import { Check, Copy, FolderOpen, Info } from 'lucide-vue-next'
+import { locale, setLocale } from '@renderer/i18n'
+import { call } from '@renderer/lib/api'
+import { Copy, FolderOpen } from 'lucide-vue-next'
 import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const toast = useToast()
 const { mode } = useAppearance()
-const { genre, episodes } = usePreferences()
 const { info, loading, error, load } = useRuntimeInfo()
 
-const themeOptions: { value: ThemePreference, label: string }[] = [
-  { value: 'auto', label: '跟随系统' },
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
-]
+const themeOptions = computed<{ value: ThemePreference, label: string }[]>(() => [
+  {
+    value: 'auto',
+    label: t('app.topBar.themeAuto'),
+  },
+  {
+    value: 'light',
+    label: t('app.topBar.themeLight'),
+  },
+  {
+    value: 'dark',
+    label: t('app.topBar.themeDark'),
+  },
+])
 
-const genreSelect = genreOptions.map(option => ({ value: option, label: option }))
-const episodeSelect = episodeOptions.map(option => ({
-  value: String(option),
-  label: `${option} 集`,
-}))
+const localeOptions = computed<{ value: AppLocale, label: string }[]>(() => [
+  {
+    value: 'zh',
+    label: t('app.settings.language.nameZh'),
+  },
+  {
+    value: 'en',
+    label: t('app.settings.language.nameEn'),
+  },
+])
 
-const episodeModel = computed({
-  get: () => String(episodes.value),
+const localeModel = computed({
+  get: () => locale.value,
   set: (value: string) => {
-    episodes.value = Number(value)
+    setLocale(value as AppLocale)
   },
 })
 
 const runtimeRows = computed(() => [
-  { label: 'Electron', value: info.value?.electron ?? '—' },
-  { label: 'Chromium', value: info.value?.chrome ?? '—' },
-  { label: 'Node', value: info.value?.node ?? '—' },
-  { label: 'V8', value: info.value?.v8 ?? '—' },
-  { label: '平台', value: info.value?.platform ?? '—' },
+  {
+    label: t('app.settings.runtime.electron'),
+    value: info.value?.electron ?? '—',
+  },
+  {
+    label: t('app.settings.runtime.chromium'),
+    value: info.value?.chrome ?? '—',
+  },
+  {
+    label: t('app.settings.runtime.node'),
+    value: info.value?.node ?? '—',
+  },
+  {
+    label: t('app.settings.runtime.v8'),
+    value: info.value?.v8 ?? '—',
+  },
+  {
+    label: t('app.settings.runtime.platform'),
+    value: info.value?.platform ?? '—',
+  },
 ])
+
+const runtimeStatus = computed(() => {
+  if (info.value) {
+    return t('app.settings.runtime.status.connected')
+  }
+  if (loading.value) {
+    return t('app.settings.runtime.status.loading')
+  }
+  if (error.value) {
+    return t('app.settings.runtime.status.failed')
+  }
+  return t('app.settings.runtime.status.idle')
+})
 
 const versionSummary = computed(() => {
   const app = info.value
@@ -64,21 +106,28 @@ const versionSummary = computed(() => {
 async function copy(text: string, label: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
-    toast.show({ tone: 'success', title: `${label}已复制` })
+    toast.show({
+      tone: 'success',
+      title: t('app.settings.userData.copied', { label }),
+    })
   }
   catch {
-    toast.show({ tone: 'error', title: '复制失败', description: '系统剪贴板不可用' })
+    toast.show({
+      tone: 'error',
+      title: t('app.settings.userData.copyFailed'),
+      description: t('app.settings.userData.copyFailedDescription'),
+    })
   }
 }
 
 async function openUserData(): Promise<void> {
   try {
-    await window.api.openUserData()
+    await call(window.api.openUserData())
   }
   catch (cause) {
     toast.show({
       tone: 'error',
-      title: '打开目录失败',
+      title: t('app.settings.userData.openFailed'),
       description: cause instanceof Error
         ? cause.message
         : String(cause),
@@ -96,13 +145,13 @@ onMounted(() => {
     <div class="mx-auto flex max-w-3xl flex-col gap-6 px-8 py-8">
       <section>
         <p class="text-[11px] tracking-[0.16em] text-accent uppercase">
-          设置
+          {{ t('app.settings.kicker') }}
         </p>
         <h1 class="mt-2 font-display text-[34px] leading-tight text-ink">
-          把工作台调成顺手的形状
+          {{ t('app.settings.title') }}
         </h1>
         <p class="mt-1.5 text-[13px] text-muted">
-          外观与默认参数保存在本机；运行环境信息来自 Electron 主进程。
+          {{ t('app.settings.description') }}
         </p>
       </section>
 
@@ -110,61 +159,51 @@ onMounted(() => {
         <div class="flex items-start justify-between gap-4">
           <div>
             <h2 class="text-[13px] font-semibold text-ink">
-              外观
+              {{ t('app.settings.appearance.title') }}
             </h2>
             <p class="mt-1 text-[12px] leading-5 text-muted">
-              深色模式在夜间写作时对比更低，跟随系统会随操作系统设置自动切换。
+              {{ t('app.settings.appearance.description') }}
             </p>
           </div>
           <Badge variant="outline">
-            本地保存
+            {{ t('app.settings.appearance.local') }}
           </Badge>
         </div>
-        <SegmentedControl v-model="mode" :options="themeOptions" aria-label="主题偏好" />
+        <SegmentedControl
+          v-model="mode"
+          :options="themeOptions"
+          :aria-label="t('app.settings.appearance.ariaLabel')"
+        />
       </Card>
 
       <Card class="flex flex-col gap-4">
         <div>
           <h2 class="text-[13px] font-semibold text-ink">
-            创作默认值
+            {{ t('app.settings.language.title') }}
           </h2>
           <p class="mt-1 text-[12px] leading-5 text-muted">
-            新建会话时自动填入题材与集数，仍可在创作台临时修改。
+            {{ t('app.settings.language.description') }}
           </p>
         </div>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="默认题材" for-id="default-genre">
-            <Select
-              id="default-genre"
-              v-model="genre"
-              :options="genreSelect"
-              aria-label="默认题材"
-            />
-          </Field>
-          <Field label="默认集数" for-id="default-episodes">
-            <Select
-              id="default-episodes"
-              v-model="episodeModel"
-              :options="episodeSelect"
-              aria-label="默认集数"
-            />
-          </Field>
-        </div>
+        <SegmentedControl
+          v-model="localeModel"
+          :options="localeOptions"
+          :aria-label="t('app.settings.language.ariaLabel')"
+        />
       </Card>
 
       <Card class="flex flex-col gap-4">
         <div class="flex items-start justify-between gap-4">
           <div>
             <h2 class="text-[13px] font-semibold text-ink">
-              运行环境
+              {{ t('app.settings.runtime.title') }}
             </h2>
             <p class="mt-1 text-[12px] leading-5 text-muted">
-              渲染进程通过 preload 暴露的 <code class="font-mono text-[11.5px] text-ink-soft">window.api</code>
-              读取，不直接接触 Node。
+              {{ t('app.settings.runtime.description') }}
             </p>
           </div>
           <Badge variant="accent">
-            {{ info ? '已连接' : loading ? '读取中' : error ? '读取失败' : '未连接' }}
+            {{ runtimeStatus }}
           </Badge>
         </div>
 
@@ -185,39 +224,41 @@ onMounted(() => {
 
         <div class="space-y-2">
           <p class="text-[11px] tracking-[0.12em] text-muted uppercase">
-            用户数据目录
+            {{ t('app.settings.userData.title') }}
           </p>
           <p class="font-mono text-[11.5px] break-all text-ink-soft">
-            {{ info?.userData ?? '读取中…' }}
+            {{ info?.userData ?? t('app.common.loading') }}
           </p>
           <div class="flex flex-wrap items-center gap-2 pt-1">
-            <Button variant="secondary" size="sm" @click="copy(versionSummary, '版本信息')">
+            <Button
+              variant="secondary"
+              size="sm"
+              @click="copy(versionSummary, t('app.settings.userData.versionLabel'))"
+            >
               <Copy class="size-3.5" />
-              复制版本
+              {{ t('app.settings.userData.copyVersion') }}
             </Button>
             <Button
               variant="secondary"
               size="sm"
               :disabled="!info"
-              @click="info && copy(info.userData, '目录路径')"
+              @click="info && copy(info.userData, t('app.settings.userData.pathLabel'))"
             >
               <Copy class="size-3.5" />
-              复制路径
+              {{ t('app.settings.userData.copyPath') }}
             </Button>
             <Button variant="outline" size="sm" @click="openUserData">
               <FolderOpen class="size-3.5" />
-              打开目录
+              {{ t('app.settings.userData.open') }}
             </Button>
           </div>
         </div>
       </Card>
 
-      <div class="flex items-start gap-2 rounded-lg border border-line bg-surface-2 px-4 py-3">
-        <Info class="mt-0.5 size-3.5 shrink-0 text-muted" />
+      <div class="flex items-start gap-2 rounded-lg bg-surface-2 px-4 py-3">
         <p class="text-[11.5px] leading-5 text-muted">
-          当前版本为本地演示：生成结果为示例数据，未连接任何模型服务。接入后端后，这里会显示真实的配额与调用记录。
+          {{ t('app.settings.about') }}
         </p>
-        <Check class="mt-0.5 ml-auto size-3.5 shrink-0 text-accent" />
       </div>
     </div>
   </div>

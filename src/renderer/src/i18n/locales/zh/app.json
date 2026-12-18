@@ -1,0 +1,105 @@
+{
+  "app": {
+    "name": "inksss",
+    "nav": {
+      "workspace": "工作台",
+      "settings": "设置"
+    },
+    "sidebar": {
+      "workspaceSection": "工作区",
+      "systemSection": "系统"
+    },
+    "pages": {
+      "workspace": "工作台",
+      "settings": "设置",
+      "workbench": "剧本工作台"
+    },
+    "topBar": {
+      "workspace": "工作台",
+      "search": "搜索或跳转",
+      "theme": "切换主题",
+      "appearance": "外观",
+      "themeAuto": "跟随系统",
+      "themeLight": "浅色",
+      "themeDark": "深色",
+      "themeNote": "主题保存在本机",
+      "language": "切换语言",
+      "localeZh": "中",
+      "localeEn": "EN"
+    },
+    "palette": {
+      "title": "命令面板",
+      "description": "跳转页面、切换主题与语言",
+      "placeholder": "搜索页面或动作…",
+      "empty": "没有匹配的命令",
+      "select": "选择",
+      "run": "执行",
+      "groups": {
+        "navigate": "跳转",
+        "appearance": "外观",
+        "language": "语言"
+      },
+      "hints": {
+        "workspace": "管理全部剧本",
+        "settings": "外观、语言与运行环境",
+        "themeAuto": "跟随系统主题",
+        "themeLight": "切换到浅色",
+        "themeDark": "切换到深色",
+        "localeZh": "切换到中文",
+        "localeEn": "Switch to English"
+      }
+    },
+    "settings": {
+      "kicker": "设置",
+      "title": "把工作台调成顺手的形状",
+      "description": "外观与语言保存在本机；运行环境信息来自 Electron 主进程。",
+      "appearance": {
+        "title": "外观",
+        "description": "深色模式在夜间写作时对比更低；跟随系统会随操作系统设置自动切换。",
+        "local": "本地保存",
+        "ariaLabel": "主题偏好"
+      },
+      "language": {
+        "title": "语言",
+        "description": "界面文案立即切换；剧本内容与导出保持原文。",
+        "ariaLabel": "界面语言",
+        "nameZh": "中文",
+        "nameEn": "English"
+      },
+      "runtime": {
+        "title": "运行环境",
+        "description": "渲染进程通过 preload 暴露的 window.api 读取，不直接接触 Node。",
+        "status": {
+          "connected": "已连接",
+          "loading": "读取中",
+          "failed": "读取失败",
+          "idle": "未连接"
+        },
+        "electron": "Electron",
+        "chromium": "Chromium",
+        "node": "Node",
+        "v8": "V8",
+        "platform": "平台"
+      },
+      "userData": {
+        "title": "用户数据目录",
+        "versionLabel": "版本信息",
+        "pathLabel": "目录路径",
+        "copyVersion": "复制版本",
+        "copyPath": "复制路径",
+        "open": "打开目录",
+        "copied": "{label}已复制",
+        "copyFailed": "复制失败",
+        "copyFailedDescription": "系统剪贴板不可用",
+        "openFailed": "打开目录失败"
+      },
+      "about": "剧本与设置全部保存在本机；应用不发起网络请求。"
+    },
+    "common": {
+      "cancel": "取消",
+      "close": "关闭",
+      "loading": "加载中…",
+      "toastClose": "关闭提示"
+    }
+  }
+}

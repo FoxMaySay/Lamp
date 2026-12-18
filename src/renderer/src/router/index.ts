@@ -1,40 +1,37 @@
 /**
  * Route table. Hash history is required because the packaged renderer is served from file://.
+ *
+ * `titleKey` points at a language-pack key rather than finished copy, so the top bar can re-translate
+ * the breadcrumb the moment the locale changes.
  */
 
-import LibraryPage from '@renderer/pages/LibraryPage.vue'
 import SettingsPage from '@renderer/pages/SettingsPage.vue'
-import StudioPage from '@renderer/pages/StudioPage.vue'
+import WorkspacePage from '@renderer/pages/WorkspacePage.vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    title: string
+    titleKey: string
+    immersive?: boolean
   }
 }
 
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', redirect: '/studio' },
+    { path: '/', redirect: '/workspace' },
     {
-      path: '/studio',
-      name: 'studio',
-      component: StudioPage,
-      meta: { title: '创作台' },
-    },
-    {
-      path: '/library',
-      name: 'library',
-      component: LibraryPage,
-      meta: { title: '脚本库' },
+      path: '/workspace',
+      name: 'workspace',
+      component: WorkspacePage,
+      meta: { titleKey: 'app.pages.workspace' },
     },
     {
       path: '/settings',
       name: 'settings',
       component: SettingsPage,
-      meta: { title: '设置' },
+      meta: { titleKey: 'app.pages.settings' },
     },
-    { path: '/:pathMatch(.*)*', redirect: '/studio' },
+    { path: '/:pathMatch(.*)*', redirect: '/workspace' },
   ],
 })

@@ -1,0 +1,426 @@
+/**
+ * Bidirectional conversion between body blocks and Markdown.
+ *
+ * The editor works on blocks while `content` stays the stored representation used by export and
+ * legacy data, so both sides convert through these pure functions. Parsed blocks get sequential ids
+ * so the same body yields the same keys anywhere; unregistered labels fall back to action text.
+ */
+
+import type { ScriptBlock, ScriptBlockType, ScriptKind, ScriptSceneHeadingParts } from '../types/script'
+import { countScriptChars, normalizeScriptBody } from './script-text'
+import { uuid7 } from './uuid7'
+
+export const SCRIPT_ACTION_MARK = '△'
+export const SCRIPT_SHOT_MARK = '▲'
+export const SCRIPT_NOTE_MARK = '〔注〕'
+export const SCRIPT_SOUND_MARK = '〔音效〕'
+export const SCRIPT_SUBTITLE_MARK = '〔字幕〕'
+export const SCRIPT_DIALOGUE_MARK = '>'
+
+const SCENE_HEADING_PATTERN = /^(?:\d+[.、]?\s*)?(?:内景|外景|内外景|内\/外景|日景|夜景|INT|EXT|I\/E)/iu
+const TRANSITION_PATTERN = /^(?:切至|切到|叠化|淡出|淡入|划变|闪回结束|闪回|CUT TO|FADE (?:IN|OUT)|DISSOLVE)/iu
+const HEADING_PATTERN = /^#{1,6}[ \t]+/u
+const CHARACTER_LINE_PATTERN = /^\*\*([^*\n]+)\*\*[ \t]*$/u
+const QUOTE_LINE_PATTERN = /^>[ \t]?/u
+const FRONT_MATTER_PATTERN = /^---[ \t]*\n[\s\S]*?\n---[ \t]*(?:\n|$)/u
+
+const LABELED_PREFIXES: Array<[mark: string, type: ScriptBlockType]> = [
+  [SCRIPT_SOUND_MARK, 'sound'],
+  ['〔音乐〕', 'sound'],
+  ['〔SFX〕', 'sound'],
+  [SCRIPT_SUBTITLE_MARK, 'subtitle'],
+  ['〔字卡〕', 'subtitle'],
+  [SCRIPT_NOTE_MARK, 'note'],
+  ['〔注释〕', 'note'],
+]
+
+export function createScriptBlock(type: ScriptBlockType, text = '', characterId?: string): ScriptBlock {
+  return characterId
+    ? {
+        id: uuid7(),
+        type,
+        text,
+        characterId,
+      }
+    : {
+        id: uuid7(),
+        type,
+        text,
+      }
+}
+
+export function normalizeScriptBlockText(type: ScriptBlockType, raw: string): string {
+  const text = raw.replace(/\n(?:[ \t]*\n)+/gu, '\n')
+  if (type === 'character') {
+    return text.replace(/\n+/gu, ' ').trim()
+  }
+  return text
+}
+
+export function countScriptBlockChars(blocks: ScriptBlock[]): number {
+  return blocks.reduce((total, block) => total + countScriptChars(block.text), 0)
+}
+
+export function nextScriptBlockType(type: ScriptBlockType): ScriptBlockType {
+  if (type === 'transition') {
+    return 'scene'
+  }
+  if (type === 'character') {
+    return 'dialogue'
+  }
+  if (type === 'dialogue') {
+    return 'dialogue'
+  }
+  return 'action'
+}
+
+export function scriptSceneHeadingText(blocks: ScriptBlock[]): string | null {
+  const heading = blocks.find(block => block.type === 'scene' && block.text.trim())
+  return heading
+    ? heading.text.trim()
+    : null
+}
+
+export const SCENE_SHOT_PRESETS: readonly string[] = ['内景', '外景', '内外景', '内/外景', '日景', '夜景']
+export const SCENE_TIME_PRESETS: readonly string[] = ['日', '夜', '晨', '黄昏', '午夜']
+
+const DEFAULT_SCENE_TITLE_PATTERN = /^第\s*\d+\s*场$/u
+
+export function defaultSceneTitle(number: number): string {
+  return `第 ${number} 场`
+}
+
+export function isDefaultSceneTitle(title: string): boolean {
+  return DEFAULT_SCENE_TITLE_PATTERN.test(title.trim())
+}
+
+export type SceneHeadingParts = ScriptSceneHeadingParts
+
+export type SceneHeadingSlot = keyof SceneHeadingParts
+
+const SCENE_NUMBER_PATTERN = /^(\d+)[.、]?$/u
+const SCENE_TITLE_NUMBER_PATTERN = /^(\d+)/u
+
+export function parseSceneHeading(text: string, hint?: SceneHeadingParts | null): SceneHeadingParts {
+  const trimmed = text.trim()
+  if (hint && composeSceneHeading(hint) === trimmed) {
+    return {
+      number: hint.number,
+      shot: hint.shot,
+      place: hint.place,
+      time: hint.time,
+    }
+  }
+
+  if (!trimmed) {
+    return {
+      number: '',
+      shot: '',
+      place: '',
+      time: '',
+    }
+  }
+
+  const tokens = trimmed.split(/\s+/u)
+  let cursor = 0
+  let number = ''
+
+  const numbered = SCENE_NUMBER_PATTERN.exec(tokens[0] ?? '')
+  if (numbered) {
+    number = numbered[1] ?? ''
+    cursor = 1
+  }
+
+  let shot = ''
+  const head = tokens[cursor] ?? ''
+  if (SCENE_SHOT_PRESETS.includes(head)) {
+    shot = head
+    cursor += 1
+  }
+
+  const tail = tokens[tokens.length - 1] ?? ''
+  const hasTime = tokens.length > cursor && SCENE_TIME_PRESETS.includes(tail)
+
+  return {
+    number,
+    shot,
+    place: tokens.slice(cursor, hasTime
+      ? tokens.length - 1
+      : tokens.length).join(' '),
+    time: hasTime
+      ? tail
+      : '',
+  }
+}
+
+export function composeSceneHeading(parts: SceneHeadingParts): string {
+  return [
+    parts.number,
+    parts.shot,
+    parts.place,
+    parts.time,
+  ]
+    .map(part => part.trim())
+    .filter(Boolean)
+    .join(' ')
+}
+
+const SCENE_HEADING_SLOTS = ['number', 'shot', 'place', 'time'] as const
+
+export function readSceneHeadingParts(value: unknown): SceneHeadingParts | null {
+  if (!value || typeof value !== 'object') {
+    return null
+  }
+  const raw = value as Record<string, unknown>
+  const parts = {} as SceneHeadingParts
+  for (const slot of SCENE_HEADING_SLOTS) {
+    const field = raw[slot]
+    if (typeof field !== 'string') {
+      return null
+    }
+    parts[slot] = field.replace(/[\r\n]+/gu, ' ').trim()
+  }
+  return parts
+}
+
+export function nextSceneNumber(previousHeading: string | null, fallbackNumber: number): string {
+  if (previousHeading === null) {
+    return String(Math.max(1, fallbackNumber)).padStart(2, '0')
+  }
+  const digits = SCENE_TITLE_NUMBER_PATTERN.exec(previousHeading.trim())?.[1]
+  if (!digits) {
+    return ''
+  }
+  return String(Number(digits) + 1).padStart(digits.length, '0')
+}
+
+function toParagraph(block: ScriptBlock): string {
+  const text = normalizeScriptBlockText(block.type, block.text)
+  switch (block.type) {
+    case 'scene':
+      return `## ${text}`
+    case 'shot':
+      return `${SCRIPT_SHOT_MARK} ${text}`
+    case 'action':
+      return `${SCRIPT_ACTION_MARK} ${text}`
+    case 'character':
+      return `**${text}**`
+    case 'dialogue':
+      return text.split('\n').map(line => `${SCRIPT_DIALOGUE_MARK} ${line}`).join('\n')
+    case 'sound':
+      return `${SCRIPT_SOUND_MARK} ${text}`
+    case 'subtitle':
+      return `${SCRIPT_SUBTITLE_MARK} ${text}`
+    case 'note':
+      return `${SCRIPT_NOTE_MARK} ${text}`
+    default:
+      return text
+  }
+}
+
+export function serializeScriptBlocks(blocks: ScriptBlock[]): string {
+  const paragraphs = blocks
+    .filter(block => block.text.trim().length > 0)
+    .map(block => ({
+      type: block.type,
+      text: toParagraph(block),
+    }))
+
+  let result = ''
+  paragraphs.forEach((paragraph, index) => {
+    if (index === 0) {
+      result = paragraph.text
+      return
+    }
+    const previous = paragraphs[index - 1]
+    const attached = previous?.type === 'character' && paragraph.type === 'dialogue'
+    result += `${attached
+      ? '\n'
+      : '\n\n'}${paragraph.text}`
+  })
+  return result
+}
+
+export function serializeScriptDocument(
+  meta: { name: string, kind: ScriptKind },
+  scenes: Array<{ title: string, blocks: ScriptBlock[] }>,
+): string {
+  const sections = scenes
+    .map((scene) => {
+      const body = serializeScriptBlocks(scene.blocks)
+      if (!body) {
+        return ''
+      }
+      const hasHeading = scene.blocks.some(block => block.type === 'scene' && block.text.trim())
+      const title = scene.title.trim()
+      const heading = hasHeading || !title
+        ? ''
+        : `## ${title}`
+      return [heading, body].filter(Boolean).join('\n\n')
+    })
+    .filter(section => section.length > 0)
+
+  const header = [
+    '---',
+    `title: ${meta.name.trim()}`,
+    `kind: ${meta.kind}`,
+    '---',
+  ].join('\n')
+  return `${[header, ...sections].join('\n\n')}\n`
+}
+
+function stripFrontMatter(content: string): string {
+  const matched = FRONT_MATTER_PATTERN.exec(content)
+  return matched
+    ? content.slice(matched[0].length)
+    : content
+}
+
+function stripMark(line: string, mark: string): string {
+  const rest = line.slice(mark.length)
+  return rest.startsWith(' ')
+    ? rest.slice(1)
+    : rest
+}
+
+const RETIRED_BLOCK_TYPES: Readonly<Record<string, ScriptBlockType>> = {
+  act: 'scene',
+  parenthetical: 'dialogue',
+}
+
+export function normalizeStoredBlocks(blocks: ScriptBlock[]): ScriptBlock[] {
+  return blocks.map((block) => {
+    const retired = RETIRED_BLOCK_TYPES[String(block.type)]
+    return retired
+      ? { ...block, type: retired }
+      : block
+  })
+}
+
+export function parseScriptBlocks(content: string): ScriptBlock[] {
+  const normalized = stripFrontMatter(normalizeScriptBody(content))
+  if (!normalized) {
+    return []
+  }
+
+  const blocks: ScriptBlock[] = []
+  const push = (type: ScriptBlockType, text: string): void => {
+    blocks.push({ id: `parsed-${blocks.length}`, type, text })
+  }
+  const pushQuote = (quoted: string[]): void => {
+    const body = quoted.map(line => line.replace(QUOTE_LINE_PATTERN, '')).join('\n').trim()
+    push('dialogue', body)
+  }
+
+  for (const paragraph of normalized.split(/\n[ \t]*\n/u)) {
+    const lines = paragraph.split('\n').filter(line => line.trim().length > 0)
+    const first = lines[0]
+    if (!first) {
+      continue
+    }
+
+    const heading = HEADING_PATTERN.exec(first)
+    if (heading) {
+      const text = [
+        first.slice(heading[0].length),
+        ...lines.slice(1),
+      ].join('\n').trim()
+      push('scene', text)
+      continue
+    }
+
+    const labeled = LABELED_PREFIXES.find(([mark]) => first.startsWith(mark))
+    if (labeled) {
+      push(labeled[1], [
+        stripMark(first, labeled[0]),
+        ...lines.slice(1),
+      ].join('\n').trim())
+      continue
+    }
+
+    if (first.startsWith(SCRIPT_SHOT_MARK)) {
+      push('shot', [
+        stripMark(first, SCRIPT_SHOT_MARK),
+        ...lines.slice(1),
+      ].join('\n').trim())
+      continue
+    }
+
+    if (first.startsWith(SCRIPT_ACTION_MARK)) {
+      push('action', [
+        stripMark(first, SCRIPT_ACTION_MARK),
+        ...lines.slice(1),
+      ].join('\n').trim())
+      continue
+    }
+
+    const names: string[] = []
+    let cursor = 0
+    while (cursor < lines.length) {
+      const matched = CHARACTER_LINE_PATTERN.exec(lines[cursor] ?? '')
+      if (!matched) {
+        break
+      }
+      names.push((matched[1] ?? '').trim())
+      cursor += 1
+    }
+    if (names.length > 0) {
+      for (const name of names) {
+        push('character', name)
+      }
+      const rest = lines.slice(cursor)
+      if (rest.length > 0 && rest.every(line => QUOTE_LINE_PATTERN.test(line))) {
+        pushQuote(rest)
+      }
+      else if (rest.length > 0) {
+        push('action', rest.join('\n').trim())
+      }
+      continue
+    }
+
+    if (lines.every(line => QUOTE_LINE_PATTERN.test(line))) {
+      pushQuote(lines)
+      continue
+    }
+
+    const rest = lines.slice(1)
+    if (rest.length > 0 && rest.every(line => /^\s/u.test(line))) {
+      push('character', first.trim())
+      for (const line of rest) {
+        push('dialogue', line.trim())
+      }
+      continue
+    }
+
+    const joined = lines.join('\n').trim()
+    if (SCENE_HEADING_PATTERN.test(first.trimStart())) {
+      push('scene', joined)
+      continue
+    }
+
+    const last = (lines[lines.length - 1] ?? '').trim()
+    if (TRANSITION_PATTERN.test(first.trimStart()) || /[：:]$/u.test(last)) {
+      push('transition', joined)
+      continue
+    }
+
+    push('action', joined)
+  }
+
+  return blocks
+}
+
+export function scriptBlocksRevision(blocks: ScriptBlock[]): string {
+  let hash = 0x811C9DC5
+  for (const block of blocks) {
+    if (block.text.trim() === '') {
+      continue
+    }
+    const line = `${block.id}\u0001${block.type}\u0001${block.text}\n`
+    for (let index = 0; index < line.length; index += 1) {
+      hash ^= line.charCodeAt(index)
+      hash = Math.imul(hash, 0x01000193)
+    }
+  }
+  return (hash >>> 0).toString(36)
+}

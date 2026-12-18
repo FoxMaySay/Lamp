@@ -1,0 +1,140 @@
+/**
+ * IPC registration: one channel per service entry point, every reply wrapped in ApiResult.
+ *
+ * Handlers never throw across the bridge: a domain failure keeps its stable name and a bug becomes
+ * INTERNAL_ERROR after logging. Window-dependent handlers read the current window lazily so a
+ * reopened window does not capture a destroyed one.
+ */
+
+import type {
+  ApiResult,
+  AppInfo,
+  SavePdfPayload,
+  SaveTextPayload,
+  ScriptCharacterCreateInput,
+  ScriptCreateInput,
+  ScriptExportInput,
+  ScriptOutlineUpdateInput,
+  ScriptSceneCreateInput,
+  ScriptSceneReorderInput,
+  ScriptSceneUpdateInput,
+  ScriptStoryboardCreateInput,
+  ScriptUpdateInput,
+} from '@shared/types'
+import type { BrowserWindow } from 'electron'
+import type { LocalStore } from './data/store'
+import { app, ipcMain, shell } from 'electron'
+import { savePdf, saveText } from './files'
+import { createScriptCharacter, listScriptCharacterRoster, listScriptCharacters } from './services/character'
+import { DomainError, toApiErrorPayload } from './services/errors'
+import { getScriptExport } from './services/export'
+import { getScriptOutline, saveScriptOutline } from './services/outline'
+import {
+  createScriptScene,
+  deleteScriptScene,
+  getScriptScene,
+  reorderScriptScenes,
+  updateScriptScene,
+} from './services/scene'
+import {
+  createScript,
+  deleteScript,
+  getScriptDetail,
+  listScripts,
+  updateScript,
+} from './services/script'
+import {
+  createScriptStoryboard,
+  deleteScriptStoryboard,
+  listScriptStoryboards,
+} from './services/storyboard'
+
+function asInput<T>(value: unknown): T {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new DomainError('INVALID_SCRIPT_INPUT', { resource: 'input', field: 'body' })
+  }
+  return value as T
+}
+
+function optionalId(value: unknown): string | undefined {
+  return value === undefined || value === null
+    ? undefined
+    : String(value)
+}
+
+function handle<T>(channel: string, run: (...args: unknown[]) => T | Promise<T>): void {
+  ipcMain.handle(channel, async (_event, ...args: unknown[]): Promise<ApiResult<T>> => {
+    try {
+      return { ok: true, data: await run(...args) }
+    }
+    catch (cause) {
+      return {
+        ok: false,
+        error: toApiErrorPayload(cause),
+      }
+    }
+  })
+}
+
+export function registerIpcHandlers(store: LocalStore, getWindow: () => BrowserWindow | null): void {
+  handle<AppInfo>('app:info', () => ({
+    appName: app.getName(),
+    appVersion: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    v8: process.versions.v8,
+    platform: `${process.platform} ${process.arch}`,
+    userData: app.getPath('userData'),
+  }))
+
+  handle<null>('shell:open-user-data', async () => {
+    const error = await shell.openPath(app.getPath('userData'))
+    if (error) {
+      throw new DomainError('INTERNAL_ERROR', {
+        path: app.getPath('userData'),
+        cause: error,
+      })
+    }
+    return null
+  })
+
+  handle('scripts:list', () => listScripts(store))
+  handle('scripts:detail', scriptId => getScriptDetail(store, String(scriptId)))
+  handle('scripts:create', input => createScript(store, asInput<ScriptCreateInput>(input)))
+  handle('scripts:update', (scriptId, input) =>
+    updateScript(store, String(scriptId), asInput<ScriptUpdateInput>(input)))
+  handle('scripts:delete', scriptId => deleteScript(store, String(scriptId)))
+  handle('scripts:export', (scriptId, input) =>
+    getScriptExport(store, String(scriptId), asInput<ScriptExportInput>(input)))
+
+  handle('scenes:get', (scriptId, sceneId) =>
+    getScriptScene(store, String(scriptId), String(sceneId)))
+  handle('scenes:create', (scriptId, input) =>
+    createScriptScene(store, String(scriptId), asInput<ScriptSceneCreateInput>(input)))
+  handle('scenes:update', (scriptId, sceneId, input) =>
+    updateScriptScene(store, String(scriptId), String(sceneId), asInput<ScriptSceneUpdateInput>(input)))
+  handle('scenes:delete', (scriptId, sceneId) =>
+    deleteScriptScene(store, String(scriptId), String(sceneId)))
+  handle('scenes:reorder', (scriptId, input) =>
+    reorderScriptScenes(store, String(scriptId), asInput<ScriptSceneReorderInput>(input)))
+
+  handle('characters:list', scriptId => listScriptCharacters(store, String(scriptId)))
+  handle('characters:create', (scriptId, input) =>
+    createScriptCharacter(store, String(scriptId), asInput<ScriptCharacterCreateInput>(input)))
+  handle('characters:roster', scriptId => listScriptCharacterRoster(store, String(scriptId)))
+
+  handle('outline:get', scriptId => getScriptOutline(store, String(scriptId)))
+  handle('outline:save', (scriptId, input) =>
+    saveScriptOutline(store, String(scriptId), asInput<ScriptOutlineUpdateInput>(input)))
+
+  handle('storyboards:list', (scriptId, sceneId) =>
+    listScriptStoryboards(store, String(scriptId), optionalId(sceneId)))
+  handle('storyboards:create', (scriptId, input) =>
+    createScriptStoryboard(store, String(scriptId), asInput<ScriptStoryboardCreateInput>(input)))
+  handle('storyboards:delete', (scriptId, storyboardId) =>
+    deleteScriptStoryboard(store, String(scriptId), String(storyboardId)))
+
+  handle('files:save-text', payload => saveText(getWindow(), asInput<SaveTextPayload>(payload)))
+  handle('files:save-pdf', payload => savePdf(getWindow(), asInput<SavePdfPayload>(payload)))
+}

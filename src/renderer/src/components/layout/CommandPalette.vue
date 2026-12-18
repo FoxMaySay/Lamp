@@ -1,18 +1,21 @@
 <script setup lang="ts">
 /**
- * Command palette (⌘K): a light filter over navigation and appearance actions.
+ * Command palette (⌘K): a light filter over navigation, appearance and language actions.
  *
  * Keyboard handling stays here: arrows move the highlight, Enter runs it, and the dialog closes
  * itself on Escape.
  */
 
 import type { ThemePreference } from '@renderer/composables/useAppearance'
+import type { AppLocale } from '@renderer/i18n'
 import type { LucideIcon } from 'lucide-vue-next'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
-import { Monitor, Moon, Search, Settings2, Sparkles, Sun } from 'lucide-vue-next'
+import { setLocale } from '@renderer/i18n'
+import { Languages, LayoutGrid, Monitor, Moon, Search, Settings2, Sun } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 interface CommandItem {
@@ -28,6 +31,7 @@ const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const router = useRouter()
+const { t } = useI18n()
 const { mode } = useAppearance()
 
 const query = ref('')
@@ -37,51 +41,68 @@ function setMode(next: ThemePreference): void {
   mode.value = next
 }
 
+function go(to: string): void {
+  void router.push(to)
+}
+
+function setAppLocale(next: AppLocale): void {
+  setLocale(next)
+}
+
 const commands = computed<CommandItem[]>(() => [
   {
-    id: 'goto-studio',
-    group: '跳转',
-    label: '创作台',
-    hint: '从一句话梗概开始',
-    icon: Sparkles,
-    run: () => void router.push('/studio'),
-  },
-  {
-    id: 'goto-library',
-    group: '跳转',
-    label: '脚本库',
-    hint: '查看全部草稿',
-    icon: Search,
-    run: () => void router.push('/library'),
+    id: 'goto-workspace',
+    group: t('app.palette.groups.navigate'),
+    label: t('app.nav.workspace'),
+    hint: t('app.palette.hints.workspace'),
+    icon: LayoutGrid,
+    run: () => go('/workspace'),
   },
   {
     id: 'goto-settings',
-    group: '跳转',
-    label: '设置',
-    hint: '外观、默认参数与运行环境',
+    group: t('app.palette.groups.navigate'),
+    label: t('app.nav.settings'),
+    hint: t('app.palette.hints.settings'),
     icon: Settings2,
-    run: () => void router.push('/settings'),
+    run: () => go('/settings'),
   },
   {
     id: 'theme-auto',
-    group: '外观',
-    label: '跟随系统主题',
+    group: t('app.palette.groups.appearance'),
+    label: t('app.topBar.themeAuto'),
+    hint: t('app.palette.hints.themeAuto'),
     icon: Monitor,
     run: () => setMode('auto'),
   },
   {
     id: 'theme-light',
-    group: '外观',
-    label: '切换到浅色',
+    group: t('app.palette.groups.appearance'),
+    label: t('app.topBar.themeLight'),
+    hint: t('app.palette.hints.themeLight'),
     icon: Sun,
     run: () => setMode('light'),
   },
   {
     id: 'theme-dark',
-    group: '外观',
-    label: '切换到深色',
+    group: t('app.palette.groups.appearance'),
+    label: t('app.topBar.themeDark'),
+    hint: t('app.palette.hints.themeDark'),
     icon: Moon,
     run: () => setMode('dark'),
+  },
+  {
+    id: 'locale-zh',
+    group: t('app.palette.groups.language'),
+    label: t('app.palette.hints.localeZh'),
+    icon: Languages,
+    run: () => setAppLocale('zh'),
+  },
+  {
+    id: 'locale-en',
+    group: t('app.palette.groups.language'),
+    label: t('app.palette.hints.localeEn'),
+    icon: Languages,
+    run: () => setAppLocale('en'),
   },
 ])
 
@@ -153,10 +174,10 @@ function runActive(): void {
         class="fixed top-[16%] left-1/2 z-50 w-[min(560px,calc(100vw-48px))] -translate-x-1/2 overflow-hidden rounded-xl bg-surface shadow-overlay"
       >
         <DialogTitle class="sr-only">
-          命令面板
+          {{ t('app.palette.title') }}
         </DialogTitle>
         <DialogDescription class="sr-only">
-          搜索页面、切换主题
+          {{ t('app.palette.description') }}
         </DialogDescription>
 
         <div class="flex items-center gap-2 border-b border-line px-3.5">
@@ -164,7 +185,8 @@ function runActive(): void {
           <input
             v-model="query"
             type="text"
-            placeholder="搜索页面或动作…"
+            :placeholder="t('app.palette.placeholder')"
+            :aria-label="t('app.palette.placeholder')"
             class="h-11 min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-muted/70"
             @keydown.down.prevent="move(1)"
             @keydown.up.prevent="move(-1)"
@@ -199,14 +221,14 @@ function runActive(): void {
           </template>
 
           <p v-if="flat.length === 0" class="px-2.5 py-6 text-center text-[12.5px] text-muted">
-            没有匹配的命令
+            {{ t('app.palette.empty') }}
           </p>
         </div>
 
         <div class="flex items-center gap-3 border-t border-line px-3.5 py-2 text-[11px] text-muted">
-          <span class="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> 选择</span>
-          <span class="flex items-center gap-1"><Kbd>↵</Kbd> 执行</span>
-          <span class="ml-auto">inksss moke</span>
+          <span class="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {{ t('app.palette.select') }}</span>
+          <span class="flex items-center gap-1"><Kbd>↵</Kbd> {{ t('app.palette.run') }}</span>
+          <span class="ml-auto">inksss</span>
         </div>
       </DialogContent>
     </DialogPortal>

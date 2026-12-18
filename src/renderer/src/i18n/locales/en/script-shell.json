@@ -1,0 +1,232 @@
+{
+  "script": {
+    "shell": {
+      "common": {
+        "backToWorkspace": "Back to workspace",
+        "cancel": "Cancel",
+        "save": "Save",
+        "loadingScript": "Loading script…",
+        "deleteScript": "Delete script"
+      },
+      "workspace": {
+        "seoTitle": "Script workspace | inksss",
+        "seoTitleWithName": "{name} | inksss",
+        "seoDescription": "Manage your script's scenes, outline, and storyboards in one place.",
+        "loadErrorTitle": "Couldn't load script",
+        "loadErrorMessage": "This script doesn't exist, or you don't have access to it.",
+        "done": "Done"
+      },
+      "sidebar": {
+        "navAriaLabel": "Script pages",
+        "home": "Project home",
+        "write": "Writing",
+        "outline": "Outline",
+        "storyboard": "Storyboard",
+        "scenes": "Scenes"
+      },
+      "nameEditor": {
+        "inputAriaLabel": "Script name",
+        "buttonTitle": "Click to rename",
+        "buttonAriaLabel": "Rename script",
+        "hint": "{count}/{max} · Enter to save, Esc to cancel",
+        "error": {
+          "required": "Enter a script name.",
+          "tooLong": "Script name can't exceed {max} characters.",
+          "symbolsOnly": "Script name can't contain only symbols.",
+          "retry": "Couldn't rename the script. Please try again."
+        }
+      },
+      "stats": {
+        "title": "Script stats",
+        "scriptChars": "Body character count",
+        "sceneCount": "Scenes",
+        "characterCount": "Characters",
+        "locationCount": "Locations",
+        "storyboardCount": "Shots",
+        "toolsTitle": "Tools",
+        "export": "Export script",
+        "exportHint": "Markdown / HTML / PDF"
+      },
+      "export": {
+        "title": "Export script",
+        "dialogSubtitle": "{name} · {count} scenes · {chars} characters",
+        "formatLabel": "Format",
+        "formatHint": "Decides whether the file can be edited again",
+        "formatMarkdown": "Markdown",
+        "formatMarkdownHint": "Plain text, editable",
+        "formatHtml": "HTML",
+        "formatHtmlHint": "Keeps the layout",
+        "formatPdf": "PDF",
+        "formatPdfHint": "Fixed layout, printable",
+        "pdfNote": "The PDF comes from the browser print dialog: choose “Save as PDF” as the destination.",
+        "rangeLabel": "Range",
+        "rangeHint": "Exported by scene, in script order",
+        "rangeCurrent": "Current scene",
+        "rangeCurrentDetail": "#{index} “{title}”",
+        "rangeAll": "All scenes",
+        "rangeAllMeta": "{count} scenes · {chars} characters",
+        "rangeCustom": "Custom",
+        "rangeCustomDetail": "Pick scene by scene",
+        "rangeCustomSelected": "{count} selected",
+        "selectAll": "Select all",
+        "clearAll": "Clear",
+        "selectedCount": "{count} / {total} selected",
+        "sceneIndex": "Scene {index}",
+        "sceneEmpty": "Empty",
+        "chars": "{chars} characters",
+        "watermarkLabel": "Watermark",
+        "watermarkHint": "HTML / PDF only · page footer · remembered per script",
+        "watermarkUnsupported": "Markdown has no watermark",
+        "watermarkPlaceholder": "e.g. For internal review · Studio name",
+        "watermarkOff": "No watermark",
+        "summary": "{format} · {range} · {chars} characters",
+        "summaryEmpty": "Select at least one scene",
+        "submit": "Export {format}",
+        "exporting": "Generating…",
+        "exportedToast": "Exported {count} scenes as {format}.",
+        "printedToast": "Print dialog opened — choose “Save as PDF” to save it.",
+        "errorToast": "Export failed. Please try again.",
+        "unnamedScript": "Untitled script",
+        "emptyScript": "No scenes to export yet",
+        "fileNameSelected": "{count} selected"
+      },
+      "background": {
+        "title": "Background",
+        "light": "Light",
+        "dark": "Dark",
+        "green": "Green",
+        "paper": "Paper"
+      },
+      "deleteDialog": {
+        "title": "Delete script",
+        "message": "The outline, scenes, characters, props, and storyboards for \"{name}\" will all be deleted and can't be recovered.",
+        "fieldLabel": "Type the script name to confirm",
+        "hint": "Must match the script name exactly."
+      },
+      "overview": {
+        "kicker": "Project home",
+        "infoTitle": "Project details",
+        "createdAt": "Created",
+        "updatedAt": "Last updated",
+        "outlineChars": "Outline characters",
+        "characterCount": "Characters",
+        "propCount": "Props",
+        "scriptChars": "Body characters",
+        "infoHint": "Click the script name at the top of the left column to rename it. Character and prop editing is coming soon.",
+        "entriesTitle": "Pages",
+        "entries": {
+          "write": {
+            "title": "Script writing",
+            "description": "Write dialogue and action scene by scene."
+          },
+          "outline": {
+            "title": "Outline",
+            "description": "Start with the backbone: logline and acts."
+          },
+          "storyboard": {
+            "title": "Storyboard",
+            "description": "Break each scene into shootable shots."
+          },
+          "scenes": {
+            "title": "Scenes",
+            "description": "Add, rename, and reorder scenes."
+          }
+        },
+        "dangerTitle": "Danger zone",
+        "dangerDescription": "Deleting this script also removes its outline, scenes, characters, props, and storyboards. This can't be undone.",
+        "deleteNotFound": "This script no longer exists. Please return to the workspace.",
+        "deleteRetry": "Couldn't delete the script. Please try again.",
+        "deleteToast": "Script deleted.",
+        "kind": {
+          "SHORT_DRAMA": "Short drama",
+          "SERIES": "Series",
+          "SHORT_STORY": "Short story",
+          "LONG_FORM": "Long-form script"
+        }
+      },
+      "outline": {
+        "kicker": "Outline",
+        "title": "Story outline",
+        "description": "Start with the backbone: a one-line logline, the acts, and each act's turning point. The character count feeds the outline count on the project home page.",
+        "saveButton": "Save outline",
+        "placeholder": "For example: A woman buys a pocket watch stopped at 3:17 at a flea market, and from then on every time she falls asleep she returns to that afternoon…",
+        "textareaAriaLabel": "Story outline",
+        "charCount": "{count} characters",
+        "dirty": "Unsaved changes · Press Cmd/Ctrl + S to save",
+        "clean": "Saved locally",
+        "leaveTitle": "Leave this page?",
+        "leaveMessage": "The outline has unsaved changes that will be lost if you leave.",
+        "stay": "Stay here",
+        "discard": "Discard changes",
+        "saveAndLeave": "Save and leave",
+        "saveError": "Couldn't save. Please try again.",
+        "saveToast": "Outline saved."
+      },
+      "scenes": {
+        "kicker": "Scenes",
+        "title": "Scene management",
+        "description": "Scripts and storyboards are organized by scene: each scene is a card on the writing page. Expand a scene to see which characters appear and how many lines each speaks; the pencil renames it, the arrows reorder. New scenes are added from the sidebar board.",
+        "fieldTitle": "Scene title",
+        "fieldLocation": "Location",
+        "titleRequired": "Enter a scene title.",
+        "emptyTitle": "No scenes yet",
+        "emptyDescription": "Add a scene with the \"+\" in the sidebar scene board, then come back here to review its cast and dialogue counts.",
+        "sceneMeta": "{location} · {chars} characters",
+        "noLocation": "No location set",
+        "editAriaLabel": "Edit scene {title}",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "delete": "Delete",
+        "deleteAriaLabel": "Delete {title}",
+        "editTitle": "Edit scene",
+        "updateToast": "Scene updated.",
+        "saveError": "Couldn't save. Please try again.",
+        "deleteTitle": "Delete scene",
+        "deleteMessage": "Delete \"{title}\"? Storyboards under this scene will be deleted too. This can't be undone.",
+        "deleteError": "Couldn't delete the scene. Please try again.",
+        "deleteToast": "Scene deleted.",
+        "errorRequired": "Scene title can't be empty.",
+        "errorTooLong": "Title or location exceeds the length limit.",
+        "errorOrderConflict": "The scene order has changed. Refresh and try again.",
+        "reorderError": "Couldn't reorder scenes. Please try again.",
+        "castTitle": "Cast",
+        "castToggleAriaLabel": "Expand or collapse the cast of {title}",
+        "dialogueCount": "{count} lines",
+        "castLoading": "Loading the scene…",
+        "castError": "Couldn't load the scene. Please try again.",
+        "castEmpty": "No dialogue in this scene yet.",
+        "openInWrite": "Open in writing page"
+      },
+      "storyboard": {
+        "kicker": "Storyboard",
+        "title": "Storyboard script",
+        "description": "Break each scene into shootable shots. Shots are grouped by scene, and the count appears in the right-hand stats.",
+        "emptyTitle": "No scenes yet",
+        "emptyDescription": "Shots belong to scenes. Create your first scene on the Scenes page.",
+        "createScene": "Create a scene",
+        "shotCount": "{count} shots",
+        "deleteAriaLabel": "Delete shot {title}",
+        "deleteTitle": "Delete shot",
+        "titlePlaceholder": "Shot title, e.g. Pocket watch close-up",
+        "titleAriaLabel": "Shot title",
+        "descriptionPlaceholder": "Shot size, camera angle, framing, and action",
+        "descriptionAriaLabel": "Shot description",
+        "addShot": "Add shot",
+        "titleRequired": "Enter a shot title.",
+        "errorRequired": "Shot title can't be empty.",
+        "errorTooLong": "Title or description exceeds the length limit.",
+        "createError": "Couldn't add the shot. Please try again.",
+        "createToast": "Shot added.",
+        "deleteMessage": "Delete shot \"{title}\"? This can't be undone.",
+        "deleteError": "Couldn't delete the shot. Please try again.",
+        "deleteToast": "Shot deleted."
+      },
+      "write": {
+        "settingsAriaLabel": "Writing settings",
+        "settings": "Settings",
+        "createToast": "New scene added.",
+        "createError": "Couldn't create the scene. Please try again."
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+/**
+ * Messages for the shared error-name set.
+ *
+ * Main attaches the message to every failure payload; the renderer shows localized copy keyed by
+ * the error name, so these strings are the fallback used in logs and unexpected paths.
+ */
+
+import type { ApiErrorName } from '../types/api'
+
+export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
+  INVALID_SCRIPT_INPUT: '剧本数据格式无效',
+  INVALID_SCRIPT_KIND: '剧本类型无效',
+  INVALID_SCRIPT_EXPORT_FORMAT: '导出格式无效',
+  SCRIPT_NOT_FOUND: '剧本不存在或无权访问',
+  SCRIPT_NAME_REQUIRED: '剧本名称不能为空',
+  SCRIPT_NAME_TOO_LONG: '剧本名称长度超出上限',
+  SCRIPT_NAME_SYMBOLS_ONLY: '剧本名称不能只包含符号',
+  SCRIPT_SCENE_NOT_FOUND: '场次不存在',
+  SCRIPT_TEXT_REQUIRED: '必填内容不能为空',
+  SCRIPT_TEXT_TOO_LONG: '内容长度超出上限',
+  SCRIPT_SCENE_ORDER_CONFLICT: '场次顺序已变化，请刷新后重试',
+  SCRIPT_CHARACTER_NOT_FOUND: '人物不存在',
+  SCRIPT_STORYBOARD_NOT_FOUND: '分镜不存在',
+  SCRIPT_EXPORT_EMPTY: '所选剧集没有可导出的内容',
+  STORE_WRITE_FAILED: '本地数据写入失败',
+  EXPORT_PDF_FAILED: '生成 PDF 失败',
+  INTERNAL_ERROR: '应用内部错误，请稍后重试',
+}
+
+export function apiErrorMessage(name: ApiErrorName): string {
+  return API_ERROR_MESSAGES[name]
+}

@@ -1,0 +1,116 @@
+{
+  "script": {
+    "editor": {
+      "blockTypes": {
+        "scene": {
+          "label": "Scene",
+          "hint": "INT./EXT. · Location"
+        },
+        "action": {
+          "label": "Action",
+          "hint": "Visuals"
+        },
+        "character": {
+          "label": "Character",
+          "hint": "Speaker"
+        },
+        "dialogue": {
+          "label": "Dialogue",
+          "hint": "Speech"
+        },
+        "transition": {
+          "label": "Transition",
+          "hint": "Cut · Fade"
+        },
+        "note": {
+          "label": "Note",
+          "hint": "Just for you"
+        },
+        "shot": {
+          "label": "Shot",
+          "hint": "Shot · Size"
+        },
+        "sound": {
+          "label": "Sound",
+          "hint": "SFX · Music"
+        },
+        "subtitle": {
+          "label": "Subtitle",
+          "hint": "Caption · Card"
+        }
+      },
+      "toolbar": {
+        "formatLabel": "Format",
+        "moreFormats": "More formats",
+        "keyboardHint": "Tab to switch format · {'@'} to link a character"
+      },
+      "typeMenu": {
+        "ariaLabel": "Paragraph format"
+      },
+      "block": {
+        "placeholderPlain": "Type something, or press Tab to choose a format",
+        "closeScene": "Close scene",
+        "linkedCharacter": "Character linked"
+      },
+      "characterMenu": {
+        "ariaLabel": "Select character",
+        "sortHint": "Characters · sorted by dialogue count",
+        "empty": "No characters yet. Just type a name and press Enter to use it.",
+        "dialogueCount": "{count} lines",
+        "useAsIs": "Use \"{name}\" as-is",
+        "keyboardHint": "↑ ↓ select · Enter confirm · Esc cancel"
+      },
+      "mentionMenu": {
+        "ariaLabel": "Link character",
+        "title": "Link character",
+        "empty": "No characters yet. Type a name and press Enter to create one.",
+        "dialogueCount": "{count} lines",
+        "createCharacter": "Create character \"{name}\"",
+        "keyboardHint": "↑ ↓ select · Enter confirm · Esc cancel"
+      },
+      "sceneBoard": {
+        "title": "Scene board",
+        "addScene": "Add scene",
+        "empty": "No scenes yet.",
+        "createFirst": "Add the first scene",
+        "nameAriaLabel": "Scene name",
+        "renameAriaLabel": "Rename scene: {title}",
+        "renameTitle": "Rename",
+        "createFailed": "Couldn't create the scene. Please try again.",
+        "titleRequired": "Scene title can't be empty.",
+        "titleTooLong": "Title is too long.",
+        "renameFailed": "Couldn't rename the scene. Please try again."
+      },
+      "sceneHeading": {
+        "numberAriaLabel": "Scene number",
+        "shot": "Shot size",
+        "place": "Location",
+        "time": "Time"
+      },
+      "status": {
+        "saving": "Saving…",
+        "unsaved": "Not saved",
+        "dirty": "Changes pending, autosaving",
+        "saved": "Saved · {count} characters",
+        "synced": "Saved locally · {count} characters"
+      },
+      "noSceneHint": "No scenes yet. Just start writing — the first line is the scene heading, and the first scene is created when you save.",
+      "loading": "Loading this scene…",
+      "retryNow": "Retry now",
+      "selectionStatus": "{count} blocks selected · press Delete to remove",
+      "newScene": "New scene",
+      "characterCreated": "Character \"{name}\" created.",
+      "characterCreateFailed": "Couldn't create the character. Please try again.",
+      "panelResizer": {
+        "leftAriaLabel": "Resize left panel",
+        "rightAriaLabel": "Resize right panel"
+      },
+      "saveError": {
+        "textTooLong": "This scene is too long, or one block exceeds its limit, so saving stopped.",
+        "textRequired": "A required field is empty, so saving stopped.",
+        "sceneMissing": "This scene was deleted. Create a new one from the Scenes page.",
+        "generic": "Couldn't save. Your changes stay here and will be retried."
+      }
+    }
+  }
+}

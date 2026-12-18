@@ -2,9 +2,9 @@
 
 ## Project Positioning
 
-inksss moke is an AI short-drama script generation desktop app: a one-line synopsis expands into a whole-season structure, per-episode hooks, character profiles, and shootable dialogue.
+inksss moke is a local desktop workbench for short-drama scripts: one machine holds the season structure, per-episode hooks, character profiles, and shootable dialogue.
 
-Current stage: local demo. Generation is simulated with sample data in `src/renderer/src/data/demo.ts`; no model backend is wired yet.
+Current stage: P1 of `docs/MIGRATION.md` is in place — bilingual shell, local JSON store, IPC contract and the read-only workspace list. Script pages, the editor and export UI land in later phases; there is no login, no backend and no AI yet.
 
 ## Core Tech Stack
 
@@ -18,10 +18,12 @@ Current stage: local demo. Generation is simulated with sample data in `src/rend
 | Icons | `lucide-vue-next`, Lucide set only |
 | Variants | `class-variance-authority` + `cn()` (`clsx` + `tailwind-merge`) in `src/renderer/src/lib/utils.ts` |
 | State | No Pinia. `createGlobalState` / `useStorage` / `useColorMode` from `@vueuse/core` |
+| i18n | `vue-i18n` 11, Composition mode; Chinese and English bundles under `src/renderer/src/i18n/locales` |
+| Markdown | `markdown-it` 15 (`html: false`) for the outline preview; no second Markdown renderer |
 | Fonts | Self-hosted `@fontsource` (Inter Variable, JetBrains Mono Variable, Instrument Serif); no remote font requests |
 | Language | TypeScript 5.9.3, **pinned** — `vue-tsc` 3.4 needs the TS JavaScript API that TS 7's native compiler drops |
 | Packaging | electron-builder 26 (`electron-builder.yml`); `out/` is build output, `dist/` holds installers |
-| Package manager | npm (`package-lock.json`); Node >= 20.19 |
+| Package manager | pnpm (`pnpm-lock.yaml` is the installed source; `package-lock.json` stays untouched); npm scripts remain the command entry; Node >= 20.19 |
 
 Do not add a second solution for anything above — another UI kit, icon set, state library, CSS framework, or bundler. If a replacement is truly required, state the reason and the migration impact first.
 
@@ -34,47 +36,53 @@ Three processes, one shared type contract:
 | Main | `src/main/index.ts` | Node | Electron main APIs, `node:*` |
 | Preload | `src/preload/index.ts` | Renderer, privileged | `contextBridge`, `ipcRenderer` |
 | Renderer | `src/renderer/src/**` | Chromium | Vue, DOM — no Node |
-| Shared | `src/shared/types.ts` | — | Types only, no runtime code |
+| Shared | `src/shared/**` | — | Types plus framework-free pure functions; no Vue, Electron or Node imports |
 
 Path aliases: `@renderer/*` → `src/renderer/src/*`, `@shared/*` → `src/shared/*`. Use them instead of deep relative paths across layers. `src/preload/index.d.ts` augments `Window.api` and is included by both tsconfigs.
 
 ## IPC Contract
 
-The renderer reaches the main process only through `window.api`. Every capability is one method on `ElectronApi` (`src/shared/types.ts`), implemented in `src/preload/index.ts`, handled in `src/main/index.ts`.
+The renderer reaches the main process only through `window.api`. Every capability is one method on `ElectronApi` (`src/shared/types/ipc.ts`), grouped by domain (`scripts`, `scenes`, `characters`, `outline`, `storyboards`, `files`), implemented in `src/preload/index.ts` and handled in `src/main/ipc.ts`.
 
-1. **Channel names are `domain:action`** — `app:info`, `dialog:open-text-file`, `shell:open-user-data`, `app:greeting`.
-2. **Request/response** uses `ipcMain.handle` + `ipcRenderer.invoke`; the preload method casts the result to the shared type. Expose narrow methods, never `ipcRenderer` itself.
-3. **Main → renderer pushes** use `webContents.send`; the preload subscription returns an unsubscribe function, and components call it in `onUnmounted` (see `App.vue`).
-4. **Payload types live in `src/shared/types.ts`** — never inline in a component or duplicated in preload. Add the method to `ElectronApi` first, then implement both sides.
-5. **Failures surface as rejected promises**. The renderer catches them and reports through `useToast`, not `alert`.
+1. **Channel names are `domain:action`** — `app:info`, `shell:open-user-data`, `scripts:list`, `scenes:update`, `files:save-pdf`.
+2. **Request/response** uses `ipcMain.handle` + `ipcRenderer.invoke`; the preload method returns the shared `ApiResult<T>`. Expose narrow methods, never `ipcRenderer` itself.
+3. **Every reply is `ApiResult<T>`** — handlers catch domain failures and return `{ ok: false, error }`; the bridge folds a rejected invoke into `INTERNAL_ERROR`. The renderer unwraps with `call()` (`src/renderer/src/lib/api.ts`) and catches `ApiError`, whose `.data.name` carries the stable error name.
+4. **Payload types live in `src/shared/types/`** — never inline in a component or duplicated in preload. Add the method to `ElectronApi` first, then implement both sides.
+5. **Failures are reported with `useToast`**, not `alert`; copy is chosen by error name from the language packs.
 
 ## Security Defaults
 
-`contextIsolation: true`, `nodeIntegration: false`, the CSP meta tag in `src/renderer/index.html`, and `setWindowOpenHandler` → system browser. Keep all four.
+`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, the CSP meta tag in `src/renderer/index.html`, and `setWindowOpenHandler` → system browser. Keep all five.
 
-`sandbox: false` is a deliberate tradeoff so the preload can resolve its dependencies. If a preload ever needs only `ipcRenderer` / `contextBridge`, flip it back to `true`.
+The preload may only import `electron` (`contextBridge`, `ipcRenderer`); a dependency that needs Node modules belongs in the main process.
 
 ## Directory Layout
 
 ```
 src/
-├─ main/index.ts             # window, IPC handlers, lifecycle
+├─ main/index.ts             # window, lifecycle, store flush on quit
+├─ main/ipc.ts               # channel registration → services
+├─ main/files.ts             # save dialog + printToPDF
+├─ main/data/store.ts        # local JSON store (atomic, serialized writes)
+├─ main/services/*.ts        # script/scene/character/outline/storyboard/export
 ├─ preload/index.ts          # contextBridge → window.api
 ├─ preload/index.d.ts        # Window.api typing
-├─ shared/types.ts           # cross-process type contract
+├─ shared/types/             # cross-process type contract (api/app/ipc/script)
+├─ shared/utils/             # pure script rules shared by main and renderer
 └─ renderer/
    ├─ index.html             # CSP + mount point
    └─ src/
       ├─ main.ts             # createApp + router + style.css
       ├─ App.vue             # shell: sidebar, top bar, RouterView, palette, toaster
       ├─ style.css           # design tokens + base layer
-      ├─ router/index.ts     # hash routes, meta.title
-      ├─ pages/*.vue         # route views (StudioPage / LibraryPage / SettingsPage)
-      ├─ components/ui/      # shared primitives (Button, Card, Badge, Field, Input…)
+      ├─ i18n/               # vue-i18n instance + zh/en bundles
+      ├─ router/index.ts     # hash routes, meta.titleKey
+      ├─ pages/*.vue         # route views (WorkspacePage / SettingsPage)
+      ├─ components/ui/      # shared primitives (Button, Card, Modal, Alert, Menu…)
       ├─ components/layout/  # shell chrome (AppSidebar, TopBar, CommandPalette)
-      ├─ composables/        # createGlobalState singletons
-      ├─ data/demo.ts        # sample content
-      └─ lib/utils.ts        # cn()
+      ├─ composables/        # shell state and script data composables
+      ├─ utils/              # script-domain presentation helpers
+      └─ lib/                # cn(), IPC `call()`, Markdown block rendering
 ```
 
 ## Vue and TypeScript Constraints
@@ -85,7 +93,7 @@ src/
 4. A component that accepts layout overrides declares `class?: string`, sets `defineOptions({ inheritAttrs: false })`, and merges with `cn(…, props.class)` — see `Button.vue`.
 5. Avoid `any`, non-null assertions, and untyped IPC payloads; map external data to a type at the boundary.
 6. Register global listeners in `onMounted` and remove them in `onUnmounted`.
-7. A new page is a route entry in `src/renderer/src/router/index.ts` with `meta.title`; keep the catch-all redirect.
+7. A new page is a route entry in `src/renderer/src/router/index.ts` with `meta.titleKey` (a language-pack key); keep the catch-all redirect.
 
 ## UI Component Layer
 
@@ -95,7 +103,7 @@ src/
 - **Dialogs, dropdowns, selects, tabs, tooltips, and switches use reka-ui primitives.** Focus trapping, Escape handling, and portal placement come from reka-ui; build on it rather than hand-rolling.
 - **Icons are Lucide only**, imported from `lucide-vue-next`; keep the stroke weight consistent with the surrounding components.
 - **Variants go through `cva`.** Add a variant to the component instead of styling it at the call site.
-- **Copy is Chinese**, written directly in templates and data files. The app is single-locale.
+- **Copy is bilingual through `vue-i18n`**: templates use `t()` / `$t()`, no Chinese literals; add every key to both `zh` and `en` bundles under `src/renderer/src/i18n/locales/`. Namespaces are `app.*`, `workspace.*`, `script.shell.*` and `script.editor.*`.
 
 ### Design Tokens
 
@@ -122,14 +130,11 @@ All color, radius, shadow, font, and animation values come from `src/renderer/sr
 
 ## State and Composables
 
-- **No global store.** App-wide singletons use `createGlobalState` from `@vueuse/core`: `useAppearance`, `usePreferences`, `useRuntimeInfo`.
+- **No global store.** App-wide singletons use `createGlobalState` from `@vueuse/core`: `useAppearance`, `useRuntimeInfo`; shell singletons such as `useScriptSettingsPanel` are module-level refs.
+- **IPC data lives in dedicated composables** (`useScriptDetail` provides/injects the detail document, `useScriptOutline`, `useScreenplayEditor`, `useScriptPanelWidths`), all going through `call()`.
 - **Persisted preferences** use `useStorage` with an `inksss:` key prefix.
 - **Fire-and-forget UI state** (the toast queue) is a module-level `ref` in `composables/useToast.ts`.
 - A composable returns refs and functions; components own the lifecycle calls.
-
-## Sample Data
-
-`src/renderer/src/data/demo.ts` is illustrative content, not model output. Every block rendered from it carries the sample marker — `Badge variant="sample"` or the `sample-outline` utility — so placeholder numbers never read as real generation results.
 
 ## Comment Conventions
 

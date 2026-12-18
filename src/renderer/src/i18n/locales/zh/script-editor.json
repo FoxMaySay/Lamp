@@ -1,0 +1,116 @@
+{
+  "script": {
+    "editor": {
+      "blockTypes": {
+        "scene": {
+          "label": "场景",
+          "hint": "内外景·地点"
+        },
+        "action": {
+          "label": "动作",
+          "hint": "画面描述"
+        },
+        "character": {
+          "label": "角色",
+          "hint": "谁在说话"
+        },
+        "dialogue": {
+          "label": "对话",
+          "hint": "连续台词"
+        },
+        "transition": {
+          "label": "转场",
+          "hint": "切至·淡出"
+        },
+        "note": {
+          "label": "注释",
+          "hint": "只给自己看"
+        },
+        "shot": {
+          "label": "镜头",
+          "hint": "镜号·景别"
+        },
+        "sound": {
+          "label": "音效",
+          "hint": "音效·音乐"
+        },
+        "subtitle": {
+          "label": "字幕",
+          "hint": "字幕·字卡"
+        }
+      },
+      "toolbar": {
+        "formatLabel": "格式",
+        "moreFormats": "更多格式",
+        "keyboardHint": "Tab 切换格式 · {'@'} 关联人物"
+      },
+      "typeMenu": {
+        "ariaLabel": "段落格式"
+      },
+      "block": {
+        "placeholderPlain": "输入文字，或按 Tab 选指定格式",
+        "closeScene": "关闭场景",
+        "linkedCharacter": "已关联人物"
+      },
+      "characterMenu": {
+        "ariaLabel": "选择角色",
+        "sortHint": "角色 · 按对话次数排序",
+        "empty": "还没有角色。直接输入名字，回车就能用。",
+        "dialogueCount": "{count} 句",
+        "useAsIs": "直接使用「{name}」",
+        "keyboardHint": "↑ ↓ 选择 · Enter 确认 · Esc 取消"
+      },
+      "mentionMenu": {
+        "ariaLabel": "关联人物",
+        "title": "关联人物",
+        "empty": "还没有人物。输入名字后按 Enter 就能建一个。",
+        "dialogueCount": "{count} 句",
+        "createCharacter": "新建人物「{name}」",
+        "keyboardHint": "↑ ↓ 选择 · Enter 确认 · Esc 取消"
+      },
+      "sceneBoard": {
+        "title": "场次看板",
+        "addScene": "添加场次",
+        "empty": "还没有场次。",
+        "createFirst": "现在添加第一场",
+        "nameAriaLabel": "场次名称",
+        "renameAriaLabel": "修改场次名称：{title}",
+        "renameTitle": "修改名称",
+        "createFailed": "新建场次失败，请稍后重试。",
+        "titleRequired": "场次标题不能为空。",
+        "titleTooLong": "标题超出长度上限。",
+        "renameFailed": "改名失败，请稍后重试。"
+      },
+      "sceneHeading": {
+        "numberAriaLabel": "场次编号",
+        "shot": "景别",
+        "place": "地点",
+        "time": "时间"
+      },
+      "status": {
+        "saving": "保存中…",
+        "unsaved": "未保存",
+        "dirty": "有改动，正在自动保存",
+        "saved": "已保存 · {count} 字",
+        "synced": "已写入本地 · {count} 字"
+      },
+      "noSceneHint": "还没有场次。直接写下去，第一行是场景标题，保存时会自动建出第一场。",
+      "loading": "正在载入这一场…",
+      "retryNow": "立即重试",
+      "selectionStatus": "已选中 {count} 段 · 按 Delete 删除",
+      "newScene": "新场次",
+      "characterCreated": "已创建人物「{name}」。",
+      "characterCreateFailed": "创建人物失败，请稍后重试。",
+      "panelResizer": {
+        "leftAriaLabel": "调整左侧栏宽度",
+        "rightAriaLabel": "调整右侧栏宽度"
+      },
+      "saveError": {
+        "textTooLong": "这一场太长，或某一段超出单段上限，已停止保存。",
+        "textRequired": "有必填内容为空，已停止保存。",
+        "sceneMissing": "这一场已被删除，回到场次页重新建一场即可。",
+        "generic": "保存失败，改动还留在本地，稍后会自动重试。"
+      }
+    }
+  }
+}

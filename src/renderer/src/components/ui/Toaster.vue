@@ -6,8 +6,10 @@
 import type { ToastTone } from '@renderer/composables/useToast'
 import { useToast } from '@renderer/composables/useToast'
 import { CircleCheck, Info, TriangleAlert, X } from 'lucide-vue-next'
+import { useI18n } from 'vue-i18n'
 
 const { items, dismiss } = useToast()
+const { t } = useI18n()
 
 const toneIcon = {
   success: CircleCheck,
@@ -44,7 +46,7 @@ const toneClass: Record<ToastTone, string> = {
         </div>
         <button
           type="button"
-          aria-label="关闭提示"
+          :aria-label="t('app.common.toastClose')"
           class="text-muted transition-colors hover:text-ink"
           @click="dismiss(item.id)"
         >

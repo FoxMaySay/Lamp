@@ -1,0 +1,111 @@
+{
+  "workspace": {
+    "seo": {
+      "title": "Script management | inksss",
+      "description": "Create and manage your scripts."
+    },
+    "toast": {
+      "created": "Script created.",
+      "renamed": "Script name updated.",
+      "archived": "Archived. You can restore it from the Archived tab.",
+      "restored": "Moved out of the archive.",
+      "deleted": "Script deleted.",
+      "failed": "That didn't work. Please try again."
+    },
+    "title": "Script management",
+    "newScript": "New script",
+    "summary": "{active} scripts · {starred} starred · {archived} archived",
+    "resultCount": "{count} results",
+    "search": {
+      "ariaLabel": "Search scripts",
+      "placeholder": "Search scripts",
+      "clear": "Clear search"
+    },
+    "view": {
+      "ariaLabel": "Script groups",
+      "all": "All",
+      "starred": "Starred",
+      "archived": "Archived"
+    },
+    "sort": {
+      "label": "Sort by",
+      "updated": "Last edited",
+      "created": "Date created",
+      "nameAsc": "Name A→Z",
+      "nameDesc": "Name Z→A"
+    },
+    "layout": {
+      "grid": "Grid view",
+      "list": "List view"
+    },
+    "loadError": {
+      "title": "Couldn't load your scripts",
+      "message": "Check your connection and try again.",
+      "retry": "Reload"
+    },
+    "empty": {
+      "title": "No scripts yet",
+      "description": "Create your first script and turn a one-line synopsis into episodes, characters, and dialogue.",
+      "viewAll": "View all scripts",
+      "search": {
+        "title": "No matching scripts",
+        "description": "Try another keyword, or clear the search to see every script."
+      },
+      "starred": {
+        "title": "No starred scripts yet",
+        "description": "Star a script from its card to keep the ones you're actively writing here."
+      },
+      "archived": {
+        "title": "Nothing archived",
+        "description": "Archive scripts you're not pushing forward, and the main list stays clear."
+      }
+    },
+    "card": {
+      "open": "Open {name}",
+      "scenes": "{count} scenes",
+      "chars": "{count} chars",
+      "archived": "Archived",
+      "updatedAt": "Edited",
+      "star": "Star script",
+      "unstar": "Remove star",
+      "more": "More actions",
+      "rename": "Rename",
+      "archive": "Archive",
+      "restore": "Restore",
+      "delete": "Delete script",
+      "continue": "Keep writing"
+    },
+    "rename": {
+      "title": "Rename script",
+      "submit": "Save",
+      "error": "Couldn't rename the script. Please try again."
+    },
+    "delete": {
+      "error": "Couldn't delete the script. Please try again."
+    },
+    "kind": {
+      "SHORT_DRAMA": "Short drama",
+      "SERIES": "Series",
+      "SHORT_STORY": "Short story",
+      "LONG_FORM": "Long-form"
+    },
+    "create": {
+      "title": "New script",
+      "nameLabel": "Script name",
+      "nameHint": "Up to {max} characters, and not just symbols.",
+      "namePlaceholder": "e.g. Reborn as a screenwriter in a short drama",
+      "kindLabel": "Script type",
+      "nameError": {
+        "required": "Enter a script name.",
+        "tooLong": "Script name can't exceed {max} characters.",
+        "symbolsOnly": "Script name can't contain only symbols."
+      },
+      "error": {
+        "invalidKind": "Invalid script type. Please choose another.",
+        "createFailed": "Couldn't create the script. Please try again."
+      },
+      "cancel": "Cancel",
+      "submit": "Create script"
+    }
+  }
+}

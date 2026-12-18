@@ -1,0 +1,111 @@
+{
+  "workspace": {
+    "seo": {
+      "title": "剧本管理 | inksss",
+      "description": "创建和管理你的剧本项目。"
+    },
+    "toast": {
+      "created": "剧本已创建。",
+      "renamed": "剧本名称已更新。",
+      "archived": "已归档，可在「归档」中找回。",
+      "restored": "已移出归档。",
+      "deleted": "剧本已删除。",
+      "failed": "操作失败，请稍后重试。"
+    },
+    "title": "剧本管理",
+    "newScript": "新建剧本",
+    "summary": "共 {active} 个剧本 · {starred} 个星标 · {archived} 个归档",
+    "resultCount": "找到 {count} 个剧本",
+    "search": {
+      "ariaLabel": "搜索剧本",
+      "placeholder": "搜索剧本名称",
+      "clear": "清除搜索"
+    },
+    "view": {
+      "ariaLabel": "剧本分组",
+      "all": "全部",
+      "starred": "星标",
+      "archived": "归档"
+    },
+    "sort": {
+      "label": "排序方式",
+      "updated": "最近修改",
+      "created": "最近创建",
+      "nameAsc": "名称 A→Z",
+      "nameDesc": "名称 Z→A"
+    },
+    "layout": {
+      "grid": "网格视图",
+      "list": "列表视图"
+    },
+    "loadError": {
+      "title": "剧本列表加载失败",
+      "message": "请检查网络后重试。",
+      "retry": "重新加载"
+    },
+    "empty": {
+      "title": "还没有剧本",
+      "description": "新建第一个剧本，从一句梗概开始拆集、写人物、写对白。",
+      "viewAll": "查看全部剧本",
+      "search": {
+        "title": "没有匹配的剧本",
+        "description": "换一个关键词试试，或清除搜索条件看看全部剧本。"
+      },
+      "starred": {
+        "title": "还没有星标剧本",
+        "description": "点击卡片右上角的星标，把常写的剧本固定在这里。"
+      },
+      "archived": {
+        "title": "归档是空的",
+        "description": "不再推进的剧本可以归档，主列表会清爽很多。"
+      }
+    },
+    "card": {
+      "open": "打开《{name}》",
+      "scenes": "{count} 场",
+      "chars": "{count} 字",
+      "archived": "已归档",
+      "updatedAt": "更新于",
+      "star": "设为星标",
+      "unstar": "取消星标",
+      "more": "更多操作",
+      "rename": "重命名",
+      "archive": "归档",
+      "restore": "移出归档",
+      "delete": "删除剧本",
+      "continue": "继续写作"
+    },
+    "rename": {
+      "title": "重命名剧本",
+      "submit": "保存",
+      "error": "重命名失败，请稍后重试。"
+    },
+    "delete": {
+      "error": "删除失败，请稍后重试。"
+    },
+    "kind": {
+      "SHORT_DRAMA": "短剧",
+      "SERIES": "剧集",
+      "SHORT_STORY": "短篇",
+      "LONG_FORM": "长篇"
+    },
+    "create": {
+      "title": "新建剧本",
+      "nameLabel": "剧本名称",
+      "nameHint": "不超过 {max} 个字符，且不能只包含符号。",
+      "namePlaceholder": "例如：重生之我在短剧里当编剧",
+      "kindLabel": "剧本类型",
+      "nameError": {
+        "required": "请输入剧本名称。",
+        "tooLong": "剧本名称不能超过 {max} 个字符。",
+        "symbolsOnly": "剧本名称不能只包含符号。"
+      },
+      "error": {
+        "invalidKind": "剧本类型无效，请重新选择。",
+        "createFailed": "创建失败，请稍后重试。"
+      },
+      "cancel": "取消",
+      "submit": "创建剧本"
+    }
+  }
+}

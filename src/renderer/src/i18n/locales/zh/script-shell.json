@@ -1,0 +1,232 @@
+{
+  "script": {
+    "shell": {
+      "common": {
+        "backToWorkspace": "返回工作台",
+        "cancel": "取消",
+        "save": "保存",
+        "loadingScript": "正在加载剧本…",
+        "deleteScript": "删除剧本"
+      },
+      "workspace": {
+        "seoTitle": "剧本工作台 | inksss",
+        "seoTitleWithName": "{name} | inksss",
+        "seoDescription": "在一个页面里管理剧本的场次、大纲与分镜。",
+        "loadErrorTitle": "剧本加载失败",
+        "loadErrorMessage": "剧本不存在，或你没有访问权限。",
+        "done": "完成"
+      },
+      "sidebar": {
+        "navAriaLabel": "剧本页面",
+        "home": "项目首页",
+        "write": "剧本创作",
+        "outline": "大纲",
+        "storyboard": "分镜",
+        "scenes": "场次"
+      },
+      "nameEditor": {
+        "inputAriaLabel": "剧本名称",
+        "buttonTitle": "点击改名",
+        "buttonAriaLabel": "修改剧本名称",
+        "hint": "{count}/{max} · Enter 保存，Esc 取消",
+        "error": {
+          "required": "请输入剧本名称。",
+          "tooLong": "剧本名称不能超过 {max} 个字符。",
+          "symbolsOnly": "剧本名称不能只包含符号。",
+          "retry": "改名失败，请稍后重试。"
+        }
+      },
+      "stats": {
+        "title": "正文统计",
+        "scriptChars": "剧本正文字数",
+        "sceneCount": "场次数",
+        "characterCount": "角色数",
+        "locationCount": "地点数",
+        "storyboardCount": "分镜数",
+        "toolsTitle": "工具",
+        "export": "导出剧本",
+        "exportHint": "Markdown / HTML / PDF"
+      },
+      "export": {
+        "title": "导出剧本",
+        "dialogSubtitle": "《{name}》 · {count} 集 · {chars} 字",
+        "formatLabel": "格式",
+        "formatHint": "决定这份文件还能不能再编辑",
+        "formatMarkdown": "Markdown",
+        "formatMarkdownHint": "纯文本，可再编辑",
+        "formatHtml": "HTML",
+        "formatHtmlHint": "保留排版，易分享",
+        "formatPdf": "PDF",
+        "formatPdfHint": "固定版式，宜打印",
+        "pdfNote": "PDF 由浏览器打印窗口生成：在「目的地」里选择「另存为 PDF」即可保存。",
+        "rangeLabel": "范围",
+        "rangeHint": "按剧集导出，顺序与剧本一致",
+        "rangeCurrent": "当前剧集",
+        "rangeCurrentDetail": "第 {index} 集「{title}」",
+        "rangeAll": "全部剧集",
+        "rangeAllMeta": "{count} 集 · {chars} 字",
+        "rangeCustom": "自定义",
+        "rangeCustomDetail": "逐集勾选",
+        "rangeCustomSelected": "已选 {count} 集",
+        "selectAll": "全选",
+        "clearAll": "清空",
+        "selectedCount": "已选 {count} / {total}",
+        "sceneIndex": "第 {index} 集",
+        "sceneEmpty": "空",
+        "chars": "{chars} 字",
+        "watermarkLabel": "水印",
+        "watermarkHint": "仅 HTML / PDF · 页脚居中 · 会记住本剧本的水印",
+        "watermarkUnsupported": "Markdown 不支持水印",
+        "watermarkPlaceholder": "例：仅供内部审阅 · 某某影视",
+        "watermarkOff": "未添加水印",
+        "summary": "{format} · {range} · {chars} 字",
+        "summaryEmpty": "请至少选择 1 集",
+        "submit": "导出 {format}",
+        "exporting": "正在生成…",
+        "exportedToast": "已导出 {count} 集，{format} 格式。",
+        "printedToast": "已打开打印窗口，选择「另存为 PDF」即可保存。",
+        "errorToast": "导出失败，请稍后重试。",
+        "unnamedScript": "未命名剧本",
+        "emptyScript": "还没有剧集可以导出",
+        "fileNameSelected": "已选 {count} 集"
+      },
+      "background": {
+        "title": "背景设置",
+        "light": "浅色",
+        "dark": "深色",
+        "green": "绿色",
+        "paper": "纸张"
+      },
+      "deleteDialog": {
+        "title": "删除剧本",
+        "message": "「{name}」的大纲、场次、人物、道具与分镜会一并删除，且无法恢复。",
+        "fieldLabel": "输入剧本名称以确认",
+        "hint": "需与剧本名称完全一致。"
+      },
+      "overview": {
+        "kicker": "项目首页",
+        "infoTitle": "项目信息",
+        "createdAt": "创建时间",
+        "updatedAt": "最近更新",
+        "outlineChars": "大纲字数",
+        "characterCount": "人物个数",
+        "propCount": "道具个数",
+        "scriptChars": "剧本正文字数",
+        "infoHint": "剧本名可以点左栏顶部直接修改；人物与道具的编辑入口随后开放。",
+        "entriesTitle": "页面入口",
+        "entries": {
+          "write": {
+            "title": "剧本创作",
+            "description": "按场次写对白与动作。"
+          },
+          "outline": {
+            "title": "大纲页面",
+            "description": "先立骨架：故事梗概与分幕。"
+          },
+          "storyboard": {
+            "title": "分镜页面",
+            "description": "把每场拆成可拍的镜头。"
+          },
+          "scenes": {
+            "title": "场次页面",
+            "description": "增删场次、调整顺序。"
+          }
+        },
+        "dangerTitle": "危险操作",
+        "dangerDescription": "删除后，本剧本的大纲、场次、人物、道具与分镜会一并清除，且无法恢复。",
+        "deleteNotFound": "剧本已不存在，请返回工作台。",
+        "deleteRetry": "删除失败，请稍后重试。",
+        "deleteToast": "剧本已删除。",
+        "kind": {
+          "SHORT_DRAMA": "短剧",
+          "SERIES": "剧集",
+          "SHORT_STORY": "短篇",
+          "LONG_FORM": "长篇"
+        }
+      },
+      "outline": {
+        "kicker": "大纲",
+        "title": "故事大纲",
+        "description": "先立骨架：一句话梗概、分幕、每幕的转折。字数会计入项目首页的大纲字数。",
+        "saveButton": "保存大纲",
+        "placeholder": "例如：女主在旧货市场买到一块停在 3:17 的怀表，从此每次睡着都会回到那天下午……",
+        "textareaAriaLabel": "故事大纲",
+        "charCount": "{count} 字",
+        "dirty": "有未保存的修改 · Cmd/Ctrl + S 保存",
+        "clean": "已保存到本地",
+        "leaveTitle": "离开这一页？",
+        "leaveMessage": "大纲还有未保存的修改，离开后这次改动会丢失。",
+        "stay": "留在这里",
+        "discard": "放弃修改",
+        "saveAndLeave": "保存并离开",
+        "saveError": "保存失败，请稍后重试。",
+        "saveToast": "大纲已保存。"
+      },
+      "scenes": {
+        "kicker": "场次",
+        "title": "场次管理",
+        "description": "正文与分镜都以场次为单位组织：一条场次就是创作页里的一张卡片。点开场次查看出场人物与各自的对话次数，点铅笔改名字与地点，顺序用箭头调整；新增场次在左侧栏看板完成。",
+        "fieldTitle": "场次标题",
+        "fieldLocation": "地点",
+        "titleRequired": "请填写场次标题。",
+        "emptyTitle": "还没有场次",
+        "emptyDescription": "先在左侧栏的场次看板点「+」新增一场，再回到这里查看出场人物与各自的对话次数。",
+        "sceneMeta": "{location} · {chars} 字",
+        "noLocation": "未填写地点",
+        "editAriaLabel": "编辑场次 {title}",
+        "moveUp": "上移",
+        "moveDown": "下移",
+        "delete": "删除",
+        "deleteAriaLabel": "删除 {title}",
+        "editTitle": "编辑场次",
+        "updateToast": "场次已更新。",
+        "saveError": "保存失败，请稍后重试。",
+        "deleteTitle": "删除场次",
+        "deleteMessage": "确定删除「{title}」吗？该场次下的分镜会一并删除，此操作不可撤销。",
+        "deleteError": "删除失败，请稍后重试。",
+        "deleteToast": "场次已删除。",
+        "errorRequired": "场次标题不能为空。",
+        "errorTooLong": "标题或地点超出长度上限。",
+        "errorOrderConflict": "场次顺序已变化，请刷新后重试。",
+        "reorderError": "调整顺序失败，请稍后重试。",
+        "castTitle": "出场人物",
+        "castToggleAriaLabel": "展开或收起 {title} 的出场人物",
+        "dialogueCount": "{count} 句",
+        "castLoading": "正在读取场次…",
+        "castError": "读取场次内容失败，请稍后重试。",
+        "castEmpty": "这一场还没有对白。",
+        "openInWrite": "在创作页打开"
+      },
+      "storyboard": {
+        "kicker": "分镜",
+        "title": "分镜脚本",
+        "description": "把每场拆成可拍的镜头。镜头按场次归组，数量会计入右栏的分镜数。",
+        "emptyTitle": "还没有场次",
+        "emptyDescription": "分镜挂在场次下，先去场次页面建第一场。",
+        "createScene": "去创建场次",
+        "shotCount": "{count} 个镜头",
+        "deleteAriaLabel": "删除镜头 {title}",
+        "deleteTitle": "删除镜头",
+        "titlePlaceholder": "镜头标题，例如：怀表特写",
+        "titleAriaLabel": "镜头标题",
+        "descriptionPlaceholder": "景别、机位、画面与动作",
+        "descriptionAriaLabel": "镜头描述",
+        "addShot": "添加镜头",
+        "titleRequired": "请填写镜头标题。",
+        "errorRequired": "镜头标题不能为空。",
+        "errorTooLong": "标题或描述超出长度上限。",
+        "createError": "添加失败，请稍后重试。",
+        "createToast": "镜头已添加。",
+        "deleteMessage": "确定删除镜头「{title}」吗？此操作不可撤销。",
+        "deleteError": "删除失败，请稍后重试。",
+        "deleteToast": "镜头已删除。"
+      },
+      "write": {
+        "settingsAriaLabel": "写作设置",
+        "settings": "设置",
+        "createToast": "新场次已添加。",
+        "createError": "新建场次失败，请稍后重试。"
+      }
+    }
+  }
+}

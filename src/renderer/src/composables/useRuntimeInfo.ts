@@ -3,6 +3,7 @@
  */
 
 import type { AppInfo } from '@shared/types'
+import { call } from '@renderer/lib/api'
 import { createGlobalState } from '@vueuse/core'
 import { ref } from 'vue'
 
@@ -18,7 +19,7 @@ export const useRuntimeInfo = createGlobalState(() => {
     loading.value = true
     error.value = null
     try {
-      info.value = await window.api.info()
+      info.value = await call(window.api.info())
     }
     catch (cause) {
       error.value = cause instanceof Error

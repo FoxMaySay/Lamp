@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Window header: breadcrumb, command palette trigger and theme menu.
+ * Window header: breadcrumb, command palette trigger, theme menu and language toggle.
  *
  * The whole strip is a drag region so the window can be moved from the content area; every
  * interactive child opts out with `no-drag`.
@@ -10,8 +10,9 @@ import type { ThemePreference } from '@renderer/composables/useAppearance'
 import Button from '@renderer/components/ui/Button.vue'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
+import { locale, setLocale } from '@renderer/i18n'
 import { usePreferredDark } from '@vueuse/core'
-import { ChevronRight, Monitor, Moon, Search, Sun } from 'lucide-vue-next'
+import { ChevronRight, Languages, Monitor, Moon, Search, Sun } from 'lucide-vue-next'
 import {
   DropdownMenuContent,
   DropdownMenuLabel,
@@ -23,29 +24,56 @@ import {
   DropdownMenuTrigger,
 } from 'reka-ui'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 const emit = defineEmits<{ openCommand: [] }>()
 
 const route = useRoute()
+const { t } = useI18n()
 const { mode } = useAppearance()
 const prefersDark = usePreferredDark()
 
-const title = computed(() => (route.meta.title as string | undefined) ?? 'inksss')
+const title = computed(() => (route.meta.titleKey
+  ? t(route.meta.titleKey)
+  : t('app.name')))
+
+const showPageTitle = computed(() => route.meta.titleKey !== 'app.pages.workspace')
 
 const isDark = computed(() => mode.value === 'dark' || (mode.value === 'auto' && prefersDark.value))
 const themeIcon = computed(() => (mode.value === 'auto'
   ? Monitor
-  : isDark.value ? Moon : Sun))
+  : isDark.value
+    ? Moon
+    : Sun))
 
-const themeOptions: { value: ThemePreference, label: string }[] = [
-  { value: 'auto', label: '跟随系统' },
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
-]
+const themeOptions = computed<{ value: ThemePreference, label: string }[]>(() => [
+  {
+    value: 'auto',
+    label: t('app.topBar.themeAuto'),
+  },
+  {
+    value: 'light',
+    label: t('app.topBar.themeLight'),
+  },
+  {
+    value: 'dark',
+    label: t('app.topBar.themeDark'),
+  },
+])
+
+const localeLabel = computed(() => (locale.value === 'zh'
+  ? t('app.topBar.localeZh')
+  : t('app.topBar.localeEn')))
 
 function setMode(value: unknown): void {
   mode.value = value as ThemePreference
+}
+
+function toggleLocale(): void {
+  setLocale(locale.value === 'zh'
+    ? 'en'
+    : 'zh')
 }
 </script>
 
@@ -54,9 +82,11 @@ function setMode(value: unknown): void {
     class="drag-region flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas/85 px-6 backdrop-blur"
   >
     <div class="flex items-center gap-1.5 text-[12px] text-muted">
-      <span>工作台</span>
-      <ChevronRight class="size-3 opacity-60" />
-      <span class="font-medium text-ink">{{ title }}</span>
+      <span>{{ t('app.topBar.workspace') }}</span>
+      <template v-if="showPageTitle">
+        <ChevronRight class="size-3 opacity-60" />
+        <span class="font-medium text-ink">{{ title }}</span>
+      </template>
     </div>
 
     <div class="no-drag ml-auto flex items-center gap-2">
@@ -66,13 +96,25 @@ function setMode(value: unknown): void {
         @click="emit('openCommand')"
       >
         <Search class="size-3.5" />
-        <span>搜索或跳转</span>
+        <span>{{ t('app.topBar.search') }}</span>
         <Kbd>⌘K</Kbd>
       </button>
 
+      <Button
+        variant="ghost"
+        size="sm"
+        class="gap-1.5 px-2"
+        :aria-label="t('app.topBar.language')"
+        :title="t('app.topBar.language')"
+        @click="toggleLocale"
+      >
+        <Languages class="size-4" :stroke-width="1.8" />
+        <span class="text-[12px] font-medium">{{ localeLabel }}</span>
+      </Button>
+
       <DropdownMenuRoot>
         <DropdownMenuTrigger as-child>
-          <Button variant="ghost" size="icon" aria-label="切换主题">
+          <Button variant="ghost" size="icon" :aria-label="t('app.topBar.theme')">
             <component :is="themeIcon" class="size-4" />
           </Button>
         </DropdownMenuTrigger>
@@ -83,7 +125,7 @@ function setMode(value: unknown): void {
             class="z-50 w-40 rounded-lg bg-surface p-1 shadow-overlay"
           >
             <DropdownMenuLabel class="px-2 py-1 text-[10.5px] tracking-[0.12em] text-muted uppercase">
-              外观
+              {{ t('app.topBar.appearance') }}
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup :model-value="mode" @update:model-value="setMode">
               <DropdownMenuRadioItem
@@ -101,7 +143,7 @@ function setMode(value: unknown): void {
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator class="my-1 h-px bg-line" />
             <p class="px-2 py-1 text-[11px] leading-4 text-muted">
-              主题保存在本机，不随账号同步
+              {{ t('app.topBar.themeNote') }}
             </p>
           </DropdownMenuContent>
         </DropdownMenuPortal>

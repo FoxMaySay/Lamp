@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
- * Compact single-choice control for short option lists (theme, density, filters).
+ * Compact single-choice control for short option lists (theme, filters, script type).
  */
 
+import type { Component } from 'vue'
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import { computed } from 'vue'
 
 export interface SegmentOption {
   value: string
   label: string
+  icon?: Component
 }
 
 defineProps<{
@@ -41,9 +43,15 @@ const selected = computed({
       v-for="option in options"
       :key="option.value"
       :value="option.value"
-      class="rounded-md px-2.5 py-1 text-muted transition-colors hover:bg-fill-hover hover:text-ink data-[state=on]:bg-segment data-[state=on]:text-ink data-[state=on]:shadow-soft"
+      class="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-muted transition-colors hover:bg-fill-hover hover:text-ink data-[state=on]:bg-segment data-[state=on]:text-ink data-[state=on]:shadow-soft"
       :class="size === 'sm' ? 'h-6' : 'h-7'"
     >
+      <component
+        :is="option.icon"
+        v-if="option.icon"
+        class="size-3.5 shrink-0"
+        :stroke-width="1.8"
+      />
       {{ option.label }}
     </ToggleGroupItem>
   </ToggleGroupRoot>

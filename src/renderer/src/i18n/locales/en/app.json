@@ -1,0 +1,105 @@
+{
+  "app": {
+    "name": "inksss",
+    "nav": {
+      "workspace": "Workspace",
+      "settings": "Settings"
+    },
+    "sidebar": {
+      "workspaceSection": "Workspace",
+      "systemSection": "System"
+    },
+    "pages": {
+      "workspace": "Workspace",
+      "settings": "Settings",
+      "workbench": "Script workbench"
+    },
+    "topBar": {
+      "workspace": "Workspace",
+      "search": "Search or jump to",
+      "theme": "Switch theme",
+      "appearance": "Appearance",
+      "themeAuto": "Follow system",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeNote": "Theme is stored on this device",
+      "language": "Switch language",
+      "localeZh": "中",
+      "localeEn": "EN"
+    },
+    "palette": {
+      "title": "Command palette",
+      "description": "Jump to a page, switch theme and language",
+      "placeholder": "Search pages or actions…",
+      "empty": "No matching commands",
+      "select": "Select",
+      "run": "Run",
+      "groups": {
+        "navigate": "Jump to",
+        "appearance": "Appearance",
+        "language": "Language"
+      },
+      "hints": {
+        "workspace": "Manage every script",
+        "settings": "Appearance, language and runtime",
+        "themeAuto": "Follow the system theme",
+        "themeLight": "Switch to light",
+        "themeDark": "Switch to dark",
+        "localeZh": "切换到中文",
+        "localeEn": "Switch to English"
+      }
+    },
+    "settings": {
+      "kicker": "Settings",
+      "title": "Shape the workbench around how you write",
+      "description": "Appearance and language live on this device; runtime facts come from the Electron main process.",
+      "appearance": {
+        "title": "Appearance",
+        "description": "Dark mode lowers contrast for night writing; follow system tracks the operating system.",
+        "local": "Stored locally",
+        "ariaLabel": "Theme preference"
+      },
+      "language": {
+        "title": "Language",
+        "description": "Interface copy switches immediately; script content and exports keep their own text.",
+        "ariaLabel": "Interface language",
+        "nameZh": "Chinese",
+        "nameEn": "English"
+      },
+      "runtime": {
+        "title": "Runtime",
+        "description": "The renderer reads through window.api exposed by the preload bridge and never touches Node directly.",
+        "status": {
+          "connected": "Connected",
+          "loading": "Loading",
+          "failed": "Failed",
+          "idle": "Not connected"
+        },
+        "electron": "Electron",
+        "chromium": "Chromium",
+        "node": "Node",
+        "v8": "V8",
+        "platform": "Platform"
+      },
+      "userData": {
+        "title": "User data folder",
+        "versionLabel": "Version info",
+        "pathLabel": "Folder path",
+        "copyVersion": "Copy versions",
+        "copyPath": "Copy path",
+        "open": "Open folder",
+        "copied": "{label} copied",
+        "copyFailed": "Copy failed",
+        "copyFailedDescription": "The system clipboard is unavailable",
+        "openFailed": "Couldn't open the folder"
+      },
+      "about": "Scripts and preferences stay on this device; the app makes no network requests."
+    },
+    "common": {
+      "cancel": "Cancel",
+      "close": "Close",
+      "loading": "Loading…",
+      "toastClose": "Dismiss notification"
+    }
+  }
+}
