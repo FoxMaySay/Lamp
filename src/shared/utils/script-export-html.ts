@@ -38,7 +38,7 @@ const STYLE = `
 :root{color-scheme:light}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;padding:24px 16px;background:#ececef;color:#16161a;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:1rem;line-height:1.9}
+body{margin:0;padding:24px 16px;background:#ececef;color:#16161a;font-family:system-ui,sans-serif;font-size:1rem;line-height:1.9}
 .sheet{width:100%;max-width:210mm;margin:0 auto;padding:24mm 22mm;background:#fff;box-shadow:0 18px 48px -28px rgba(10,10,13,.35)}
 .sheet+.sheet{margin-top:10mm}
 .cover{display:grid;grid-template-rows:auto 1fr auto;min-height:297mm}
