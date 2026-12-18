@@ -1,0 +1,290 @@
+# 数据库架构
+
+> 本文描述 inksss 本地持久化层（SQLite）的存储位置、连接配置、表结构、字段属性、索引及读写策略。实现代码见 `src/main/data/schema.ts` 与 `src/main/data/store.ts`。
+
+## 1. 总体设计
+
+| 项 | 说明 |
+| --- | --- |
+| 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
+| 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
+| 数据库文件 | `app.getPath('userData')/inksss.db` |
+| Schema 版本 | `PRAGMA user_version = 1`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
+| 数据模型 | 6 张业务表：`scripts` 为聚合根，其余 5 张通过 `script_id` 外键归属剧本；`script_storyboards` 额外通过 `scene_id` 归属场次 |
+
+### 1.1 文件位置（跨平台）
+
+数据库路径统一由 `app.getPath('userData')` 拼接 `inksss.db`，不使用硬编码路径分隔符；Windows 与 macOS 的差异仅由 Electron 解析：
+
+| 系统 | 数据库文件 |
+| --- | --- |
+| macOS | `~/Library/Application Support/inksss/inksss.db` |
+| Windows | `%APPDATA%\inksss\inksss.db`（即 `C:\Users\<用户名>\AppData\Roaming\inksss\inksss.db`） |
+| Linux | `~/.config/inksss/inksss.db` |
+
+数据库运行在 WAL 模式下，运行期间同目录会出现 `inksss.db-wal`、`inksss.db-shm` 两个伴随文件，正常退出时执行 `PRAGMA wal_checkpoint(TRUNCATE)` 并关闭连接。
+
+### 1.2 实体关系
+
+```text
+scripts (1)
+  ├── (0..1) script_outlines       [script_id PK, FK → scripts.id ON DELETE CASCADE]
+  ├── (0..n) script_scenes         [script_id FK → scripts.id ON DELETE CASCADE]
+  │             └── (0..n) script_storyboards [scene_id FK → script_scenes.id ON DELETE CASCADE]
+  ├── (0..n) script_characters     [script_id FK → scripts.id ON DELETE CASCADE]
+  └── (0..n) script_props          [script_id FK → scripts.id ON DELETE CASCADE]
+```
+
+### 1.3 连接 PRAGMA 配置
+
+每次打开数据库连接时按顺序执行：
+
+| PRAGMA | 值 | 作用 |
+| --- | --- | --- |
+| `journal_mode` | `WAL` | 写前日志，提升写入可靠性并允许崩溃恢复 |
+| `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
+| `foreign_keys` | `ON` | 启用外键约束与级联删除 |
+| `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
+| `user_version` | `1` | 记录 Schema 版本 |
+
+## 2. 表结构
+
+通用约定：
+
+- **主键/外键 ID**：`TEXT`，UUIDv7 字符串（时间有序，由 `src/shared/utils/uuid7.ts` 生成）。
+- **时间字段**：`TEXT`，ISO-8601 UTC 字符串（如 `2026-12-18T13:38:55.000Z`），由 `nowIso()` 生成；排序直接按字符串比较。
+- **布尔字段**：`INTEGER`，`0` = 否、`1` = 是，带 `CHECK (x IN (0, 1))` 约束。
+- **TEXT 无长度约束**：长度上限由应用层校验（`src/main/services/validation.ts`、`src/shared/types/script.ts` 常量）保证，数据库不重复设置 `CHECK(length(...))`。
+
+### 2.1 `scripts`（剧本）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 剧本 ID（UUIDv7） |
+| `name` | TEXT | 否 | — | `NOT NULL` | 剧本名，应用层上限 20 字符（`SCRIPT_NAME_MAX_LENGTH`），非纯符号 |
+| `kind` | TEXT | 否 | — | `NOT NULL`，`CHECK (kind IN ('SHORT_DRAMA','SERIES','SHORT_STORY','LONG_FORM'))` | 剧本类型：短剧 / 剧集 / 短篇故事 / 长篇 |
+| `is_starred` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (is_starred IN (0, 1))` | 是否星标，0 否 / 1 是 |
+| `archived_at` | TEXT | 是 | `NULL` | — | 归档时间（ISO-8601）；`NULL` 表示未归档 |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近内容变更时间（ISO-8601）；改名/场次/正文/人物/分镜/大纲变化会更新，星标/归档不更新 |
+
+索引：主键 `id`。
+
+### 2.2 `script_outlines`（故事大纲）
+
+剧本与大纲 1:1；仅在首次保存大纲后存在记录，无记录等价于空大纲。
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `script_id` | TEXT | 否 | — | `PRIMARY KEY`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID |
+| `content` | TEXT | 否 | `''` | `NOT NULL` | 大纲 Markdown 原文，应用层上限 100000 字符（`SCRIPT_OUTLINE_MAX_LENGTH`） |
+| `content_chars` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (content_chars >= 0)` | 大纲字数（与正文同一计数规则） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近保存时间（ISO-8601） |
+
+索引：主键 `script_id`。
+
+### 2.3 `script_scenes`（场次）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 场次 ID（UUIDv7） |
+| `script_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID |
+| `title` | TEXT | 否 | — | `NOT NULL` | 场次标题，应用层上限 80 字符（`SCRIPT_SCENE_TITLE_MAX_LENGTH`），单行必填 |
+| `location` | TEXT | 否 | `''` | `NOT NULL` | 场景地点，可为空，应用层上限 80 字符（`SCRIPT_SCENE_LOCATION_MAX_LENGTH`） |
+| `sort_order` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (sort_order >= 0)` | 场次在剧本内的排序序号，从 0 起连续整数 |
+| `blocks_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 正文块数组的 JSON 文本，结构见 2.7 |
+| `content` | TEXT | 否 | `''` | `NOT NULL` | 正文纯文本（由正文块序列化得到，用于兼容/导出），应用层上限 200000 字符（`SCRIPT_SCENE_CONTENT_MAX_LENGTH`） |
+| `content_chars` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (content_chars >= 0)` | 正文字数（仅统计正文块文本） |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+
+索引：
+
+- `idx_script_scenes_script_order (script_id, sort_order)`：按剧本读取场次并按排序输出。
+
+### 2.4 `script_characters`（人物卡片）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 人物 ID（UUIDv7） |
+| `script_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID |
+| `name` | TEXT | 否 | — | `NOT NULL` | 人物名，应用层上限 40 字符（`SCRIPT_ENTITY_NAME_MAX_LENGTH`），单行必填 |
+| `description` | TEXT | 否 | `''` | `NOT NULL` | 人物描述，可为空，应用层上限 2000 字符（`SCRIPT_DESCRIPTION_MAX_LENGTH`） |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+
+索引：
+
+- `idx_script_characters_script (script_id)`：按剧本读取人物。
+
+### 2.5 `script_props`（道具）
+
+当前版本没有道具编辑入口，表结构保留以支撑项目首页统计 `propCount` 与后续功能。
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 道具 ID（UUIDv7） |
+| `script_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID |
+| `name` | TEXT | 否 | — | `NOT NULL` | 道具名，应用层上限 40 字符 |
+| `description` | TEXT | 否 | `''` | `NOT NULL` | 道具描述，应用层上限 2000 字符 |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+
+索引：
+
+- `idx_script_props_script (script_id)`：按剧本读取道具。
+
+### 2.6 `script_storyboards`（分镜镜头）
+
+镜头归属场次（因此间接归属剧本）；删除场次时同时删除其分镜。
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 分镜 ID（UUIDv7） |
+| `script_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID（冗余列，便于按剧本直接查询） |
+| `scene_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES script_scenes(id) ON DELETE CASCADE` | 所属场次 ID |
+| `title` | TEXT | 否 | — | `NOT NULL` | 镜头标题，应用层上限 80 字符（`SCRIPT_STORYBOARD_TITLE_MAX_LENGTH`），单行必填 |
+| `description` | TEXT | 否 | `''` | `NOT NULL` | 镜头描述，可为空，应用层上限 2000 字符 |
+| `sort_order` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (sort_order >= 0)` | 镜头在该场次内的排序序号，从 0 起 |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+
+索引：
+
+- `idx_script_storyboards_script_scene_order (script_id, scene_id, sort_order)`：按剧本/场次顺序读取镜头。
+- `idx_script_storyboards_scene (scene_id)`：支撑按场次级联删除与按场次查询。
+
+### 2.7 `blocks_json` 结构
+
+`script_scenes.blocks_json` 保存 `ScriptBlock[]` 的 JSON 数组文本：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 块 ID，最长 64 字符，缺省时由应用生成 UUIDv7 |
+| `type` | string | 是 | 块类型，取值见 3.1 |
+| `text` | string | 是 | 块文本，单块上限 2000 字符（`SCRIPT_BLOCK_TEXT_MAX_LENGTH`） |
+| `characterId` | string | 否 | 关联的人物 ID；仅当人物属于当前剧本时保留 |
+| `heading` | object | 否 | 仅 `scene` 类型块使用，包含 `number` / `shot` / `place` / `time` 四个字符串字段 |
+| `plain` | boolean | 否 | 保留字段，按原样存取 |
+
+单场最多 2000 个块（`SCRIPT_SCENE_BLOCK_MAX_COUNT`）。
+
+## 3. 枚举与取值
+
+### 3.1 枚举值
+
+| 枚举 | 取值 | 落库位置 |
+| --- | --- | --- |
+| ScriptKind | `SHORT_DRAMA`、`SERIES`、`SHORT_STORY`、`LONG_FORM` | `scripts.kind`（有 CHECK 约束） |
+| ScriptBlockType | `scene`、`action`、`character`、`dialogue`、`transition`、`note`、`shot`、`sound`、`subtitle` | `script_scenes.blocks_json` 内 `type`（应用层校验） |
+
+### 3.2 完整 DDL
+
+与 `src/main/data/schema.ts` 保持一致：
+
+```sql
+CREATE TABLE IF NOT EXISTS scripts (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('SHORT_DRAMA', 'SERIES', 'SHORT_STORY', 'LONG_FORM')),
+  is_starred INTEGER NOT NULL DEFAULT 0 CHECK (is_starred IN (0, 1)),
+  archived_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS script_outlines (
+  script_id TEXT PRIMARY KEY NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  content TEXT NOT NULL DEFAULT '',
+  content_chars INTEGER NOT NULL DEFAULT 0 CHECK (content_chars >= 0),
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS script_scenes (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  location TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
+  blocks_json TEXT NOT NULL DEFAULT '[]',
+  content TEXT NOT NULL DEFAULT '',
+  content_chars INTEGER NOT NULL DEFAULT 0 CHECK (content_chars >= 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_script_scenes_script_order ON script_scenes(script_id, sort_order);
+
+CREATE TABLE IF NOT EXISTS script_characters (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_script_characters_script ON script_characters(script_id);
+
+CREATE TABLE IF NOT EXISTS script_props (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_script_props_script ON script_props(script_id);
+
+CREATE TABLE IF NOT EXISTS script_storyboards (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  scene_id TEXT NOT NULL REFERENCES script_scenes(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_script_storyboards_script_scene_order
+  ON script_storyboards(script_id, scene_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_script_storyboards_scene ON script_storyboards(scene_id);
+```
+
+## 4. 读写与持久化策略
+
+### 4.1 加载
+
+- 首次访问时打开数据库、应用 Schema，然后把全部表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构），本次进程内复用。
+- 场次按 `(sort_order, id)`、人物/道具按 `(created_at, id)`、分镜按 `(sort_order, id)` 顺序还原。
+- `blocks_json` 解析失败时按空数组处理，不阻断启动。
+
+### 4.2 写入
+
+- 所有领域服务通过 `LocalStore.update(state => ...)` 在内存聚合对象上做变更，领域校验在变更前完成；校验失败不落库，并把内存恢复为调用前快照。
+- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：依次清空 6 张表并按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_props` / `script_storyboards`）。
+- 任一 SQL 失败执行 `ROLLBACK`，内存恢复到变更前快照，并通过 IPC 返回 `STORE_WRITE_FAILED`（携带数据库路径与原因）。
+- 每次写入都是同步提交，不再有延迟合并队列；`before-quit` 时 `flush()` 会执行 WAL checkpoint 并关闭连接，保证退出后无未落盘数据与残留 WAL。
+
+### 4.3 删除级联
+
+- 删除剧本：`scripts` 删除后由外键级联删除其大纲、场次、人物、道具、分镜。
+- 删除场次：业务层显式删除该场次分镜，同时数据库 `scene_id` 外键也会级联删除对应 `script_storyboards` 行（双保险）。
+
+## 5. 数据库损坏与备份
+
+### 5.1 数据库损坏
+
+- 打开数据库、执行 Schema 或校验版本失败时，记录日志，将 `inksss.db`、`inksss.db-wal`、`inksss.db-shm`（存在时）分别改名为 `*.corrupt-<时间戳>`，随后重建空库。
+- 备份数据库时应在应用关闭后复制 `inksss.db`（若存在 `-wal` 文件需一并复制，或先正常退出完成 checkpoint）。
+
+## 6. 内存聚合对象到表的映射
+
+| 内存结构（`StoreFile`） | 数据库位置 |
+| --- | --- |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 1） |
+| `scripts[]` | `scripts` |
+| `scripts[].outline` | `script_outlines`（1:1，可无记录） |
+| `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |
+| `scripts[].characters[]` | `script_characters` |
+| `scripts[].props[]` | `script_props` |
+| `scripts[].storyboards[]` | `script_storyboards` |

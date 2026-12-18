@@ -48,7 +48,7 @@
 | 写作外观 | 浅色/深色两档，写全局主题 |
 | AI | 本期不做，后续需客户端配置 API |
 | 旧演示页 | 删除「创作台」「脚本库」及示例数据；「设置」裁剪后保留 |
-| 数据 | 本地 JSON（`userData/inksss-data.json`），无账号/无网络 |
+| 数据 | 本地 SQLite（`userData/inksss.db`，`node:sqlite`），无账号/无网络；结构与字段见 `docs/DATABASE.md` |
 | 包管理 | 当前 `node_modules` 与 `pnpm-lock.yaml` 是实际安装来源，用 **pnpm**；`package-lock.json` 不动 |
 
 ---
@@ -513,7 +513,7 @@ ScriptRecord {
 }
 ```
 
-- 文件位置：`app.getPath('userData')/inksss-data.json`。
+- 文件位置：`app.getPath('userData')/inksss.db`（SQLite，详见 `docs/DATABASE.md`）。
 - 首启空仓；无演示数据。
 - 剧本删除联级删除其场次/人物/大纲/分镜。
 

@@ -2,8 +2,8 @@
  * Main process entry: window creation, IPC registration and app lifecycle.
  *
  * The window keeps contextIsolation on, nodeIntegration off and sandbox on, because the preload only
- * needs contextBridge and ipcRenderer. Pending store writes are flushed before the app quits, so a
- * recent edit is never lost to a closed window.
+ * needs contextBridge and ipcRenderer. The SQLite store is checkpointed and closed before the app
+ * quits, so every committed edit is on disk when the window closes.
  */
 
 import { join } from 'node:path'

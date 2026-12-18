@@ -21,8 +21,8 @@
 
 ## 数据位置
 
-- 剧本数据：`app.getPath('userData')/inksss-data.json`（macOS 为 `~/Library/Application Support/inksss/inksss-data.json`，Windows 为 `%APPDATA%\inksss\inksss-data.json`，Linux 为 `~/.config/inksss/inksss-data.json`）。可在「设置 → 用户数据目录」查看路径并直接打开目录。
-- 数据文件包含 `version: 1` 与全部剧本（场次、正文块、大纲、人物、道具、分镜）；首次启动为空仓，不写入演示数据。文件损坏时会改名为 `inksss-data.corrupt-<时间戳>.json` 后以空仓启动。
+- 剧本数据：`app.getPath('userData')/inksss.db`（SQLite；macOS 为 `~/Library/Application Support/inksss/inksss.db`，Windows 为 `%APPDATA%\inksss\inksss.db`，Linux 为 `~/.config/inksss/inksss.db`）。可在「设置 → 用户数据目录」查看路径并直接打开目录。数据库结构见 [`docs/DATABASE.md`](docs/DATABASE.md)。
+- 数据库包含全部剧本（场次、正文块、大纲、人物、道具、分镜）；首次启动为空仓，不写入演示数据。数据库损坏时会改名为 `inksss.db.corrupt-<时间戳>` 后重建空库。
 - 界面偏好保存在渲染进程 `localStorage` 的 `inksss:` 前缀键中：语言、工作台视图、左栏宽度、每个剧本的导出水印等。
 
 ## 技术栈
