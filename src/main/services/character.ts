@@ -87,18 +87,36 @@ export async function listScriptCharacterRoster(
   const script = requireScript(state, scriptId)
 
   const cardNames = new Map<string, string>(script.characters.map(character => [character.id, character.name]))
+  const entries: ScriptCharacterRosterEntry[] = []
+  const byId = new Map<string, ScriptCharacterRosterEntry>()
   const byName = new Map<string, ScriptCharacterRosterEntry>()
 
   const ensure = (name: string, characterId: string | null): ScriptCharacterRosterEntry => {
-    const existing = byName.get(name)
+    let existing = characterId
+      ? byId.get(characterId)
+      : undefined
+    if (!existing) {
+      const named = byName.get(name)
+      if (named && (!characterId || !named.characterId || named.characterId === characterId)) {
+        existing = named
+      }
+    }
     if (existing) {
-      if (!existing.characterId && characterId) {
+      if (characterId) {
         existing.characterId = characterId
+        byId.set(characterId, existing)
+      }
+      if (!byName.has(name)) {
+        byName.set(name, existing)
       }
       return existing
     }
     const entry: ScriptCharacterRosterEntry = { name, characterId, dialogueCount: 0 }
+    if (characterId) {
+      byId.set(characterId, entry)
+    }
     byName.set(name, entry)
+    entries.push(entry)
     return entry
   }
 
@@ -113,9 +131,7 @@ export async function listScriptCharacterRoster(
     ensure(character.name.trim(), character.id)
   }
 
-  return [
-    ...byName.values(),
-  ].sort((a, b) =>
+  return entries.sort((a, b) =>
     b.dialogueCount - a.dialogueCount || a.name.localeCompare(b.name, 'zh'),
   )
 }

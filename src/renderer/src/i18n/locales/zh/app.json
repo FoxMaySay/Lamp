@@ -63,7 +63,7 @@
         "nameEn": "English"
       },
       "rows": {
-        "theme": "主题模式",
+        "theme": "主题",
         "language": "语言",
         "storage": {
           "title": "存储管理",
@@ -179,7 +179,7 @@
       },
       "ai": {
         "title": "AI 接口",
-        "description": "AI 请求由本机直接发往你填写的接口地址，不经过任何后端；配置仅保存在本地数据库。",
+        "description": "AI 请求由本机直接发往你填写的接口地址，不经过任何后端；配置仅保存在本地数据库。保存前会向接口发送一次校验请求。",
         "fields": {
           "provider": "接口类型",
           "baseUrl": "请求网址",
@@ -188,19 +188,16 @@
         },
         "providers": {
           "openai": "OpenAI 兼容（Chat Completions）",
-          "anthropic": "Anthropic（Claude Messages）",
-          "gemini": "Google Gemini"
+          "anthropic": "Anthropic（Claude Messages）"
         },
         "providerHint": "按接口协议选择；DeepSeek、通义千问、Kimi 等兼容接口请选 OpenAI 兼容。",
         "pathHints": {
           "openai": "填写基础地址（通常以 /v1 结尾），请求时会自动拼接 /chat/completions。",
-          "anthropic": "填写基础地址，请求时会自动拼接 /v1/messages。",
-          "gemini": "填写基础地址，请求时会自动拼接 /v1beta/models/{model}:streamGenerateContent。"
+          "anthropic": "填写基础地址，请求时会自动拼接 /v1/messages。"
         },
         "modelPlaceholders": {
           "openai": "例如 gpt-4o-mini 或 deepseek-chat",
-          "anthropic": "例如 claude-sonnet-4-20250514",
-          "gemini": "例如 gemini-2.5-flash"
+          "anthropic": "例如 claude-sonnet-4-20250514"
         },
         "modelHint": "模型名称按接口方文档填写。",
         "apiKeyPlaceholder": "粘贴你的 API Key",
@@ -211,7 +208,16 @@
         "loadFailed": "读取 AI 接口配置失败，请稍后重试",
         "clear": "清除配置",
         "cleared": "AI 接口配置已清除",
-        "saveFailedHint": "请检查接口类型、请求网址、模型与 API Key 是否填写完整"
+        "saveFailedHint": "请检查接口类型、请求网址、模型与 API Key 是否填写完整",
+        "verifyFailed": "AI 接口验证失败",
+        "verify": {
+          "baseUrl": "请求网址无效或无法访问，请检查地址是否正确",
+          "timeout": "验证请求超时，请检查请求网址与网络连接",
+          "apiKey": "API Key 无效或没有访问权限，请检查后重试",
+          "model": "模型不可用，请检查模型名称是否受该接口支持",
+          "rateLimited": "接口调用过于频繁或额度不足，请稍后重试",
+          "upstream": "AI 服务暂时不可用，请稍后重试"
+        }
       }
     },
     "skills": {

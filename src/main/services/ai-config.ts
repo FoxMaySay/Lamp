@@ -3,12 +3,13 @@
  *
  * All requests run in the main process, so the config lives here rather than in renderer storage.
  * A partial configuration reads back as an empty config; chat turns refuse to start until all four
- * fields are present.
+ * fields are present. Saving a full config verifies it against the upstream endpoint before persisting.
  */
 
 import type { AiConfigDto, AiConfigUpdateInput, AiProvider } from '@shared/types'
 import type { LocalStore } from '../data/store'
 import { AI_CONFIG_LIMITS, isAiProvider } from '@shared/types'
+import { verifyAiConfig } from './ai-client'
 import { DomainError } from './errors'
 
 const PREFERENCE_KEYS = {
@@ -139,6 +140,7 @@ export async function saveAiConfig(store: LocalStore, input: AiConfigUpdateInput
     return clearConfig(store, input.provider)
   }
   const config = assertValidConfig(input)
+  await verifyAiConfig(config)
   return store.update((state) => {
     state.preferences[PREFERENCE_KEYS.provider] = config.provider
     state.preferences[PREFERENCE_KEYS.baseUrl] = config.baseUrl

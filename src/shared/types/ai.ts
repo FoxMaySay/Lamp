@@ -9,7 +9,7 @@
 import type { ApiErrorName } from './api'
 import type { ScriptBlock, ScriptSceneDto } from './script'
 
-export const AI_PROVIDERS = ['openai', 'anthropic', 'gemini'] as const
+export const AI_PROVIDERS = ['openai', 'anthropic'] as const
 
 export type AiProvider = (typeof AI_PROVIDERS)[number]
 

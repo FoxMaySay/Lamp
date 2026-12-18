@@ -63,7 +63,7 @@
         "nameEn": "English"
       },
       "rows": {
-        "theme": "Theme mode",
+        "theme": "Theme",
         "language": "Language",
         "storage": {
           "title": "Storage management",
@@ -179,7 +179,7 @@
       },
       "ai": {
         "title": "AI endpoint",
-        "description": "AI requests go straight from this device to the endpoint you configure, with no backend; settings are stored only in the local database.",
+        "description": "AI requests go straight from this device to the endpoint you configure, with no backend; settings are stored only in the local database. Saving sends one verification request to the endpoint.",
         "fields": {
           "provider": "Interface type",
           "baseUrl": "Request URL",
@@ -188,19 +188,16 @@
         },
         "providers": {
           "openai": "OpenAI compatible (Chat Completions)",
-          "anthropic": "Anthropic (Claude Messages)",
-          "gemini": "Google Gemini"
+          "anthropic": "Anthropic (Claude Messages)"
         },
         "providerHint": "Pick the protocol; compatible providers such as DeepSeek, Qwen or Kimi use OpenAI compatible.",
         "pathHints": {
           "openai": "Enter the base URL (usually ending in /v1); /chat/completions is appended automatically.",
-          "anthropic": "Enter the base URL; /v1/messages is appended automatically.",
-          "gemini": "Enter the base URL; /v1beta/models/{model}:streamGenerateContent is appended automatically."
+          "anthropic": "Enter the base URL; /v1/messages is appended automatically."
         },
         "modelPlaceholders": {
           "openai": "e.g. gpt-4o-mini or deepseek-chat",
-          "anthropic": "e.g. claude-sonnet-4-20250514",
-          "gemini": "e.g. gemini-2.5-flash"
+          "anthropic": "e.g. claude-sonnet-4-20250514"
         },
         "modelHint": "Use the model name documented by your provider.",
         "apiKeyPlaceholder": "Paste your API key",
@@ -211,7 +208,16 @@
         "loadFailed": "Couldn't load the AI endpoint settings. Try again later.",
         "clear": "Clear settings",
         "cleared": "AI endpoint settings cleared",
-        "saveFailedHint": "Check that the interface type, request URL, model and API key are complete."
+        "saveFailedHint": "Check that the interface type, request URL, model and API key are complete.",
+        "verifyFailed": "Couldn't verify the AI endpoint",
+        "verify": {
+          "baseUrl": "The request URL is invalid or unreachable. Check the address.",
+          "timeout": "Verification timed out. Check the request URL and network connection.",
+          "apiKey": "The API key is invalid or lacks permission. Check it and try again.",
+          "model": "The model is unavailable. Check that the endpoint supports this model name.",
+          "rateLimited": "The endpoint is rate-limited or out of quota. Try again later.",
+          "upstream": "The AI service is temporarily unavailable. Try again later."
+        }
       }
     },
     "skills": {

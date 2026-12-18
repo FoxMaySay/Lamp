@@ -1,9 +1,10 @@
 /**
- * Streaming chat client for the user-configured AI endpoint: OpenAI-compatible, Anthropic Messages and Gemini.
+ * Streaming chat client for the user-configured AI endpoint: OpenAI-compatible and Anthropic Messages.
  *
  * Written against plain HTTP and SSE so no vendor SDK is needed; every provider is normalized into
  * text deltas and tool-call deltas, which the caller accumulates into one proposal. The timeout is
  * an idle timeout reset on every network read, and abort signals cancel the upstream call at once.
+ * Also owns the one-shot endpoint check used before saving an AI config.
  */
 
 import type { AiConfigDto } from '@shared/types'
@@ -34,6 +35,7 @@ export interface AiStreamRequest {
 }
 
 const IDLE_TIMEOUT_MS = 120_000
+const VERIFY_TIMEOUT_MS = 15_000
 const MAX_OUTPUT_TOKENS = 8192
 const TEMPERATURE = 0.8
 const ANTHROPIC_VERSION = '2023-06-01'
@@ -201,21 +203,6 @@ function anthropicEndpoint(baseUrl: string): string {
   if (trimmed.endsWith('/v1'))
     return `${trimmed}/messages`
   return `${trimmed}/v1/messages`
-}
-
-function geminiEndpoint(baseUrl: string, model: string): string {
-  const trimmed = baseUrl.replace(/\/+$/u, '')
-  if (trimmed.includes(':streamGenerateContent')) {
-    return trimmed.includes('?')
-      ? trimmed
-      : `${trimmed}?alt=sse`
-  }
-  const tail = `/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`
-  if (/\/v1(?:beta)?$/u.test(trimmed))
-    return `${trimmed}${tail}`
-  if (/\/v1(?:beta)?\//u.test(trimmed))
-    return `${trimmed}${tail}`
-  return `${trimmed}/v1beta${tail}`
 }
 
 interface OpenAiDelta {
@@ -397,121 +384,6 @@ async function* streamAnthropic(
   }
 }
 
-function sanitizeGeminiSchema(value: unknown): unknown {
-  if (Array.isArray(value))
-    return value.map(sanitizeGeminiSchema)
-  if (!value || typeof value !== 'object')
-    return value
-  const output: Record<string, unknown> = {}
-  for (const [key, entry] of Object.entries(value)) {
-    if (key === 'additionalProperties' || key === '$schema' || key === 'minItems' || key === 'maxItems' || key === 'default')
-      continue
-    output[key] = sanitizeGeminiSchema(entry)
-  }
-  return output
-}
-
-interface GeminiContent {
-  role: 'user' | 'model'
-  parts: Array<{ text: string }>
-}
-
-async function* streamGemini(
-  config: AiConfigDto,
-  request: AiStreamRequest,
-  timer: IdleTimer,
-): AsyncGenerator<AiStreamChunk> {
-  const system = extractSystemPrompt(request.messages)
-  const contents: GeminiContent[] = []
-  for (const message of request.messages) {
-    if (message.role === 'system')
-      continue
-    const role: GeminiContent['role'] = message.role === 'assistant'
-      ? 'model'
-      : 'user'
-    const last = contents[contents.length - 1]
-    const lastPart = last?.parts[0]
-    if (last && lastPart && last.role === role) {
-      lastPart.text = `${lastPart.text}\n\n${message.content}`
-      continue
-    }
-    contents.push({
-      role,
-      parts: [
-        { text: message.content },
-      ],
-    })
-  }
-  while (contents[0]?.role === 'model')
-    contents.shift()
-
-  const body: Record<string, unknown> = {
-    contents,
-    generationConfig: {
-      temperature: TEMPERATURE,
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-    },
-  }
-  if (system) {
-    body.systemInstruction = {
-      parts: [
-        { text: system },
-      ],
-    }
-  }
-  if (request.tools && request.tools.length > 0) {
-    body.tools = [
-      {
-        functionDeclarations: request.tools.map(tool => ({
-          name: tool.function.name,
-          description: tool.function.description,
-          parameters: sanitizeGeminiSchema(tool.function.parameters),
-        })),
-      },
-    ]
-  }
-
-  const response = await openStream(geminiEndpoint(config.baseUrl, config.model), {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-goog-api-key': config.apiKey,
-      'accept': 'text/event-stream',
-    },
-    body: JSON.stringify(body),
-  }, request, timer)
-
-  for await (const payload of readSsePayloads(response, request, timer)) {
-    const data = parseJsonObject(payload)
-    if (!data)
-      continue
-    if (data.error && typeof data.error === 'object')
-      throw new DomainError('AI_UPSTREAM_ERROR', { reason: 'stream-error' })
-    const candidates = Array.isArray(data.candidates)
-      ? data.candidates
-      : []
-    const first = candidates[0] as { content?: { parts?: unknown } } | undefined
-    const parts = Array.isArray(first?.content?.parts)
-      ? first.content.parts
-      : []
-    for (const part of parts) {
-      if (!part || typeof part !== 'object')
-        continue
-      const record = part as { text?: unknown, functionCall?: { name?: unknown, args?: unknown } }
-      if (typeof record.text === 'string' && record.text !== '')
-        yield { type: 'text', text: record.text }
-      if (record.functionCall && typeof record.functionCall.name === 'string') {
-        yield {
-          type: 'tool-call',
-          index: 0,
-          name: record.functionCall.name,
-          argumentsDelta: JSON.stringify(record.functionCall.args ?? {}),
-        }
-      }
-    }
-  }
-}
-
 export async function* streamAiChat(
   config: AiConfigDto,
   request: AiStreamRequest,
@@ -522,13 +394,109 @@ export async function* streamAiChat(
       yield* streamAnthropic(config, request, timer)
       return
     }
-    if (config.provider === 'gemini') {
-      yield* streamGemini(config, request, timer)
-      return
-    }
     yield* streamOpenAi(config, request, timer)
   }
   finally {
     timer.clear()
   }
+}
+
+interface AiVerifyRequest {
+  url: string
+  headers: Record<string, string>
+  body: Record<string, unknown>
+}
+
+function buildVerifyRequest(config: AiConfigDto): AiVerifyRequest {
+  if (config.provider === 'anthropic') {
+    return {
+      url: anthropicEndpoint(config.baseUrl),
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': config.apiKey,
+        'anthropic-version': ANTHROPIC_VERSION,
+      },
+      body: {
+        model: config.model,
+        max_tokens: 1,
+        messages: [
+          { role: 'user', content: 'ping' },
+        ],
+      },
+    }
+  }
+  return {
+    url: openAiEndpoint(config.baseUrl),
+    headers: {
+      'content-type': 'application/json',
+      'authorization': `Bearer ${config.apiKey}`,
+    },
+    body: {
+      model: config.model,
+      messages: [
+        { role: 'user', content: 'ping' },
+      ],
+      stream: false,
+    },
+  }
+}
+
+function verifyFailure(field: 'baseUrl' | 'apiKey' | 'model', reason: string): DomainError {
+  return new DomainError('INVALID_AI_CONFIG', { field, reason })
+}
+
+function classifyVerifyFailure(status: number, body: string): DomainError {
+  if (status === 429)
+    return new DomainError('AI_RATE_LIMITED', { status })
+  if (status >= 500)
+    return new DomainError('AI_UPSTREAM_ERROR', { status })
+  if (status === 401 || status === 403)
+    return verifyFailure('apiKey', 'unauthorized')
+
+  const lower = body.toLowerCase()
+  if (lower.includes('api key') || lower.includes('api_key') || lower.includes('api-key'))
+    return verifyFailure('apiKey', 'unauthorized')
+  if (status === 404) {
+    return lower.includes('model')
+      ? verifyFailure('model', 'not-found')
+      : verifyFailure('baseUrl', 'not-found')
+  }
+  if (status === 400)
+    return verifyFailure('model', 'invalid')
+  return new DomainError('AI_UPSTREAM_ERROR', { status })
+}
+
+/**
+ * Sends one minimal completion request to prove the URL, key and model all work.
+ *
+ * Failures carry the offending field in `details.field`; network and timeout errors point at
+ * `baseUrl` because the endpoint could not be reached at all.
+ */
+export async function verifyAiConfig(config: AiConfigDto): Promise<void> {
+  const request = buildVerifyRequest(config)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), VERIFY_TIMEOUT_MS)
+  let response: Response
+  try {
+    response = await fetch(request.url, {
+      method: 'POST',
+      headers: request.headers,
+      body: JSON.stringify(request.body),
+      signal: controller.signal,
+    })
+  }
+  catch {
+    throw controller.signal.aborted
+      ? verifyFailure('baseUrl', 'timeout')
+      : verifyFailure('baseUrl', 'network')
+  }
+  finally {
+    clearTimeout(timer)
+  }
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => '')
+    throw classifyVerifyFailure(response.status, body)
+  }
+  await response.body?.cancel().catch(() => {})
 }

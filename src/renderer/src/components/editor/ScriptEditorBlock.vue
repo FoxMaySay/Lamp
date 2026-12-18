@@ -32,6 +32,7 @@ const emit = defineEmits<{
   'enter': [payload: { index: number, caret: number }]
   'toggleType': [payload: { index: number, rect: DOMRect }]
   'backspace': [payload: { index: number, caret: number }]
+  'delete': [payload: { index: number, caret: number }]
   'arrow': [payload: { index: number, direction: -1 | 1 }]
   'next': [index: number]
   'mention': [payload: { index: number, query: string, start: number, caret: number, rect: DOMRect }]
@@ -134,6 +135,10 @@ const typeIcon = computed(() => SCRIPT_BLOCK_ICONS[props.block.type])
 
 const iconAccent = computed(() =>
   props.block.type === 'action' || props.block.type === 'note',
+)
+
+const iconDimmed = computed(() =>
+  props.block.type !== 'scene' && props.block.type !== 'action',
 )
 
 const showTypeIcon = computed(() => props.block.type !== 'dialogue')
@@ -325,6 +330,12 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
 
+  if (event.key === 'Delete' && node.selectionStart === node.value.length && node.selectionEnd === node.value.length) {
+    event.preventDefault()
+    emit('delete', { index: props.index, caret: node.selectionStart })
+    return
+  }
+
   if (event.key === 'ArrowUp' && node.selectionStart === 0 && node.selectionEnd === 0) {
     event.preventDefault()
     emit('arrow', { index: props.index, direction: -1 })
@@ -369,10 +380,15 @@ function onKeydown(event: KeyboardEvent): void {
           class="relative flex h-[1.9em] items-center"
           :class="layout.mark === 'elbow' ? 'w-full justify-end' : 'justify-center'"
         >
+          <span
+            v-if="props.block.type === 'action'"
+            class="shrink-0 text-[0.8125rem] font-semibold leading-none text-accent"
+          >△</span>
           <component
             :is="typeIcon"
+            v-else
             class="size-3.5 shrink-0"
-            :class="iconAccent ? 'text-accent-soft-foreground' : 'text-muted'"
+            :class="[iconAccent ? 'text-accent-soft-foreground' : 'text-muted', iconDimmed ? 'opacity-30' : '']"
             :stroke-width="1.8"
           />
         </span>

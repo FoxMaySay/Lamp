@@ -99,6 +99,7 @@ const {
   removeBlock,
   removeBlockRange,
   clearBlock,
+  convertToPlain,
   appendBlock,
   applyMention,
   assignCharacter,
@@ -275,6 +276,11 @@ function handleBackspace(payload: { index: number }): void {
   if (!block) {
     return
   }
+  const converted = convertToPlain(payload.index)
+  if (converted !== null) {
+    focusBlock(converted, 'start')
+    return
+  }
   if (block.text.length === 0) {
     focusBlock(removeBlock(payload.index), 'end')
     return
@@ -282,6 +288,13 @@ function handleBackspace(payload: { index: number }): void {
   const merged = mergeWithPrevious(payload.index)
   if (merged) {
     focusBlock(merged.index, merged.caret)
+  }
+}
+
+function handleDelete(payload: { index: number, caret: number }): void {
+  const converted = convertToPlain(payload.index)
+  if (converted !== null) {
+    focusBlock(converted, payload.caret)
   }
 }
 
@@ -944,6 +957,7 @@ defineExpose({ flush })
               @enter="handleEnter"
               @toggle-type="openSwitcher"
               @backspace="handleBackspace"
+              @delete="handleDelete"
               @arrow="handleArrow"
               @next="handleNext"
               @mention="openMention"

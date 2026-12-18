@@ -4,7 +4,7 @@
  *
  * Values are stored in the local SQLite preferences and used only by the main-process chat client;
  * switching provider pre-fills that provider's public endpoint when the URL is still empty or a
- * known default.
+ * known default. Saving runs a main-process verification request and reports the rejected field.
  */
 
 import type { AiProvider } from '@shared/types'
@@ -14,6 +14,7 @@ import Input from '@renderer/components/ui/Input.vue'
 import Select from '@renderer/components/ui/Select.vue'
 import { useAiConfig } from '@renderer/composables/useAiConfig'
 import { useToast } from '@renderer/composables/useToast'
+import { ApiError } from '@renderer/lib/api'
 import { AI_CONFIG_LIMITS, AI_PROVIDERS, isAiProvider } from '@shared/types'
 import { Loader2, Save } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -23,7 +24,6 @@ import SettingsSectionCard from './SettingsSectionCard.vue'
 const PROVIDER_DEFAULT_URLS: Record<AiProvider, string> = {
   openai: 'https://api.openai.com/v1',
   anthropic: 'https://api.anthropic.com',
-  gemini: 'https://generativelanguage.googleapis.com',
 }
 
 const { t } = useI18n()
@@ -81,6 +81,41 @@ const canClear = computed(() =>
   || model.value.trim() !== '',
 )
 
+function saveFailure(cause: unknown): { title: string, description: string } {
+  if (!(cause instanceof ApiError)) {
+    return {
+      title: t('app.settings.ai.saveFailed'),
+      description: t('app.settings.ai.saveFailedHint'),
+    }
+  }
+  const fail = (description: string) => ({
+    title: t('app.settings.ai.verifyFailed'),
+    description,
+  })
+  const { name, details } = cause.data
+  if (name === 'AI_RATE_LIMITED')
+    return fail(t('app.settings.ai.verify.rateLimited'))
+  if (name === 'AI_UPSTREAM_ERROR')
+    return fail(t('app.settings.ai.verify.upstream'))
+  if (name === 'INVALID_AI_CONFIG') {
+    const field = details?.field
+    const reason = details?.reason
+    if (field === 'baseUrl') {
+      return fail(t(reason === 'timeout'
+        ? 'app.settings.ai.verify.timeout'
+        : 'app.settings.ai.verify.baseUrl'))
+    }
+    if (field === 'apiKey')
+      return fail(t('app.settings.ai.verify.apiKey'))
+    if (field === 'model')
+      return fail(t('app.settings.ai.verify.model'))
+  }
+  return {
+    title: t('app.settings.ai.saveFailed'),
+    description: t('app.settings.ai.saveFailedHint'),
+  }
+}
+
 async function submit(): Promise<void> {
   if (!canSave.value || saving.value)
     return
@@ -96,11 +131,12 @@ async function submit(): Promise<void> {
       title: t('app.settings.ai.saved'),
     })
   }
-  catch {
+  catch (cause) {
+    const failure = saveFailure(cause)
     toast.show({
       tone: 'error',
-      title: t('app.settings.ai.saveFailed'),
-      description: t('app.settings.ai.saveFailedHint'),
+      title: failure.title,
+      description: failure.description,
     })
   }
 }

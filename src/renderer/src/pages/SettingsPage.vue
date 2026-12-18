@@ -28,6 +28,7 @@ import { useToast } from '@renderer/composables/useToast'
 import { locale, setLocale } from '@renderer/i18n'
 import {
   ArrowLeft,
+  BrainCircuit,
   CircleCheck,
   Download,
   HardDrive,
@@ -35,7 +36,6 @@ import {
   Loader2,
   Palette,
   RefreshCw,
-  Sparkles,
 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -211,15 +211,6 @@ function closeUpdateDialog(value: boolean): void {
           </SettingsListRow>
 
           <SettingsListRow
-            :icon="Sparkles"
-            :title="t('app.settings.rows.ai.title')"
-            :subtitle="t('app.settings.rows.ai.subtitle')"
-            :value="aiSummary"
-            interactive
-            show-divider
-            @click="detail = 'ai'"
-          />
-          <SettingsListRow
             :icon="Palette"
             :title="t('app.settings.rows.theme')"
             :value="themeLabel"
@@ -234,6 +225,15 @@ function closeUpdateDialog(value: boolean): void {
             interactive
             show-divider
             @click="showLanguageDialog = true"
+          />
+          <SettingsListRow
+            :icon="BrainCircuit"
+            :title="t('app.settings.rows.ai.title')"
+            :subtitle="t('app.settings.rows.ai.subtitle')"
+            :value="aiSummary"
+            interactive
+            show-divider
+            @click="detail = 'ai'"
           />
           <SettingsListRow
             :icon="HardDrive"

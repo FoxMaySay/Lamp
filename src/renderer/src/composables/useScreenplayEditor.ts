@@ -299,6 +299,20 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
     return index
   }
 
+  function convertToPlain(index: number): number | null {
+    const block = blocks.value[index]
+    if (!block || block.type === 'scene' || block.plain === true) {
+      return null
+    }
+    blocks.value[index] = {
+      id: block.id,
+      type: 'action',
+      text: block.text,
+      plain: true,
+    }
+    return index
+  }
+
   function appendBlock(type: ScriptBlockType): number {
     blocks.value.push(createScriptBlock(type))
     return blocks.value.length - 1
@@ -364,6 +378,7 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
     removeBlock,
     removeBlockRange,
     clearBlock,
+    convertToPlain,
     appendBlock,
     applyMention,
     assignCharacter,
