@@ -1,5 +1,3 @@
-# inksss Agent Guide
-
 ## Project
 
 inksss is a local Electron workbench for short-drama scripts. Main and renderer share types through `src/shared`; persistence is a local JSON store. Use the current workspace and keep changes scoped to the request.
@@ -32,6 +30,15 @@ inksss is a local Electron workbench for short-drama scripts. Main and renderer 
 - After changes under `src/`, run `npm run typecheck` and `npm run lint`. Do not write tests or add/run e2e tests.
 - Use pnpm as the package manager; keep `pnpm-lock.yaml` authoritative and leave `package-lock.json` untouched.
 
+## Comment Conventions
+All comments are written in English — never Chinese, and never translated back. File top: At the beginning of each code file, write /** ... */, with a one-sentence first line describing the file's responsibility; if truly necessary, add a blank line and then supplement non-obvious constraints, compatibility reasons, or side effects. For .vue files, write it on the first line inside <script setup lang="ts">; for template-only files, use <!-- ... --> before <template>. Example:
+
+/**
+ * Script outline read/write: outline and script are 1:1; a row is created only on first save.
+ *
+ * "No outline row" and "empty outline string" are equivalent, both returning empty content and a null update time, not treated as 404.
+ */
+
 ## Git Constraints
 
 1. Do not roll back or overwrite the user's existing changes.
@@ -53,3 +60,34 @@ Common types:
 - `🧪 test`：Test-related.
 
 Example: `✨ feat：generation results support exporting storyboard drafts`
+
+---
+
+## rules
+
+Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
+
+Tradeoff: These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+
+Think Before Coding Don't assume. Don't hide confusion. Surface tradeoffs.
+Before implementing:
+
+State your assumptions explicitly. If uncertain, ask. If multiple interpretations exist, present them - don't pick silently. If a simpler approach exists, say so. Push back when warranted. If something is unclear, stop. Name what's confusing. Ask. 2. Simplicity First Minimum code that solves the problem. Nothing speculative.
+
+No features beyond what was asked. No abstractions for single-use code. No "flexibility" or "configurability" that wasn't requested. No error handling for impossible scenarios. If you write 200 lines and it could be 50, rewrite it. Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+
+Surgical Changes Touch only what you must. Clean up only your own mess.
+When editing existing code:
+
+Don't "improve" adjacent code, comments, or formatting. Don't refactor things that aren't broken. Match existing style, even if you'd do it differently. If you notice unrelated dead code, mention it - don't delete it. When your changes create orphans:
+
+Remove imports/variables/functions that YOUR changes made unused. Don't remove pre-existing dead code unless asked. The test: Every changed line should trace directly to the user's request.
+
+Goal-Driven Execution Define success criteria. Loop until verified.
+Transform tasks into verifiable goals:
+
+"Add validation" → "Write tests for invalid inputs, then make them pass" "Fix the bug" → "Write a test that reproduces it, then make it pass" "Refactor X" → "Ensure tests pass before and after" For multi-step tasks, state a brief plan:
+
+[Step] → verify: [check]
+[Step] → verify: [check]
+[Step] → verify: [check] Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
