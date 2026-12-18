@@ -1,0 +1,37 @@
+appId: com.inksss.app
+productName: inksss
+directories:
+  buildResources: build
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.editorconfig,.gitignore,.env,.env.*,.npmrc,package-lock.json,install.log}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,README.md}'
+asarUnpack:
+  - resources/**
+win:
+  executableName: inksss
+  target:
+    - nsis
+nsis:
+  artifactName: ${name}-${version}-setup.${ext}
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: always
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - dmg
+dmg:
+  artifactName: ${name}-${version}.${ext}
+linux:
+  target:
+    - AppImage
+  maintainer: inksss
+  category: Utility
+appImage:
+  artifactName: ${name}-${version}.${ext}
+npmRebuild: false

@@ -1,0 +1,250 @@
+/*
+ * Design tokens and base layer for the renderer.
+ *
+ * Tailwind 4 is CSS-first: tokens live in @theme, semantic colors map to CSS variables that the
+ * .dark class swaps, so components never hardcode a palette.
+ *
+ * Values follow the HeroUI default theme (https://heroui.com/react/DESIGN.md): hue-285.8 neutrals,
+ * the HeroUI blue accent, color-mix()-derived hovers and softs. Derived formulas are re-declared
+ * per mode because a custom property resolves var() on the element that declares it.
+ */
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource/instrument-serif';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  --canvas: oklch(0.9702 0 0);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.9524 0.0013 286.37);
+  --surface-3: oklch(0.9373 0.0013 286.37);
+  --line: oklch(90% 0.004 286.32);
+  --line-strong: color-mix(in oklab, var(--surface) 78%, var(--ink) 22%);
+  --ink: oklch(0.2103 0.0059 285.89);
+  --ink-soft: color-mix(in oklab, var(--ink) 55%, var(--muted) 45%);
+  --muted: oklch(0.5517 0.0138 285.94);
+  --default: oklch(94% 0.001 286.375);
+  --default-hover: color-mix(in oklab, var(--default) 96%, var(--ink) 4%);
+  --fill: color-mix(in oklab, var(--ink) 4.5%, transparent);
+  --fill-hover: color-mix(in oklab, var(--ink) 7%, transparent);
+  --segment: oklch(1 0 0);
+  --accent: oklch(0.6204 0.195 253.83);
+  --accent-hover: color-mix(in oklab, var(--accent) 90%, var(--accent-ink) 10%);
+  --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
+  --accent-soft-foreground: color-mix(in oklab, var(--accent) 70%, var(--ink) 30%);
+  --accent-ink: oklch(0.9911 0 0);
+  --success: oklch(0.7329 0.1935 150.81);
+  --success-soft: color-mix(in oklab, var(--success) 15%, transparent);
+  --success-soft-foreground: color-mix(in oklab, var(--success) 80%, var(--ink) 60%);
+  --warning: oklch(0.7819 0.1585 72.33);
+  --warning-soft: color-mix(in oklab, var(--warning) 15%, transparent);
+  --warning-soft-foreground: color-mix(in oklab, var(--warning) 80%, var(--ink) 70%);
+  --danger: oklch(0.6532 0.2328 25.74);
+  --danger-hover: color-mix(in oklab, var(--danger) 90%, var(--danger-ink) 10%);
+  --danger-ink: oklch(0.9911 0 0);
+  --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
+  --danger-soft-hover: color-mix(in oklab, var(--danger) 20%, transparent);
+  --danger-soft-foreground: color-mix(in oklab, var(--danger) 70%, var(--ink) 40%);
+  --backdrop: rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-overlay: 0 2px 8px 0 rgba(0, 0, 0, 0.06), 0 -6px 12px 0 rgba(0, 0, 0, 0.03),
+    0 14px 28px 0 rgba(0, 0, 0, 0.08);
+  --shadow-field: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-field-focus: 0 0 0 1px var(--accent), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --canvas: oklch(12% 0.005 285.823);
+  --surface: oklch(0.2103 0.0059 285.89);
+  --surface-2: oklch(0.257 0.0037 286.14);
+  --surface-3: oklch(0.2721 0.0024 247.91);
+  --line: oklch(28% 0.006 286.033);
+  --line-strong: color-mix(in oklab, var(--surface) 78%, var(--ink) 22%);
+  --ink: oklch(0.9911 0 0);
+  --ink-soft: color-mix(in oklab, var(--ink) 55%, var(--muted) 45%);
+  --muted: oklch(70.5% 0.015 286.067);
+  --default: oklch(27.4% 0.006 286.033);
+  --default-hover: color-mix(in oklab, var(--default) 96%, var(--ink) 4%);
+  --fill: color-mix(in oklab, var(--ink) 9%, transparent);
+  --fill-hover: color-mix(in oklab, var(--ink) 12%, transparent);
+  --segment: oklch(0.3964 0.01 285.93);
+  --accent-hover: color-mix(in oklab, var(--accent) 90%, var(--accent-ink) 10%);
+  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --accent-soft-foreground: color-mix(in oklab, var(--accent) 80%, var(--ink) 30%);
+  --success-soft: color-mix(in oklab, var(--success) 12%, transparent);
+  --success-soft-foreground: color-mix(in oklab, var(--success) 80%, var(--ink) 30%);
+  --warning: oklch(0.8203 0.1388 76.34);
+  --warning-soft: color-mix(in oklab, var(--warning) 12%, transparent);
+  --warning-soft-foreground: color-mix(in oklab, var(--warning) 80%, var(--ink) 30%);
+  --danger: oklch(0.594 0.1967 24.63);
+  --danger-hover: color-mix(in oklab, var(--danger) 90%, var(--danger-ink) 10%);
+  --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
+  --danger-soft-hover: color-mix(in oklab, var(--danger) 20%, transparent);
+  --danger-soft-foreground: color-mix(in oklab, var(--danger) 80%, var(--ink) 30%);
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --shadow-soft: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-overlay: 0 0 1px 0 rgba(255, 255, 255, 0.3) inset;
+  --shadow-field: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-field-focus: 0 0 0 1px var(--accent), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, monospace;
+  --font-display: 'Instrument Serif', 'Songti SC', Georgia, serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-default: var(--default);
+  --color-fill: var(--fill);
+  --color-fill-hover: var(--fill-hover);
+  --color-segment: var(--segment);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-foreground: var(--accent-soft-foreground);
+  --color-accent-ink: var(--accent-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-hover: var(--danger-soft-hover);
+  --color-danger-soft-foreground: var(--danger-soft-foreground);
+  --color-backdrop: var(--backdrop);
+
+  --radius-card: 0.75rem;
+
+  --shadow-soft: var(--shadow-soft);
+  --shadow-overlay: var(--shadow-overlay);
+  --shadow-field: var(--shadow-field);
+  --shadow-field-hover: var(--shadow-field-hover);
+  --shadow-field-focus: var(--shadow-field-focus);
+
+  --animate-fade-in: fade-in 0.24s ease-out both;
+  --animate-rise: rise 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-pulse-soft: pulse-soft 1.8s ease-in-out infinite;
+  --animate-slide-in: slide-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background-color: var(--canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+    background-color: color-mix(in oklch, var(--ink) 15%, transparent);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted);
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@utility drag-region {
+  -webkit-app-region: drag;
+}
+
+@utility no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@utility sample-outline {
+  border: 1px dashed var(--line-strong);
+  color: var(--muted);
+}

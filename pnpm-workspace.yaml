@@ -1,0 +1,13 @@
+allowBuilds:
+  electron-winstaller: true
+  electron: true
+minimumReleaseAgeExclude:
+  - '@vitejs/plugin-vue@6.1.2'
+  - '@volar/language-core@2.4.34'
+  - '@volar/language-service@2.4.34'
+  - '@volar/source-map@2.4.34'
+  - '@volar/typescript@2.4.34'
+  - '@vue/language-core@3.4.3'
+  - electron@45.8.2
+  - vue-router@5.7.5
+  - vue-tsc@3.4.3
