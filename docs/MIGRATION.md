@@ -4,7 +4,7 @@
 >
 > 使用方法：按阶段（P0 → P5）顺序推进；每个阶段内有编号步骤（S1…S33）；每完成一步回写勾选框，阶段末做门禁验收。未通过门禁不得进入下一阶段。
 >
-> 状态：P1 已完成（门禁 G1 通过）；P2 代码落地完成（门禁 G2 静态检查通过，功能走查待运行验收）；P3 代码落地完成（门禁 G3 静态检查通过，功能走查待运行验收）；P4–P5 待实施
+> 状态：P1 已完成（门禁 G1 通过）；P2 代码落地完成（门禁 G2 静态检查通过，功能走查待运行验收）；P3 代码落地完成（门禁 G3 静态检查通过，功能走查待运行验收）；P4 代码落地完成（门禁 G4 静态检查通过，功能走查待运行验收）；P5 待实施
 > 来源：`D:\Code\ink`（Nuxt 4 + Nuxt UI + Nitro + PostgreSQL，网页端）
 > 目标：`D:\Code\inksss`（Electron 45 + electron-vite + Vue 3 + Tailwind CSS 4，桌面端）
 
@@ -395,37 +395,37 @@ P0 基线
 
 ### 步骤 S24 工具栏
 
-- [ ] S24.1 `sticky top-0 z-10` + `border-b border-line bg-canvas/85 backdrop-blur`。
-- [ ] S24.2 块格式按钮组（选中 `Button primary sm`，未选 `outline/ghost`），越界折叠「更多格式」；右侧「设置」按钮与键盘提示。
-- [ ] S24.3 宽度测量折叠逻辑（`toolbar-fit`）保留。
+- [x] S24.1 `sticky top-0 z-10` + `border-b border-line bg-canvas/85 backdrop-blur`。
+- [x] S24.2 块格式按钮组（选中 `Button primary sm`，未选 `outline/ghost`），越界折叠「更多格式」；右侧「设置」按钮与键盘提示。
+- [x] S24.3 宽度测量折叠逻辑（`toolbar-fit`）保留。
 
 ### 步骤 S25 正文块
 
-- [ ] S25.1 `mx-auto max-w-3xl px-8 py-6`；每个块组 `Card`。
-- [ ] S25.2 块行 20px gutter：lucide 类型图标（场景 `Clapperboard`、动作 `Activity`、角色 `UserRound`、对话 `MessageSquare`、转场 `ArrowRightLeft`、注释 `StickyNote`、镜头 `Aperture`、音效 `Music`、字幕 `Captions`），颜色 `text-muted`/`text-accent`。
-- [ ] S25.3 对白连接线用 accent token；选中 `bg-accent-soft`，聚焦 `bg-surface-2`。
+- [x] S25.1 `mx-auto max-w-3xl px-8 py-6`；每个块组 `Card`。
+- [x] S25.2 块行 20px gutter：lucide 类型图标（场景 `Clapperboard`、动作 `Activity`、角色 `UserRound`、对话 `MessageSquare`、转场 `ArrowRightLeft`、注释 `StickyNote`、镜头 `Aperture`、音效 `Music`、字幕 `Captions`），颜色 `text-muted`/`text-accent`。
+- [x] S25.3 对白连接线用 accent token；选中 `bg-accent-soft`，聚焦 `bg-surface-2`。
 
 ### 步骤 S26 场景标题四格
 
-- [ ] S26.1 编号/景别/地点/时间；透明输入 + 悬停 `bg-fill` + 圆角；预设列表（`bg-surface shadow-overlay`）。
-- [ ] S26.2 键盘（Tab/Enter/方向键/Esc/Backspace）、自动场号、主题保留。
+- [x] S26.1 编号/景别/地点/时间；透明输入 + 悬停 `bg-fill` + 圆角；预设列表（`bg-surface shadow-overlay`）。
+- [x] S26.2 键盘（Tab/Enter/方向键/Esc/Backspace）、自动场号、主题保留。
 
 ### 步骤 S27 浮层与键盘
 
-- [ ] S27.1 格式菜单 / @ 提及 / 角色菜单：保留 ink 的锚定、坐标 clamp 与窗口级键盘捕获；视觉换成 token 浮层。
-- [ ] S27.2 多块选区：pointer 拖动 + `data-block-index` + `elementFromPoint`，Delete 删除。
+- [x] S27.1 格式菜单 / @ 提及 / 角色菜单：保留 ink 的锚定、坐标 clamp 与窗口级键盘捕获；视觉换成 token 浮层。
+- [x] S27.2 多块选区：pointer 拖动 + `data-block-index` + `elementFromPoint`，Delete 删除。
 
 ### 步骤 S28 自动保存与联动
 
-- [ ] S28.1 保存状态行（保存中/有改动/已保存 N 字）、错误 + 立即重试。
-- [ ] S28.2 首存建场、切场 flush、人物自动建卡、上一场标题预取自动场号。
-- [ ] S28.3 `data-*` 钩子与 aria 标注沿用。
+- [x] S28.1 保存状态行（保存中/有改动/已保存 N 字）、错误 + 立即重试。
+- [x] S28.2 首存建场、切场 flush、人物自动建卡、上一场标题预取自动场号。
+- [x] S28.3 `data-*` 钩子与 aria 标注沿用。
 
 **改动文件**：`pages/WorkbenchWritePage.vue`、`components/editor/**`、`composables/useScreenplayEditor.ts`。
 
 **门禁 G4**：
 
-- [ ] `npm run lint`、`npm run typecheck` 通过
+- [x] `npm run lint`、`npm run typecheck` 通过
 - [ ] 首存建场、自动保存、切场保存、Tab 菜单、@ 人物、四格标题、多块删除、状态行
 - [ ] 刷新与重启后内容仍在
 - [ ] 保存失败路径可重试
@@ -624,3 +624,8 @@ SCRIPT_EXPORT_EMPTY, STORE_WRITE_FAILED, EXPORT_PDF_FAILED, INTERNAL_ERROR
 | 2026-12-18 | P3 / S18–S23 | 补充语言包键：`script.shell.common.retry`、`outline.loadError`、`storyboard.loadError`、`write.placeholderTitle`、`write.placeholderDescription` | 加载失败重试、分镜读取失败与写作页 P3 占位需要文案 | 仅新增键，中英同步；后续 P4 可复用占位文案或替换 |
 | 2026-12-18 | P3 / S18.4 | 场次看板新增场次使用共享 `defaultSceneTitle(n)` 生成默认标题，创建后跳转写作页并携带 `?scene=<id>` | 与 ink 默认场次标题语义一致；写作页在 P4 读取该 query 选中场次 | 英文界面下默认场次标题仍为「第 N 场」，与 ink 数据语义一致 |
 | 2026-12-18 | P3 / S19 | 写作设置弹窗挂在 `ScreenplayLayout`，P3 仅在写作占位页放置「设置」触发按钮 | P4 编辑器工具栏将替换该触发位置；S19 弹窗需在 P3 可验收 | 无行为影响，P4 沿用同一 `useScriptSettingsPanel` 开关 |
+| 2026-12-18 | P4 / S24–S28 | 新增 `components/editor/**`（Editor、Toolbar、Block、SceneHeading(+Presets)、TypeMenu、MentionMenu、CharacterMenu）；写作页改为真实编辑器并移除 `write.placeholderTitle/placeholderDescription` 占位文案 | 按 Phase P4 从 ink 组件迁移，视觉用现有 `Card`/`Button` 与设计令牌重绘，无 AI 依赖 | 写作页占位文案无残留；其余四页与数据层未改 |
+| 2026-12-18 | P4 / S25 | 所有非 plain 格式块（含场景/角色/对话/转场）均渲染 20px gutter 与 lucide 类型图标；保留 ink `data-mark` 取值（transition 为 `none`）与对白连接线；对话 gutter 图标右对齐、elbow 缩短为 `w-1` 避免与图标重叠 | S25.2 要求九类块图标（含 Clapperboard），S25.3 要求对白连接线保留 accent token | 仅视觉层差异，块类型语义与键盘行为不变 |
+| 2026-12-18 | P4 / S27 | 格式/提及/角色弹层保留 ink 的固定坐标锚定、坐标 clamp 与窗口级键盘捕获，未改为 reka-ui DropdownMenu；抽出 `EditorPopover` 统一 Teleport、层级与关闭交互，`EditorOptionRow` 复用选项行；预设列表仍为相对定位下拉 | S27.1 要求保留锚定与窗口捕获，与 AGENTS.md 的 reka-ui 约定存在张力，经权衡保留自定义 listbox | 仅编辑器内三类浮层使用自定义 listbox；弹窗、菜单、选择等其余交互仍走既有 `components/ui` 原语 |
+| 2026-12-18 | P4 / S28 | 首存建场兜底标题改用 `defaultSceneTitle(1)`（与场次看板一致，替代 ink「第一场」与早期 `newScene` 文案）；写作页 IPC 状态迁入 `useScriptWriteScene`，人物建卡拉入 `useScreenplayEditor.createCharacter`；角色菜单高亮索引按过滤后的候选项定位；加载失败通过 toast 文案 `loadError`/`rosterLoadError` 反馈 | 遵循 AGENTS.md 的 composable 边界与失败提示约定，修正 ink 全量名册索引偏差，补齐编辑器错误文案 | 首存空标题在数据层统一为「第 1 场」；角色选择高亮更准确，保存语义不变 |
+| 2026-12-18 | P4 / S28（时序） | `ScriptEditor` 在加载新场次正文时，本地块为空则强制执行 `load(next)`；`useScriptWriteScene` 用请求序号丢弃过期场次响应；`handleCreated` 先 `refresh()` 再写 `?scene=` | 避免切场时「空块」与「仅有空场景标题」序列化结果相同导致正文停在 loading；避免快速切场用旧响应覆盖 | 仅影响切场/首存建场的加载时序，保存语义不变 |

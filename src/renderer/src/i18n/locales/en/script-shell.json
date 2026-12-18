@@ -227,8 +227,6 @@
       "write": {
         "settingsAriaLabel": "Writing settings",
         "settings": "Settings",
-        "placeholderTitle": "Script writing",
-        "placeholderDescription": "The body editor isn't wired up yet. Use the scene board, outline, and storyboard pages to shape this script for now.",
         "createToast": "New scene added.",
         "createError": "Couldn't create the scene. Please try again."
       }

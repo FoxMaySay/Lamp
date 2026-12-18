@@ -1,0 +1,432 @@
+<script setup lang="ts">
+/**
+ * Body block row: one block is one editable line, while scene blocks use the four-cell heading.
+ *
+ * A textarea keeps IME, undo and selection native; popover keys are captured by the parent, so this
+ * component only handles in-line editing, Enter/Backspace/Arrow transitions and mention triggers.
+ * Speaker runs draw an accent rail in the 20px gutter, and the gutter icon identifies the block type.
+ */
+
+import type { ScriptBlock } from '@shared/types'
+import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
+import { SCRIPT_BLOCK_ICONS } from '@renderer/utils/script-block-meta'
+import { parseSceneHeading } from '@shared/utils/script-blocks'
+import { UserRoundCheck, X } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import SceneHeading from './SceneHeading.vue'
+
+const props = defineProps<{
+  block: ScriptBlock
+  index: number
+  sceneNumber: number
+  autoSceneNumber: string
+  focused: boolean
+  selected: boolean
+  focusRequest: { index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot } | null
+  cue: { start: boolean, end: boolean } | null
+}>()
+
+const emit = defineEmits<{
+  'update:text': [value: string, heading?: SceneHeadingParts]
+  'enter': [payload: { index: number, caret: number }]
+  'toggleType': [payload: { index: number, rect: DOMRect }]
+  'backspace': [payload: { index: number, caret: number }]
+  'arrow': [payload: { index: number, direction: -1 | 1 }]
+  'next': [index: number]
+  'mention': [payload: { index: number, query: string, start: number, caret: number, rect: DOMRect }]
+  'suggest': [payload: { index: number, query: string, rect: DOMRect }]
+  'close': [index: number]
+  'focus': [index: number]
+}>()
+
+const { t } = useI18n()
+
+const field = ref<HTMLTextAreaElement | null>(null)
+const headingField = ref<{ focusSlot: (slot: SceneHeadingSlot, options?: { presets?: boolean }) => Promise<void> } | null>(null)
+
+const structured = computed(() => props.block.type === 'scene')
+const linked = computed(() => props.block.plain !== true && Boolean(props.block.characterId))
+const showGutter = computed(() => props.block.plain !== true)
+
+type BlockMark = 'none' | 'blank' | 'number' | 'glyph' | 'elbow' | 'icon'
+
+interface BlockLayout {
+  row: string
+  field: string
+  mark: BlockMark
+}
+
+const LAYOUT_TEXT = 'text-[1rem] leading-[1.9]'
+
+const layout = computed<BlockLayout>(() => {
+  if (props.block.plain === true) {
+    return {
+      row: `text-ink ${LAYOUT_TEXT}`,
+      field: '',
+      mark: 'none',
+    }
+  }
+  switch (props.block.type) {
+    case 'scene':
+      return {
+        row: `font-bold tracking-[0.06em] text-ink ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'number',
+      }
+    case 'shot':
+      return {
+        row: `font-medium tracking-[0.02em] text-ink ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'glyph',
+      }
+    case 'action':
+      return {
+        row: `text-ink ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'glyph',
+      }
+    case 'character':
+      return {
+        row: `font-bold tracking-[0.08em] text-ink ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'blank',
+      }
+    case 'dialogue':
+      return {
+        row: `pl-10 text-ink ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'elbow',
+      }
+    case 'transition':
+      return {
+        row: `font-semibold tracking-[0.08em] text-ink-soft ${LAYOUT_TEXT}`,
+        field: 'text-right',
+        mark: 'none',
+      }
+    case 'sound':
+      return {
+        row: `text-muted ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'icon',
+      }
+    case 'subtitle':
+      return {
+        row: `font-semibold tracking-[0.04em] text-ink-soft ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'icon',
+      }
+    case 'note':
+      return {
+        row: `text-muted ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'icon',
+      }
+    default:
+      return {
+        row: `text-muted ${LAYOUT_TEXT}`,
+        field: '',
+        mark: 'blank',
+      }
+  }
+})
+
+const typeIcon = computed(() => SCRIPT_BLOCK_ICONS[props.block.type])
+
+const iconAccent = computed(() =>
+  props.block.type === 'action' || props.block.type === 'note',
+)
+
+const railStyle = computed(() => props.cue
+  ? {
+      top: props.cue.start ? '0px' : '-0.25rem',
+      bottom: props.cue.end ? 'calc(100% - 0.35em)' : '-0.25rem',
+    }
+  : undefined)
+
+const placeholder = computed(() => {
+  if (!props.focused) {
+    return ''
+  }
+  if (props.block.plain === true) {
+    return t('script.editor.block.placeholderPlain')
+  }
+  const type = props.block.type
+  return `${t(`script.editor.blockTypes.${type}.label`)} · ${t(`script.editor.blockTypes.${type}.hint`)}`
+})
+
+const closable = computed(() => props.block.type === 'scene')
+
+const tone = computed(() => props.selected
+  ? 'bg-accent-soft'
+  : props.focused ? 'bg-surface-2' : '')
+
+function resize(): void {
+  const node = field.value
+  if (!node) {
+    return
+  }
+  node.style.height = 'auto'
+  node.style.height = `${node.scrollHeight}px`
+}
+
+function applyFocus(request: { index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot } | null): void {
+  if (!request || request.index !== props.index) {
+    return
+  }
+  if (structured.value) {
+    void headingField.value?.focusSlot(request.slot ?? 'place', {
+      presets: Boolean(request.slot),
+    })
+    return
+  }
+  const node = field.value
+  if (!node) {
+    return
+  }
+  node.focus()
+  const position = request.caret === 'start'
+    ? 0
+    : request.caret === 'end'
+      ? node.value.length
+      : Math.min(request.caret, node.value.length)
+  node.setSelectionRange(position, position)
+}
+
+function focusSelf(): void {
+  if (!structured.value) {
+    field.value?.focus()
+    return
+  }
+  const parts = parseSceneHeading(props.block.text, props.block.heading)
+  const slot: SceneHeadingSlot = !parts.shot
+    ? 'shot'
+    : !parts.place
+        ? 'place'
+        : 'time'
+  void headingField.value?.focusSlot(slot, { presets: slot !== 'place' })
+}
+
+onMounted(() => {
+  resize()
+  applyFocus(props.focusRequest)
+})
+
+watch(() => props.block.text, () => void nextTick(resize))
+
+watch(() => props.block.type, async (type) => {
+  await nextTick()
+  resize()
+  if (type === 'character') {
+    suggestCharacters('')
+  }
+})
+
+watch(() => props.focusRequest, async () => {
+  await nextTick()
+  applyFocus(props.focusRequest)
+})
+
+function mentionQuery(text: string, caret: number): { query: string, start: number } | null {
+  const before = text.slice(0, caret)
+  const start = before.lastIndexOf('@')
+  if (start < 0) {
+    return null
+  }
+  const query = before.slice(start + 1)
+  if (/\s/u.test(query)) {
+    return null
+  }
+  if (start > 0 && !/[\s（(]/u.test(before[start - 1] ?? '')) {
+    return null
+  }
+  return { query, start }
+}
+
+let pointerFocus = false
+
+function suggestCharacters(query: string): void {
+  const node = field.value
+  if (!node || props.block.plain === true || props.block.type !== 'character') {
+    return
+  }
+  emit('suggest', {
+    index: props.index,
+    query,
+    rect: node.getBoundingClientRect(),
+  })
+}
+
+function onFocus(): void {
+  emit('focus', props.index)
+  const byPointer = pointerFocus
+  pointerFocus = false
+  if (byPointer) {
+    suggestCharacters('')
+  }
+}
+
+function onPointerDown(): void {
+  pointerFocus = true
+}
+
+function onBlur(): void {
+  pointerFocus = false
+}
+
+function onInput(event: Event): void {
+  const node = event.target as HTMLTextAreaElement
+  resize()
+  emit('update:text', node.value)
+
+  const caret = node.selectionStart
+  const found = mentionQuery(node.value, caret)
+  if (found) {
+    emit('mention', {
+      index: props.index,
+      query: found.query,
+      start: found.start,
+      caret,
+      rect: node.getBoundingClientRect(),
+    })
+    return
+  }
+  suggestCharacters(node.value)
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing) {
+    return
+  }
+  const node = field.value
+  if (!node) {
+    return
+  }
+
+  if (event.key === 'Tab') {
+    event.preventDefault()
+    emit('toggleType', {
+      index: props.index,
+      rect: node.getBoundingClientRect(),
+    })
+    return
+  }
+
+  if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault()
+    emit('enter', { index: props.index, caret: node.selectionStart })
+    return
+  }
+
+  if (event.key === 'Backspace' && node.selectionStart === 0 && node.selectionEnd === 0) {
+    event.preventDefault()
+    emit('backspace', { index: props.index, caret: 0 })
+    return
+  }
+
+  if (event.key === 'ArrowUp' && node.selectionStart === 0 && node.selectionEnd === 0) {
+    event.preventDefault()
+    emit('arrow', { index: props.index, direction: -1 })
+    return
+  }
+
+  if (event.key === 'ArrowDown' && node.selectionStart === node.value.length && node.selectionEnd === node.value.length) {
+    event.preventDefault()
+    emit('arrow', { index: props.index, direction: 1 })
+  }
+}
+</script>
+
+<template>
+  <div
+    :data-block-index="props.index"
+    class="group relative"
+    :class="[layout.row, closable ? 'pr-7' : '']"
+    @click.self="focusSelf()"
+  >
+    <div class="flex min-h-[1lh] items-start gap-2 rounded-md transition-colors" :class="tone" @click.self="focusSelf()">
+      <span
+        v-if="showGutter"
+        :data-mark="layout.mark"
+        class="relative flex w-5 shrink-0 justify-center self-stretch select-none"
+        aria-hidden="true"
+      >
+        <template v-if="props.cue && layout.mark === 'elbow'">
+          <span
+            data-cue-rail
+            class="pointer-events-none absolute left-0 w-[2px] bg-accent"
+            :style="railStyle"
+          />
+          <span
+            data-cue-elbow
+            class="pointer-events-none absolute top-[0.35em] left-0 h-[0.55em] w-1 rounded-bl-[4px] border-b-2 border-l-2 border-accent"
+          />
+        </template>
+
+        <span
+          class="relative flex h-[1.9em] items-center"
+          :class="layout.mark === 'elbow' ? 'w-full justify-end' : 'justify-center'"
+        >
+          <component
+            :is="typeIcon"
+            class="size-3.5 shrink-0"
+            :class="iconAccent ? 'text-accent' : 'text-muted'"
+            :stroke-width="1.8"
+          />
+        </span>
+      </span>
+
+      <SceneHeading
+        v-if="structured"
+        ref="headingField"
+        :text="props.block.text"
+        :auto-number="props.autoSceneNumber"
+        :stored-parts="props.block.heading"
+        @update:text="(value, parts) => emit('update:text', value, parts)"
+        @focus="emit('focus', props.index)"
+        @next="emit('next', props.index)"
+        @backspace="emit('backspace', { index: props.index, caret: 0 })"
+      />
+
+      <textarea
+        v-else
+        ref="field"
+        :value="props.block.text"
+        rows="1"
+        spellcheck="false"
+        autocapitalize="off"
+        autocomplete="off"
+        :placeholder="placeholder"
+        :aria-label="t(`script.editor.blockTypes.${props.block.type}.label`)"
+        class="w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted"
+        :class="layout.field"
+        @input="onInput"
+        @keydown="onKeydown"
+        @pointerdown="onPointerDown"
+        @focus="onFocus"
+        @blur="onBlur"
+      />
+
+      <span
+        v-if="linked"
+        class="flex h-[1.9em] shrink-0 items-center select-none text-accent"
+        :title="t('script.editor.block.linkedCharacter')"
+        :aria-label="t('script.editor.block.linkedCharacter')"
+      >
+        <UserRoundCheck class="size-3.5" :stroke-width="1.8" />
+      </span>
+    </div>
+
+    <button
+      v-if="closable"
+      type="button"
+      data-scene-close
+      class="absolute top-1 right-0 grid size-6 cursor-pointer place-items-center rounded-md text-muted opacity-100 transition-[opacity,background,color] hover:bg-fill hover:text-ink lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+      :aria-label="t('script.editor.block.closeScene')"
+      :title="t('script.editor.block.closeScene')"
+      @click="emit('close', props.index)"
+    >
+      <X class="size-3.5" :stroke-width="1.8" />
+    </button>
+  </div>
+</template>

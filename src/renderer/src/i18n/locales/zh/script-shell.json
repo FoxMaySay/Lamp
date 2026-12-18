@@ -227,8 +227,6 @@
       "write": {
         "settingsAriaLabel": "写作设置",
         "settings": "设置",
-        "placeholderTitle": "剧本创作",
-        "placeholderDescription": "正文编辑器尚未接入。可以先用左侧场次看板、大纲与分镜页整理这部剧本。",
         "createToast": "新场次已添加。",
         "createError": "新建场次失败，请稍后重试。"
       }

@@ -96,6 +96,8 @@
       },
       "noSceneHint": "No scenes yet. Just start writing — the first line is the scene heading, and the first scene is created when you save.",
       "loading": "Loading this scene…",
+      "loadError": "Couldn't load this scene. Please try again.",
+      "rosterLoadError": "Couldn't load the character roster. Please try again.",
       "retryNow": "Retry now",
       "selectionStatus": "{count} blocks selected · press Delete to remove",
       "newScene": "New scene",

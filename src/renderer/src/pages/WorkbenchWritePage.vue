@@ -1,43 +1,68 @@
 <script setup lang="ts">
 /**
- * Writing page placeholder for the workbench shell.
+ * Writing page: renders the block editor for the active scene and wires scene switching, creation
+ * and roster refresh through the writing-scene composable.
  *
- * The block editor lands in the next phase; until then this page keeps the route reachable, exposes
- * the writing settings trigger and explains where the rest of the script can be edited.
+ * The page keeps no body or roster state itself; the editor ref is exposed only so the composable
+ * can flush pending edits before switching scenes or prefetching the previous scene heading.
  */
 
+import ScriptEditor from '@renderer/components/editor/ScriptEditor.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import { useScriptSettingsPanel } from '@renderer/composables/useScriptSettingsPanel'
+import { useScriptWriteScene } from '@renderer/composables/useScriptWriteScene'
 import { Settings2 } from 'lucide-vue-next'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 const settingsOpen = useScriptSettingsPanel()
+const editorRef = ref<{ flush: () => Promise<void> } | null>(null)
+
+const {
+  scriptId,
+  activeScene,
+  activeSceneNumber,
+  previousSceneHeading,
+  sceneBody,
+  roster,
+  handleCreated,
+  handleSaved,
+  createScene,
+  handleCharactersChanged,
+} = useScriptWriteScene({
+  flush: () => editorRef.value?.flush(),
+})
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-3xl flex-col gap-6 px-8 py-8">
-    <section class="flex flex-wrap items-start justify-between gap-4">
-      <div class="min-w-0">
-        <p class="text-[11px] tracking-[0.16em] text-accent uppercase">
-          {{ t('script.shell.sidebar.write') }}
-        </p>
-        <h1 class="mt-2 font-display text-[30px] leading-tight text-ink">
-          {{ t('script.shell.write.placeholderTitle') }}
-        </h1>
-        <p class="mt-1.5 max-w-xl text-[13px] leading-6 text-muted">
-          {{ t('script.shell.write.placeholderDescription') }}
-        </p>
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        :aria-label="t('script.shell.write.settingsAriaLabel')"
-        @click="settingsOpen = true"
-      >
-        <Settings2 class="size-3.5" :stroke-width="1.8" />
-        {{ t('script.shell.write.settings') }}
-      </Button>
-    </section>
+  <div class="flex min-h-full flex-col">
+    <ScriptEditor
+      ref="editorRef"
+      :script-id="scriptId"
+      :scene="activeScene"
+      :scene-number="activeSceneNumber"
+      :previous-scene-heading="previousSceneHeading"
+      :body="sceneBody"
+      :roster="roster"
+      class="flex-1"
+      @saved="handleSaved"
+      @created="handleCreated"
+      @request-scene="createScene"
+      @characters-changed="handleCharactersChanged"
+    >
+      <template #toolbar-actions>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="shrink-0 gap-1.5 px-2.5"
+          :aria-label="t('script.shell.write.settingsAriaLabel')"
+          @click="settingsOpen = true"
+        >
+          <Settings2 class="size-3.5" :stroke-width="1.8" />
+          <span class="hidden sm:inline">{{ t('script.shell.write.settings') }}</span>
+        </Button>
+      </template>
+    </ScriptEditor>
   </div>
 </template>

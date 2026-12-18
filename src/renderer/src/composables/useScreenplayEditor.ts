@@ -7,13 +7,14 @@
  * before writing the body, so a writer can start on an empty script without visiting the scenes page.
  */
 
-import type { ScriptBlock, ScriptBlockType, ScriptCharacterRosterEntry } from '@shared/types'
+import type { ScriptBlock, ScriptBlockType, ScriptCharacterDto, ScriptCharacterRosterEntry } from '@shared/types'
 import type { Ref } from 'vue'
 import { call } from '@renderer/lib/api'
 import { SCRIPT_SCENE_TITLE_MAX_LENGTH } from '@shared/types'
 import {
   countScriptBlockChars,
   createScriptBlock,
+  defaultSceneTitle,
   nextScriptBlockType,
   scriptSceneHeadingText,
 } from '@shared/utils/script-blocks'
@@ -143,7 +144,7 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
       let created = ''
       if (!sceneId) {
         const heading = scriptSceneHeadingText(blocks.value)
-        const title = (heading ?? '').slice(0, SCRIPT_SCENE_TITLE_MAX_LENGTH) || t('script.editor.newScene')
+        const title = (heading ?? '').slice(0, SCRIPT_SCENE_TITLE_MAX_LENGTH) || defaultSceneTitle(1)
         const scene = await call(window.api.scenes.create(options.scriptId, { title }))
         sceneId = scene.id
         created = sceneId
@@ -326,6 +327,10 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
     return character.name.length
   }
 
+  async function createCharacter(name: string): Promise<ScriptCharacterDto> {
+    return call(window.api.characters.create(options.scriptId, { name }))
+  }
+
   onBeforeUnmount(() => {
     if (timer) {
       clearTimeout(timer)
@@ -355,5 +360,6 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
     applyMention,
     assignCharacter,
     linkCharacters,
+    createCharacter,
   }
 }
