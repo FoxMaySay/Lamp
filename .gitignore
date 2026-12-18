@@ -1,10 +1,105 @@
-node_modules
-out
-dist
+# ==============================================================================
+# inksss gitignore
+# ==============================================================================
+
+# ---------- Dependencies ----------
+node_modules/
+.pnpm-store/
+
+# ---------- Build output (electron-vite -> out/, electron-builder -> dist/) ----------
+out/
+dist/
 *.tsbuildinfo
+builder-debug.yml
+builder-effective-config.yaml
+
+# ---------- Secrets, keys & credentials (never commit) ----------
+# Environment files; only .env.example is tracked as the template
+.env
+.env.*
+*.env
+!.env.example
+# Vite "local override" files
+*.local
+# npm auth tokens live here; keep registry config in package.json instead
+.npmrc
+# Private keys, certificates, keystores
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+*.p7b
+*.jks
+*.keystore
+*.keychain
+*.keychaindb
+*.gpg
+*.asc
+id_rsa
+id_rsa.*
+id_dsa
+id_ecdsa
+id_ed25519
+# Credential dumps
+secrets/
+credentials.json
+service-account*.json
+
+# ---------- Logs ----------
+logs/
 *.log
-.DS_Store
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ---------- OS junk ----------
+# Windows
 Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.stackdump
+*.lnk
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# ---------- Editors & IDEs ----------
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
+*.iml
+*.sw?
+.history/
+.fleet/
+.nova/
+*.sublime-workspace
+*.sublime-project
