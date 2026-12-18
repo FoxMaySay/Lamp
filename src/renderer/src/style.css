@@ -32,6 +32,7 @@
   --fill: color-mix(in oklab, var(--ink) 4.5%, transparent);
   --fill-hover: color-mix(in oklab, var(--ink) 7%, transparent);
   --segment: oklch(1 0 0);
+  --overlay: oklch(1 0 0);
   --accent: oklch(0.6204 0.195 253.83);
   --accent-hover: color-mix(in oklab, var(--accent) 90%, var(--accent-ink) 10%);
   --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
@@ -75,6 +76,7 @@
   --fill: color-mix(in oklab, var(--ink) 9%, transparent);
   --fill-hover: color-mix(in oklab, var(--ink) 12%, transparent);
   --segment: oklch(0.3964 0.01 285.93);
+  --overlay: oklch(0.2103 0.0059 285.89);
   --accent-hover: color-mix(in oklab, var(--accent) 90%, var(--accent-ink) 10%);
   --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
   --accent-soft-foreground: color-mix(in oklab, var(--accent) 80%, var(--ink) 30%);
@@ -112,9 +114,11 @@
   --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
   --color-default: var(--default);
+  --color-default-hover: var(--default-hover);
   --color-fill: var(--fill);
   --color-fill-hover: var(--fill-hover);
   --color-segment: var(--segment);
+  --color-overlay: var(--overlay);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);

@@ -103,7 +103,7 @@ All color, radius, shadow, font, and animation values come from `src/renderer/sr
 
 | Group | Tokens |
 |---|---|
-| Surfaces | `canvas`, `surface`, `surface-2`, `surface-3`, `default`, `fill`, `fill-hover`, `segment` |
+| Surfaces | `canvas`, `surface`, `surface-2`, `surface-3`, `default`, `default-hover`, `fill`, `fill-hover`, `segment`, `overlay` |
 | Borders | `line`, `line-strong` |
 | Text | `ink`, `ink-soft`, `muted` |
 | Accent | `accent`, `accent-hover`, `accent-soft`, `accent-soft-foreground`, `accent-ink` |

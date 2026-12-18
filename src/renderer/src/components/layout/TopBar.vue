@@ -58,7 +58,7 @@ function setMode(value: unknown): void {
     <div class="no-drag ml-auto flex items-center gap-2">
       <button
         type="button"
-        class="flex h-8 items-center gap-2 rounded-lg border border-line bg-surface pr-1.5 pl-2.5 text-[12.5px] text-muted transition-colors hover:border-line-strong hover:text-ink"
+        class="flex h-8 items-center gap-2 rounded-lg border border-line bg-surface pr-1.5 pl-2.5 text-[12.5px] text-muted transition-colors hover:bg-fill hover:text-ink"
         @click="emit('openCommand')"
       >
         <Search class="size-3.5" />

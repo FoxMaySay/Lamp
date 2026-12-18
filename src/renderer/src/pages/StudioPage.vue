@@ -165,7 +165,7 @@ onUnmounted(stopTimer)
                 v-for="example in synopsisExamples"
                 :key="example"
                 type="button"
-                class="max-w-56 truncate rounded-full border border-line px-2.5 py-1 text-[11.5px] text-ink-soft transition-colors hover:border-line-strong hover:text-ink"
+                class="max-w-56 truncate cursor-pointer rounded-full border border-line px-2.5 py-1 text-[11.5px] text-ink-soft transition-colors hover:bg-fill hover:text-ink"
                 :title="example"
                 @click="useExample(example)"
               >
