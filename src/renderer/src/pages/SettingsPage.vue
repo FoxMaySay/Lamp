@@ -10,6 +10,7 @@
 
 import type { ThemePreference } from '@renderer/composables/useAppearance'
 import type { AppLocale } from '@renderer/i18n'
+import AiSettingsPanel from '@renderer/components/settings/AiSettingsPanel.vue'
 import ProfileSettingsPanel from '@renderer/components/settings/ProfileSettingsPanel.vue'
 import SettingsListRow from '@renderer/components/settings/SettingsListRow.vue'
 import SettingsSectionCard from '@renderer/components/settings/SettingsSectionCard.vue'
@@ -19,6 +20,7 @@ import Button from '@renderer/components/ui/Button.vue'
 import IconButton from '@renderer/components/ui/IconButton.vue'
 import Modal from '@renderer/components/ui/Modal.vue'
 import Switch from '@renderer/components/ui/Switch.vue'
+import { useAiConfig } from '@renderer/composables/useAiConfig'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { useDesktopUpdate } from '@renderer/composables/useDesktopUpdate'
 import { useSettingsProfile } from '@renderer/composables/useSettingsProfile'
@@ -33,16 +35,18 @@ import {
   Loader2,
   Palette,
   RefreshCw,
+  Sparkles,
 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-type SettingsDetail = 'profile' | 'storage'
+type SettingsDetail = 'profile' | 'storage' | 'ai'
 
 const { t } = useI18n()
 const toast = useToast()
 const { mode } = useAppearance()
 const { profile, load: loadProfile } = useSettingsProfile()
+const aiConfig = useAiConfig()
 const update = useDesktopUpdate()
 
 const detail = ref<SettingsDetail | null>(null)
@@ -51,6 +55,7 @@ const showLanguageDialog = ref(false)
 
 onMounted(() => {
   void loadProfile()
+  void aiConfig.load()
   void update.load()
 })
 
@@ -105,6 +110,14 @@ const profileNickname = computed(() =>
 const profileSignature = computed(() =>
   profile.value?.signature || t('app.settings.profile.subtitle'),
 )
+
+const aiSummary = computed(() => {
+  const current = aiConfig.config.value
+  if (!current || !current.baseUrl || !current.apiKey || !current.model) {
+    return t('app.settings.rows.ai.unconfigured')
+  }
+  return `${t(`app.settings.ai.providers.${current.provider}`)} · ${current.model}`
+})
 
 const profileMonogram = computed(() => {
   const source = profile.value?.nickname?.trim() || t('app.settings.profile.placeholders.nickname')
@@ -169,6 +182,7 @@ function closeUpdateDialog(value: boolean): void {
 
         <ProfileSettingsPanel v-if="detail === 'profile'" />
         <StorageManagementPanel v-else-if="detail === 'storage'" />
+        <AiSettingsPanel v-else-if="detail === 'ai'" />
       </template>
 
       <template v-else>
@@ -196,6 +210,15 @@ function closeUpdateDialog(value: boolean): void {
             </template>
           </SettingsListRow>
 
+          <SettingsListRow
+            :icon="Sparkles"
+            :title="t('app.settings.rows.ai.title')"
+            :subtitle="t('app.settings.rows.ai.subtitle')"
+            :value="aiSummary"
+            interactive
+            show-divider
+            @click="detail = 'ai'"
+          />
           <SettingsListRow
             :icon="Palette"
             :title="t('app.settings.rows.theme')"

@@ -1,0 +1,290 @@
+/**
+ * Chat history of one script, kept in localStorage per script.
+ *
+ * Every read goes through the same normalization: stored JSON is untrusted, so a corrupted or older
+ * payload degrades to an empty store and single bad messages are dropped instead of taking the whole
+ * history down. `applyId` is kept so undo still works after a reload.
+ */
+
+import type {
+  ScriptAiConversation,
+  ScriptAiMessage,
+  ScriptAiMessageStatus,
+  ScriptAiProposal,
+  ScriptAiProposalStatus,
+  ScriptAiStore,
+} from '@renderer/types/script-ai'
+import type { ScriptBlock } from '@shared/types'
+import { isScriptBlockType, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
+
+const KEY_PREFIX = 'inksss:script-chat:v1:'
+const STORE_VERSION = 1
+
+const MAX_CONVERSATIONS = 20
+const MAX_PROPOSAL_BLOCKS = SCRIPT_SCENE_BLOCK_MAX_COUNT
+const MAX_BLOCK_CHARS = 2000
+
+export const MAX_MESSAGES_PER_CONVERSATION = 60
+export const MAX_MESSAGE_CHARS = 8000
+export const MAX_TITLE_CHARS = 60
+
+const MESSAGE_STATUSES: readonly ScriptAiMessageStatus[] = [
+  'streaming',
+  'done',
+  'error',
+  'aborted',
+]
+
+const PROPOSAL_STATUSES: readonly ScriptAiProposalStatus[] = [
+  'pending',
+  'applied',
+  'undone',
+  'dismissed',
+  'stale',
+]
+
+export function emptyScriptAiStore(): ScriptAiStore {
+  return { version: STORE_VERSION, activeId: null, conversations: [] }
+}
+
+function storageKey(scriptId: string): string {
+  return `${KEY_PREFIX}${scriptId}`
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readString(value: unknown, maxLength: number): string {
+  return typeof value === 'string'
+    ? value.slice(0, maxLength)
+    : ''
+}
+
+function readTimestamp(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : fallback
+}
+
+function readStringArray(value: unknown, maxItems: number): string[] {
+  if (!Array.isArray(value))
+    return []
+  return value.filter((item): item is string => typeof item === 'string' && item !== '').slice(0, maxItems)
+}
+
+function readBlocks(value: unknown): ScriptBlock[] {
+  if (!Array.isArray(value))
+    return []
+  const blocks: ScriptBlock[] = []
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== 'string' || item.id === '')
+      continue
+    if (!isScriptBlockType(item.type))
+      continue
+    const block: ScriptBlock = {
+      id: item.id,
+      type: item.type,
+      text: readString(item.text, MAX_BLOCK_CHARS),
+    }
+    if (typeof item.characterId === 'string' && item.characterId !== '')
+      block.characterId = item.characterId
+    blocks.push(block)
+    if (blocks.length >= MAX_PROPOSAL_BLOCKS)
+      break
+  }
+  return blocks
+}
+
+function readProposal(value: unknown, now: number): ScriptAiProposal | undefined {
+  if (!isRecord(value))
+    return undefined
+  const status = PROPOSAL_STATUSES.find(candidate => candidate === value.status)
+  if (!status)
+    return undefined
+  const blocks = readBlocks(value.blocks)
+  if (blocks.length === 0)
+    return undefined
+
+  const proposal: ScriptAiProposal = {
+    id: typeof value.id === 'string' && value.id !== ''
+      ? value.id
+      : `${now}`,
+    mode: value.mode === 'replace'
+      ? 'replace'
+      : 'append',
+    blocks,
+    targetBlockIds: readStringArray(value.targetBlockIds, MAX_PROPOSAL_BLOCKS),
+    sceneId: typeof value.sceneId === 'string' && value.sceneId !== ''
+      ? value.sceneId
+      : null,
+    status,
+  }
+  if (status === 'applied' && typeof value.applyId === 'string' && value.applyId !== '')
+    proposal.applyId = value.applyId
+  return proposal
+}
+
+function readSkills(value: unknown): ScriptAiMessage['skills'] {
+  if (!Array.isArray(value))
+    return undefined
+  const skills = value
+    .filter(isRecord)
+    .filter(skill => typeof skill.id === 'string' && skill.id !== '')
+    .map(skill => ({
+      id: String(skill.id),
+      label: readString(skill.label, 60),
+      handle: readString(skill.handle, 60),
+      prompt: readString(skill.prompt, 400),
+    }))
+  return skills.length > 0
+    ? skills
+    : undefined
+}
+
+function readMessage(value: unknown, now: number): ScriptAiMessage | null {
+  if (!isRecord(value))
+    return null
+  if (value.role !== 'user' && value.role !== 'assistant')
+    return null
+  const id = typeof value.id === 'string'
+    ? value.id
+    : ''
+  if (id === '')
+    return null
+
+  const status = MESSAGE_STATUSES.find(candidate => candidate === value.status)
+  if (!status)
+    return null
+  const content = readString(value.content, MAX_MESSAGE_CHARS)
+
+  const message: ScriptAiMessage = {
+    id,
+    role: value.role,
+    content,
+    createdAt: readTimestamp(value.createdAt, now),
+    status: status === 'streaming'
+      ? 'aborted'
+      : status,
+  }
+
+  if (typeof value.replyTo === 'string' && value.replyTo !== '')
+    message.replyTo = value.replyTo
+  const skills = readSkills(value.skills)
+  if (skills)
+    message.skills = skills
+  const proposal = readProposal(value.proposal, now)
+  if (proposal)
+    message.proposal = proposal
+  if (typeof value.errorKey === 'string' && value.errorKey !== '')
+    message.errorKey = value.errorKey
+
+  if (message.role === 'assistant' && message.content.trim() === '' && !message.proposal)
+    return null
+  return message
+}
+
+function readMessages(value: unknown, now: number): ScriptAiMessage[] {
+  if (!Array.isArray(value))
+    return []
+  const seen = new Set<string>()
+  const messages: ScriptAiMessage[] = []
+  for (const item of value) {
+    const message = readMessage(item, now)
+    if (!message || seen.has(message.id))
+      continue
+    seen.add(message.id)
+    messages.push(message)
+  }
+  return messages.slice(-MAX_MESSAGES_PER_CONVERSATION)
+}
+
+function readConversation(value: unknown, now: number): ScriptAiConversation | null {
+  if (!isRecord(value))
+    return null
+  const id = typeof value.id === 'string'
+    ? value.id
+    : ''
+  if (id === '')
+    return null
+
+  const messages = readMessages(value.messages, now)
+  const createdAt = readTimestamp(value.createdAt, now)
+  return {
+    id,
+    title: readString(value.title, MAX_TITLE_CHARS),
+    sceneId: typeof value.sceneId === 'string' && value.sceneId !== ''
+      ? value.sceneId
+      : null,
+    createdAt,
+    updatedAt: readTimestamp(value.updatedAt, createdAt),
+    messages,
+  }
+}
+
+export function capScriptAiStore(store: ScriptAiStore): ScriptAiStore {
+  const conversations = [...store.conversations]
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .slice(0, MAX_CONVERSATIONS)
+    .map(conversation => ({
+      ...conversation,
+      messages: conversation.messages.slice(-MAX_MESSAGES_PER_CONVERSATION),
+    }))
+
+  const activeId = conversations.some(conversation => conversation.id === store.activeId)
+    ? store.activeId
+    : conversations[0]?.id ?? null
+
+  return { version: STORE_VERSION, activeId, conversations }
+}
+
+export function parseScriptAiStore(value: unknown, now = Date.now()): ScriptAiStore {
+  if (!isRecord(value) || value.version !== STORE_VERSION || !Array.isArray(value.conversations))
+    return emptyScriptAiStore()
+
+  const conversations: ScriptAiConversation[] = []
+  const seen = new Set<string>()
+  for (const item of value.conversations) {
+    const conversation = readConversation(item, now)
+    if (!conversation || seen.has(conversation.id))
+      continue
+    seen.add(conversation.id)
+    conversations.push(conversation)
+  }
+
+  const activeId = typeof value.activeId === 'string'
+    ? value.activeId
+    : null
+  return capScriptAiStore({ version: STORE_VERSION, activeId, conversations })
+}
+
+export function readScriptAiStore(scriptId: string): ScriptAiStore {
+  try {
+    const raw = localStorage.getItem(storageKey(scriptId))
+    if (!raw)
+      return emptyScriptAiStore()
+    return parseScriptAiStore(JSON.parse(raw) as unknown)
+  }
+  catch {
+    return emptyScriptAiStore()
+  }
+}
+
+export function writeScriptAiStore(scriptId: string, store: ScriptAiStore): void {
+  const key = storageKey(scriptId)
+  const payload = capScriptAiStore(store)
+  try {
+    localStorage.setItem(key, JSON.stringify(payload))
+  }
+  catch {
+    try {
+      localStorage.setItem(key, JSON.stringify({
+        ...payload,
+        conversations: payload.conversations.slice(0, 1),
+      }))
+    }
+    catch {
+
+    }
+  }
+}

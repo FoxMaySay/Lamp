@@ -34,7 +34,7 @@ import { DomainError } from './errors'
 import { requireScene, requireScript, sortScenes, touchScript } from './script-access'
 import { assertScriptBlocks, assertScriptBody, assertScriptLine } from './validation'
 
-function toSceneDto(scriptId: string, scene: ScriptSceneRecord): ScriptSceneDto {
+export function toSceneDto(scriptId: string, scene: ScriptSceneRecord): ScriptSceneDto {
   return {
     id: scene.id,
     scriptId,
@@ -142,6 +142,29 @@ function planSceneCharacters(script: ScriptRecord, blocks: ScriptBlock[], now: s
   })
 
   return { blocks: linked, created }
+}
+
+export function writeSceneBlocks(
+  script: ScriptRecord,
+  scene: ScriptSceneRecord,
+  incoming: ScriptBlock[],
+  now: string,
+): ScriptBlock[] {
+  const owned = keepOwnedCharacters(script, assertScriptBlocks(incoming))
+  const plan = planSceneCharacters(script, owned, now)
+  const content = assertScriptBody(
+    serializeScriptBlocks(plan.blocks),
+    { maxLength: SCRIPT_SCENE_CONTENT_MAX_LENGTH },
+    'scene',
+    'content',
+  )
+  script.characters.push(...plan.created)
+  scene.blocks = plan.blocks
+  scene.content = content
+  scene.contentChars = countScriptBlockChars(plan.blocks)
+  scene.updatedAt = now
+  touchScript(script, now)
+  return plan.blocks
 }
 
 export async function getScriptScene(
@@ -311,6 +334,7 @@ export async function deleteScriptScene(
     }
     script.scenes.splice(index, 1)
     script.storyboards = script.storyboards.filter(storyboard => storyboard.sceneId !== sceneId)
+    state.aiEdits = state.aiEdits.filter(edit => edit.sceneId !== sceneId)
     touchScript(script, nowIso())
     return null
   })

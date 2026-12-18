@@ -6,7 +6,12 @@
  * failure shape with INTERNAL_ERROR so callers only ever branch on `ok`.
  */
 
+import type { IpcRendererEvent } from 'electron'
 import type {
+  AiChatEvent,
+  AiChatStartResult,
+  AiConfigDto,
+  AiConfigUpdateInput,
   ApiResult,
   AppInfo,
   ElectronApi,
@@ -14,6 +19,8 @@ import type {
   SavedFile,
   SavePdfPayload,
   SaveTextPayload,
+  ScriptAiEditDto,
+  ScriptAiEditResultDto,
   ScriptCharacterDto,
   ScriptCharacterRosterEntry,
   ScriptDetailDto,
@@ -107,6 +114,29 @@ const api: ElectronApi = {
     create: (input: SkillCreateInput) => invoke<SkillDto>('skills:create', input),
     importFile: (input: SkillImportInput) => invoke<SkillDto>('skills:import', input),
     remove: (skillId: string) => invoke<null>('skills:remove', skillId),
+  },
+
+  ai: {
+    config: {
+      get: () => invoke<AiConfigDto>('ai-config:get'),
+      save: (input: AiConfigUpdateInput) => invoke<AiConfigDto>('ai-config:save', input),
+    },
+    chat: {
+      start: payload => invoke<AiChatStartResult>('ai-chat:start', payload),
+      abort: (runId: string) => invoke<null>('ai-chat:abort', runId),
+      onEvent: (listener: (event: AiChatEvent) => void) => {
+        const handler = (_event: IpcRendererEvent, event: AiChatEvent): void => listener(event)
+        ipcRenderer.on('ai-chat:event', handler)
+        return () => {
+          ipcRenderer.removeListener('ai-chat:event', handler)
+        }
+      },
+    },
+    edits: {
+      apply: (scriptId: string, editId: string) => invoke<ScriptAiEditResultDto>('ai-edits:apply', scriptId, editId),
+      revert: (scriptId: string, editId: string) => invoke<ScriptAiEditResultDto>('ai-edits:revert', scriptId, editId),
+      discard: (scriptId: string, editId: string) => invoke<ScriptAiEditDto>('ai-edits:discard', scriptId, editId),
+    },
   },
 
   storage: {

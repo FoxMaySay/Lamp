@@ -31,6 +31,18 @@ export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
   SKILL_CORE_PROTECTED: '核心技能不能停用或卸载',
   INVALID_SECURITY_INPUT: '安全设置参数无效',
   INVALID_SETTINGS_INPUT: '设置参数无效',
+  INVALID_AI_CONFIG: 'AI 接口配置无效',
+  AI_NOT_CONFIGURED: 'AI 服务尚未配置',
+  INVALID_AI_INPUT: 'AI 请求格式无效',
+  AI_INPUT_TOO_LONG: 'AI 对话内容超出上限',
+  AI_OUTPUT_INVALID: 'AI 返回结果无法解析',
+  AI_RATE_LIMITED: 'AI 接口调用过于频繁',
+  AI_TIMEOUT: 'AI 请求超时',
+  AI_UPSTREAM_ERROR: 'AI 服务暂时不可用',
+  SCRIPT_AI_EDIT_NOT_FOUND: 'AI 修改记录不存在',
+  SCRIPT_AI_EDIT_DECIDED: 'AI 修改已处理',
+  SCRIPT_AI_EDIT_STALE: '剧本内容已变化，请重新生成',
+  SCRIPT_AI_SELECTION_REQUIRED: '改写前需要先选中剧本内容',
   INTERNAL_ERROR: '应用内部错误，请稍后重试',
 }
 

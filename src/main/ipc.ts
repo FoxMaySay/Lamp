@@ -7,6 +7,9 @@
  */
 
 import type {
+  AiChatEvent,
+  AiChatStartResult,
+  AiConfigUpdateInput,
   ApiResult,
   AppInfo,
   ProfileUpdateInput,
@@ -28,6 +31,10 @@ import type { BrowserWindow } from 'electron'
 import type { LocalStore } from './data/store'
 import { app, ipcMain, shell } from 'electron'
 import { savePdf, saveText } from './files'
+import { runAiChatTurn } from './services/ai-chat'
+import { getAiConfig, resolveAiConfig, saveAiConfig } from './services/ai-config'
+import { applyScriptAiEdit, discardScriptAiEdit, revertScriptAiEdit } from './services/ai-edits'
+import { parseAiChatPayload } from './services/ai-input'
 import { createScriptCharacter, listScriptCharacterRoster, listScriptCharacters } from './services/character'
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { getScriptExport } from './services/export'
@@ -70,6 +77,12 @@ function asInput<T>(value: unknown): T {
   return value as T
 }
 
+function requiredId(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value === '' || value.length > 100)
+    throw new DomainError('INVALID_AI_INPUT', { field })
+  return value
+}
+
 function optionalId(value: unknown): string | undefined {
   return value === undefined || value === null
     ? undefined
@@ -91,6 +104,7 @@ function handle<T>(channel: string, run: (...args: unknown[]) => T | Promise<T>)
 }
 
 export function registerIpcHandlers(store: LocalStore, getWindow: () => BrowserWindow | null): void {
+  const aiRuns = new Map<string, AbortController>()
   handle<AppInfo>('app:info', () => ({
     appName: app.getName(),
     appVersion: app.getVersion(),
@@ -165,6 +179,67 @@ export function registerIpcHandlers(store: LocalStore, getWindow: () => BrowserW
   handle('skills:create', input => createSkill(store, asInput<SkillCreateInput>(input)))
   handle('skills:import', input => importSkill(store, asInput<SkillImportInput>(input)))
   handle('skills:remove', skillId => removeSkill(store, String(skillId)))
+
+  handle('ai-config:get', () => getAiConfig(store))
+  handle('ai-config:save', input => saveAiConfig(store, asInput<AiConfigUpdateInput>(input)))
+  handle<AiChatStartResult>('ai-chat:start', async (payload) => {
+    const parsed = parseAiChatPayload(payload)
+    const stored = await getAiConfig(store)
+    const config = resolveAiConfig(stored)
+    if (!config)
+      throw new DomainError('AI_NOT_CONFIGURED')
+    await getScriptScene(store, parsed.scriptId, parsed.input.sceneId)
+
+    const controller = new AbortController()
+    aiRuns.set(parsed.runId, controller)
+    void (async () => {
+      const send = (event: AiChatEvent): void => {
+        const window = getWindow()
+        if (window && !window.isDestroyed())
+          window.webContents.send('ai-chat:event', event)
+      }
+      try {
+        await runAiChatTurn({
+          store,
+          scriptId: parsed.scriptId,
+          input: parsed.input,
+          config,
+          signal: controller.signal,
+          emit: event => send({ runId: parsed.runId, ...event }),
+        })
+      }
+      catch (cause) {
+        if (!controller.signal.aborted) {
+          const failure = toApiErrorPayload(cause)
+          send({
+            runId: parsed.runId,
+            type: 'error',
+            name: failure.name,
+            message: failure.message,
+          })
+        }
+      }
+      finally {
+        aiRuns.delete(parsed.runId)
+      }
+    })()
+    return { runId: parsed.runId }
+  })
+  handle<null>('ai-chat:abort', (runId) => {
+    const id = requiredId(runId, 'runId')
+    const controller = aiRuns.get(id)
+    if (controller) {
+      controller.abort()
+      aiRuns.delete(id)
+    }
+    return null
+  })
+  handle('ai-edits:apply', (scriptId, editId) =>
+    applyScriptAiEdit(store, requiredId(scriptId, 'scriptId'), requiredId(editId, 'editId')))
+  handle('ai-edits:revert', (scriptId, editId) =>
+    revertScriptAiEdit(store, requiredId(scriptId, 'scriptId'), requiredId(editId, 'editId')))
+  handle('ai-edits:discard', (scriptId, editId) =>
+    discardScriptAiEdit(store, requiredId(scriptId, 'scriptId'), requiredId(editId, 'editId')))
 
   handle('storage:overview', () => getStorageOverview(store))
   handle('storage:compact', () => compactStorage(store))

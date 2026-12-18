@@ -1,5 +1,5 @@
 /**
- * Left panel width of the screenplay workspace: remembered after dragging, kept across restarts.
+ * Left and right panel widths of the screenplay workspace: remembered after dragging, kept across restarts.
  *
  * Only the pixel value is stored and it is clamped on read, so changing the limits later never
  * strands an old value off-screen.
@@ -12,6 +12,7 @@ const STORAGE_KEY = 'inksss:script-panel-widths'
 
 export const PANEL_WIDTH_LIMITS = {
   left: { fallback: 240, min: 200, max: 360 },
+  right: { fallback: 380, min: 300, max: 560 },
 } as const
 
 export type PanelSide = keyof typeof PANEL_WIDTH_LIMITS
@@ -22,14 +23,22 @@ export function clampPanelWidth(side: PanelSide, value: number): number {
 }
 
 export function useScriptPanelWidths() {
-  const stored = useStorage<number>(STORAGE_KEY, PANEL_WIDTH_LIMITS.left.fallback)
+  const storedLeft = useStorage<number>(STORAGE_KEY, PANEL_WIDTH_LIMITS.left.fallback)
+  const storedRight = useStorage<number>(`${STORAGE_KEY}:right`, PANEL_WIDTH_LIMITS.right.fallback)
 
   const leftWidth = computed({
-    get: () => clampPanelWidth('left', stored.value),
+    get: () => clampPanelWidth('left', storedLeft.value),
     set: (value: number) => {
-      stored.value = clampPanelWidth('left', value)
+      storedLeft.value = clampPanelWidth('left', value)
     },
   })
 
-  return { leftWidth }
+  const rightWidth = computed({
+    get: () => clampPanelWidth('right', storedRight.value),
+    set: (value: number) => {
+      storedRight.value = clampPanelWidth('right', value)
+    },
+  })
+
+  return { leftWidth, rightWidth }
 }

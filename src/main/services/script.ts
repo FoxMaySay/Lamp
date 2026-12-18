@@ -153,6 +153,7 @@ export async function deleteScript(store: LocalStore, scriptId: string): Promise
       throw new DomainError('SCRIPT_NOT_FOUND')
     }
     state.scripts.splice(index, 1)
+    state.aiEdits = state.aiEdits.filter(edit => edit.scriptId !== scriptId)
     return null
   })
 }

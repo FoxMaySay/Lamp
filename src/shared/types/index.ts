@@ -5,6 +5,7 @@
  * and the renderer from drifting apart.
  */
 
+export * from './ai'
 export type * from './api'
 export type * from './app'
 export type * from './ipc'

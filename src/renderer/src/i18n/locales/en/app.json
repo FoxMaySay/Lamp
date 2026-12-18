@@ -77,6 +77,11 @@
         "updateCheck": {
           "title": "Check for updates now",
           "subtitle": "Compare the current version with the offline build"
+        },
+        "ai": {
+          "title": "AI endpoint",
+          "subtitle": "Configure interface type, request URL, model and key",
+          "unconfigured": "Not configured"
         }
       },
       "profile": {
@@ -171,6 +176,42 @@
         "compactSuccess": "Cache cleared and database compacted",
         "compactFailed": "Couldn't clear the cache",
         "openFailed": "Couldn't open the data folder"
+      },
+      "ai": {
+        "title": "AI endpoint",
+        "description": "AI requests go straight from this device to the endpoint you configure, with no backend; settings are stored only in the local database.",
+        "fields": {
+          "provider": "Interface type",
+          "baseUrl": "Request URL",
+          "apiKey": "API key",
+          "model": "Model"
+        },
+        "providers": {
+          "openai": "OpenAI compatible (Chat Completions)",
+          "anthropic": "Anthropic (Claude Messages)",
+          "gemini": "Google Gemini"
+        },
+        "providerHint": "Pick the protocol; compatible providers such as DeepSeek, Qwen or Kimi use OpenAI compatible.",
+        "pathHints": {
+          "openai": "Enter the base URL (usually ending in /v1); /chat/completions is appended automatically.",
+          "anthropic": "Enter the base URL; /v1/messages is appended automatically.",
+          "gemini": "Enter the base URL; /v1beta/models/{model}:streamGenerateContent is appended automatically."
+        },
+        "modelPlaceholders": {
+          "openai": "e.g. gpt-4o-mini or deepseek-chat",
+          "anthropic": "e.g. claude-sonnet-4-20250514",
+          "gemini": "e.g. gemini-2.5-flash"
+        },
+        "modelHint": "Use the model name documented by your provider.",
+        "apiKeyPlaceholder": "Paste your API key",
+        "apiKeyHint": "Stored only in the local database and sent by the main process with requests.",
+        "save": "Save settings",
+        "saved": "AI endpoint settings saved",
+        "saveFailed": "Couldn't save AI endpoint settings",
+        "loadFailed": "Couldn't load the AI endpoint settings. Try again later.",
+        "clear": "Clear settings",
+        "cleared": "AI endpoint settings cleared",
+        "saveFailedHint": "Check that the interface type, request URL, model and API key are complete."
       }
     },
     "skills": {

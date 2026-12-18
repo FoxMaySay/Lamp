@@ -1,11 +1,11 @@
 ## Project
 
-Lamp is a local, single-user Electron workbench for short-drama scripts. There is no login, account, backend, telemetry, or network request: scripts, scenes, characters, props, outlines, storyboards and exports are all read and written locally through the main process. AI is deferred to a later phase; do not add AI panels, settings, or model calls in the current scope. Main and renderer share types and pure functions through `src/shared`; persistence is a local SQLite database at `app.getPath('userData')/inksss.db` via `node:sqlite` (schema documented in `docs/DATABASE.md`). Use the current workspace and keep changes scoped to the request.
+Lamp is a local, single-user Electron workbench for short-drama scripts. There is no login, account, backend, telemetry, or network request: scripts, scenes, characters, props, outlines, storyboards and exports are all read and written locally through the main process. AI chat runs locally: the main process streams from the user-configured AI endpoint (provider type, request URL, API key, model stored in local preferences); there is no backend or account. Main and renderer share types and pure functions through `src/shared`; persistence is a local SQLite database at `app.getPath('userData')/inksss.db` via `node:sqlite` (schema documented in `docs/DATABASE.md`). Use the current workspace and keep changes scoped to the request.
 
 ## Pages
 
 - `/workspace`: script list (search, all/starred/archived grouping, sort, grid/list view, create, rename, star, archive, delete).
-- `/workbench/:scriptId`: immersive workbench shell (left sidebar, scene board, panel resizer) with child routes: project home (`''`), writing (`write`), outline (`outline`), storyboard (`storyboard`), scenes (`scenes`).
+- `/workbench/:scriptId`: immersive workbench shell (left sidebar, scene board, panel resizer) with child routes: project home (`''`), writing (`write`, with the right-rail AI panel), outline (`outline`), storyboard (`storyboard`), scenes (`scenes`).
 - `/settings`: appearance, interface language, runtime facts, user data folder.
 - Export dialog opens from the workbench settings dialog: Markdown / HTML / PDF, all/current/custom scene range, and HTML/PDF watermark remembered per script.
 

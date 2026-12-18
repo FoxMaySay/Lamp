@@ -9,9 +9,9 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
 | 数据库文件 | `app.getPath('userData')/inksss.db` |
-| Schema 版本 | `PRAGMA user_version = 3`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 4`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
-| 数据模型 | 9 张表：`scripts` 为剧本聚合根，5 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards` 额外通过 `scene_id` 归属场次）；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
+| 数据模型 | 10 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
 ### 1.1 文件位置（跨平台）
 
@@ -46,7 +46,7 @@ scripts (1)
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 启用外键约束与级联删除 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `3` | 记录 Schema 版本 |
+| `user_version` | `4` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -210,6 +210,31 @@ scripts (1)
 
 主题、界面语言、工作台视图等纯渲染层偏好仍保存在 `localStorage` 的 `inksss:` 前缀键中。
 
+### 2.11 `script_ai_edits`（AI 改稿提案）
+
+AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修订指纹；应用时重新校验指纹后才写入场景，并保留写入前的块用于撤销。块内容始终从记录读取，渲染层只传 `editId`。
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 提案 ID（UUIDv7） |
+| `script_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID |
+| `scene_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES script_scenes(id) ON DELETE CASCADE` | 目标场次 ID |
+| `status` | TEXT | 否 | — | `NOT NULL`，`CHECK (status IN ('pending','applied','discarded','stale','reverted'))` | 处理状态 |
+| `mode` | TEXT | 否 | — | `NOT NULL`，`CHECK (mode IN ('append','replace'))` | 追加到本场结尾 / 整体替换选区 |
+| `base_revision` | TEXT | 否 | — | `NOT NULL` | 生成时的场景块修订指纹 |
+| `target_block_ids_json` | TEXT | 否 | `'[]'` | `NOT NULL` | `replace` 模式下的目标块 ID 数组 JSON |
+| `blocks_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 提案块数组 JSON，结构同 2.7 |
+| `before_blocks_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 应用前被替换的块 JSON，用于撤销 |
+| `before_revision` | TEXT | 否 | `''` | `NOT NULL` | 应用前场景修订指纹 |
+| `after_revision` | TEXT | 否 | `''` | `NOT NULL` | 应用后场景修订指纹，撤销时用于校验 |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+| `decided_at` | TEXT | 是 | `NULL` | — | 应用 / 忽略 / 失效 / 撤销时间（ISO-8601） |
+
+索引：
+
+- `idx_script_ai_edits_script (script_id)`：按剧本读取提案记录；内存中仅保留最近 200 条。
+
 ## 3. 枚举与取值
 
 ### 3.1 枚举值
@@ -301,6 +326,24 @@ CREATE TABLE IF NOT EXISTS app_profile (
   avatar TEXT NOT NULL DEFAULT '',
   updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS script_ai_edits (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  scene_id TEXT NOT NULL REFERENCES script_scenes(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'applied', 'discarded', 'stale', 'reverted')),
+  mode TEXT NOT NULL CHECK (mode IN ('append', 'replace')),
+  base_revision TEXT NOT NULL,
+  target_block_ids_json TEXT NOT NULL DEFAULT '[]',
+  blocks_json TEXT NOT NULL DEFAULT '[]',
+  before_blocks_json TEXT NOT NULL DEFAULT '[]',
+  before_revision TEXT NOT NULL DEFAULT '',
+  after_revision TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_script_ai_edits_script ON script_ai_edits(script_id);
+
 CREATE TABLE IF NOT EXISTS skills (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
@@ -320,21 +363,21 @@ CREATE TABLE IF NOT EXISTS skills (
 
 ### 4.1 加载
 
-- 首次访问时打开数据库、应用 Schema，然后把全部表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构，外加资料、偏好与技能），本次进程内复用。若 `skills` 为空且未写入种子标记，会补写核心技能。
+- 首次访问时打开数据库、应用 Schema，然后把全部表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构，外加资料、偏好、技能与 AI 改稿记录），本次进程内复用。若 `skills` 为空且未写入种子标记，会补写核心技能。
 - 场次按 `(sort_order, id)`、人物/道具按 `(created_at, id)`、分镜按 `(sort_order, id)` 顺序还原。
 - `blocks_json` 解析失败时按空数组处理，不阻断启动。
 
 ### 4.2 写入
 
 - 所有领域服务通过 `LocalStore.update(state => ...)` 在内存聚合对象上做变更，领域校验在变更前完成；校验失败不落库，并把内存恢复为调用前快照。
-- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：依次清空全部表并按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_props` / `script_storyboards`，以及 `app_preferences` / `app_profile` / `skills`）。
+- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：依次清空全部表并按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_props` / `script_storyboards`，以及 `script_ai_edits` / `app_preferences` / `app_profile` / `skills`）。
 - 任一 SQL 失败执行 `ROLLBACK`，内存恢复到变更前快照，并通过 IPC 返回 `STORE_WRITE_FAILED`（携带数据库路径与原因）。
 - 每次写入都是同步提交，不再有延迟合并队列；`before-quit` 时 `flush()` 会执行 WAL checkpoint 并关闭连接，保证退出后无未落盘数据与残留 WAL。
 
 ### 4.3 删除级联
 
-- 删除剧本：`scripts` 删除后由外键级联删除其大纲、场次、人物、道具、分镜。
-- 删除场次：业务层显式删除该场次分镜，同时数据库 `scene_id` 外键也会级联删除对应 `script_storyboards` 行（双保险）。
+- 删除剧本：`scripts` 删除后由外键级联删除其大纲、场次、人物、道具、分镜与 AI 改稿记录；业务层同时清理内存中的 `aiEdits`。
+- 删除场次：业务层显式删除该场次分镜与 AI 改稿记录，同时数据库 `scene_id` 外键也会级联删除对应 `script_storyboards` / `script_ai_edits` 行（双保险）。
 
 ## 5. 数据库损坏与备份
 
@@ -347,13 +390,14 @@ CREATE TABLE IF NOT EXISTS skills (
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 3） |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 4） |
 | `scripts[]` | `scripts` |
 | `scripts[].outline` | `script_outlines`（1:1，可无记录） |
 | `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |
 | `scripts[].characters[]` | `script_characters` |
 | `scripts[].props[]` | `script_props` |
 | `scripts[].storyboards[]` | `script_storyboards` |
+| `aiEdits[]` | `script_ai_edits` |
 | `profile` | `app_profile`（单行 `id = 1`，无记录时为 `null`） |
 | `preferences` | `app_preferences`（键值对） |
 | `skills[]` | `skills` |

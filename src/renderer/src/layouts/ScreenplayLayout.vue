@@ -1,17 +1,20 @@
 <script setup lang="ts">
 /**
- * Immersive screenplay workbench shell: left sidebar, draggable divider and the routed child page.
+ * Immersive screenplay workbench shell: left sidebar, draggable divider, routed child page and the
+ * right-rail AI panel on the writing route.
  *
- * The detail query is provided once here and injected by the sidebar and every page. No right
- * column is rendered yet; the AI phase will attach one next to the content pane.
+ * The detail query is provided once here and injected by the sidebar and every page. The AI bridge
+ * is provided at this level so the editor and the right rail share scene context without a global store.
  */
 
+import AiPanel from '@renderer/components/ai/AiPanel.vue'
 import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import PanelResizer from '@renderer/components/workbench/PanelResizer.vue'
 import ScriptExportDialog from '@renderer/components/workbench/ScriptExportDialog.vue'
 import ScriptSettingsDialog from '@renderer/components/workbench/ScriptSettingsDialog.vue'
 import WorkbenchSidebar from '@renderer/components/workbench/WorkbenchSidebar.vue'
+import { provideScriptAiBridge } from '@renderer/composables/useScriptAiBridge'
 import { provideScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useScriptExportPanel } from '@renderer/composables/useScriptExportPanel'
 import { PANEL_WIDTH_LIMITS, useScriptPanelWidths } from '@renderer/composables/useScriptPanelWidths'
@@ -41,9 +44,11 @@ watch(() => route.params.scriptId, () => {
 })
 
 const { detail, loading, error } = provideScriptDetail(scriptId)
-const { leftWidth } = useScriptPanelWidths()
+const { leftWidth, rightWidth } = useScriptPanelWidths()
 const settingsOpen = useScriptSettingsPanel()
 const exportOpen = useScriptExportPanel()
+const aiBridge = provideScriptAiBridge()
+const isWritePage = computed(() => route.name === 'workbench-write')
 
 onBeforeUnmount(() => {
   settingsOpen.value = false
@@ -51,6 +56,7 @@ onBeforeUnmount(() => {
 })
 
 const leftStyle = computed(() => `--panel-left: ${leftWidth.value}px`)
+const rightStyle = computed(() => `--panel-right: ${rightWidth.value}px`)
 
 function backToWorkspace(): void {
   void router.push('/workspace')
@@ -98,6 +104,24 @@ function backToWorkspace(): void {
 
       <RouterView v-else-if="detail" />
     </div>
+
+    <template v-if="isWritePage && detail">
+      <PanelResizer
+        v-model="rightWidth"
+        side="right"
+        :min="PANEL_WIDTH_LIMITS.right.min"
+        :max="PANEL_WIDTH_LIMITS.right.max"
+        :fallback="PANEL_WIDTH_LIMITS.right.fallback"
+        :label="t('script.editor.panelResizer.rightAriaLabel')"
+      />
+
+      <aside
+        class="flex w-[var(--panel-right)] shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
+        :style="rightStyle"
+      >
+        <AiPanel :key="detail.id" :script-id="detail.id" :bridge="aiBridge" class="min-h-0 flex-1" />
+      </aside>
+    </template>
 
     <ScriptSettingsDialog v-if="detail" />
     <ScriptExportDialog v-if="detail" />

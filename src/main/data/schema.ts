@@ -5,7 +5,7 @@
  * in the store; never edit an existing table definition in place without one.
  */
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS scripts (
@@ -95,6 +95,26 @@ CREATE TABLE IF NOT EXISTS app_profile (
   avatar TEXT NOT NULL DEFAULT '',
   updated_at TEXT
 );
+
+
+CREATE TABLE IF NOT EXISTS script_ai_edits (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  scene_id TEXT NOT NULL REFERENCES script_scenes(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'applied', 'discarded', 'stale', 'reverted')),
+  mode TEXT NOT NULL CHECK (mode IN ('append', 'replace')),
+  base_revision TEXT NOT NULL,
+  target_block_ids_json TEXT NOT NULL DEFAULT '[]',
+  blocks_json TEXT NOT NULL DEFAULT '[]',
+  before_blocks_json TEXT NOT NULL DEFAULT '[]',
+  before_revision TEXT NOT NULL DEFAULT '',
+  after_revision TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  decided_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_script_ai_edits_script ON script_ai_edits(script_id);
 
 CREATE TABLE IF NOT EXISTS skills (
   id TEXT PRIMARY KEY NOT NULL,

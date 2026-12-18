@@ -5,6 +5,7 @@
  * renderer branches on `error.name` instead of parsing exception messages.
  */
 
+import type { AiChatEvent, AiChatStartPayload, AiChatStartResult, AiConfigDto, AiConfigUpdateInput, ScriptAiEditDto, ScriptAiEditResultDto } from './ai'
 import type { ApiResult } from './api'
 import type { AppInfo } from './app'
 import type {
@@ -119,6 +120,23 @@ export interface UpdatesApi {
   check: () => Promise<ApiResult<UpdateCheckResultDto>>
 }
 
+export interface AiApi {
+  config: {
+    get: () => Promise<ApiResult<AiConfigDto>>
+    save: (input: AiConfigUpdateInput) => Promise<ApiResult<AiConfigDto>>
+  }
+  chat: {
+    start: (payload: AiChatStartPayload) => Promise<ApiResult<AiChatStartResult>>
+    abort: (runId: string) => Promise<ApiResult<null>>
+    onEvent: (listener: (event: AiChatEvent) => void) => () => void
+  }
+  edits: {
+    apply: (scriptId: string, editId: string) => Promise<ApiResult<ScriptAiEditResultDto>>
+    revert: (scriptId: string, editId: string) => Promise<ApiResult<ScriptAiEditResultDto>>
+    discard: (scriptId: string, editId: string) => Promise<ApiResult<ScriptAiEditDto>>
+  }
+}
+
 export interface ElectronApi {
   info: () => Promise<ApiResult<AppInfo>>
   openUserData: () => Promise<ApiResult<null>>
@@ -130,6 +148,7 @@ export interface ElectronApi {
   files: FilesApi
   profile: ProfileApi
   skills: SkillsApi
+  ai: AiApi
   storage: StorageApi
   updates: UpdatesApi
 }

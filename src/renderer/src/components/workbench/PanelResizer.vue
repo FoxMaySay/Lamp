@@ -3,7 +3,8 @@
  * Vertical drag handle for the screenplay workspace side panels.
  *
  * Pointer drags and keyboard arrows both emit clamped widths; the visible 1px accent line only
- * appears on hover, focus or while dragging, keeping the divider quiet at rest.
+ * appears on hover, focus or while dragging, keeping the divider quiet at rest. A right-side handle
+ * reverses the drag delta because dragging left widens a right panel.
  */
 
 import { computed, ref } from 'vue'
@@ -15,8 +16,14 @@ const props = withDefaults(
     max?: number
     fallback?: number
     label: string
+    side?: 'left' | 'right'
   }>(),
-  { min: 200, max: 360, fallback: 240 },
+  {
+    min: 200,
+    max: 360,
+    fallback: 240,
+    side: 'left',
+  },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
@@ -56,7 +63,10 @@ function onPointerMove(event: PointerEvent): void {
   if (!dragging.value) {
     return
   }
-  commit(startWidth + event.clientX - startX)
+  const delta = event.clientX - startX
+  commit(props.side === 'right'
+    ? startWidth - delta
+    : startWidth + delta)
 }
 
 function stopDragging(event: PointerEvent): void {
@@ -76,10 +86,14 @@ function onKeydown(event: KeyboardEvent): void {
   let next: number | null = null
   switch (event.key) {
     case 'ArrowLeft':
-      next = props.modelValue - step
+      next = props.modelValue + (props.side === 'right'
+        ? step
+        : -step)
       break
     case 'ArrowRight':
-      next = props.modelValue + step
+      next = props.modelValue + (props.side === 'right'
+        ? -step
+        : step)
       break
     case 'Home':
       next = props.min

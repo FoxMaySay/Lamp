@@ -77,6 +77,11 @@
         "updateCheck": {
           "title": "立即检查更新",
           "subtitle": "核对当前版本与离线构建信息"
+        },
+        "ai": {
+          "title": "AI 接口",
+          "subtitle": "配置接口类型、请求网址、模型与 Key",
+          "unconfigured": "未配置"
         }
       },
       "profile": {
@@ -171,6 +176,42 @@
         "compactSuccess": "缓存已清理，数据库已压缩",
         "compactFailed": "清理缓存失败",
         "openFailed": "打开数据目录失败"
+      },
+      "ai": {
+        "title": "AI 接口",
+        "description": "AI 请求由本机直接发往你填写的接口地址，不经过任何后端；配置仅保存在本地数据库。",
+        "fields": {
+          "provider": "接口类型",
+          "baseUrl": "请求网址",
+          "apiKey": "API Key",
+          "model": "模型"
+        },
+        "providers": {
+          "openai": "OpenAI 兼容（Chat Completions）",
+          "anthropic": "Anthropic（Claude Messages）",
+          "gemini": "Google Gemini"
+        },
+        "providerHint": "按接口协议选择；DeepSeek、通义千问、Kimi 等兼容接口请选 OpenAI 兼容。",
+        "pathHints": {
+          "openai": "填写基础地址（通常以 /v1 结尾），请求时会自动拼接 /chat/completions。",
+          "anthropic": "填写基础地址，请求时会自动拼接 /v1/messages。",
+          "gemini": "填写基础地址，请求时会自动拼接 /v1beta/models/{model}:streamGenerateContent。"
+        },
+        "modelPlaceholders": {
+          "openai": "例如 gpt-4o-mini 或 deepseek-chat",
+          "anthropic": "例如 claude-sonnet-4-20250514",
+          "gemini": "例如 gemini-2.5-flash"
+        },
+        "modelHint": "模型名称按接口方文档填写。",
+        "apiKeyPlaceholder": "粘贴你的 API Key",
+        "apiKeyHint": "仅保存在本机数据库，用于主进程请求时携带。",
+        "save": "保存配置",
+        "saved": "AI 接口配置已保存",
+        "saveFailed": "保存 AI 接口配置失败",
+        "loadFailed": "读取 AI 接口配置失败，请稍后重试",
+        "clear": "清除配置",
+        "cleared": "AI 接口配置已清除",
+        "saveFailedHint": "请检查接口类型、请求网址、模型与 API Key 是否填写完整"
       }
     },
     "skills": {

@@ -9,11 +9,13 @@
  */
 
 import type { ScreenplaySaveStatus } from '@renderer/composables/useScreenplayEditor'
+import type { ScriptAiScope } from '@renderer/types/script-ai'
 import type { ScriptBlock, ScriptBlockType, ScriptCharacterRosterEntry, ScriptSceneDto } from '@shared/types'
 import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
 import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
 import { useScreenplayEditor } from '@renderer/composables/useScreenplayEditor'
+import { injectScriptAiBridge } from '@renderer/composables/useScriptAiBridge'
 import { useScriptLiveScene } from '@renderer/composables/useScriptLiveScene'
 import { useToast } from '@renderer/composables/useToast'
 import { scriptCueSpans } from '@renderer/utils/script-cue'
@@ -27,7 +29,7 @@ import {
 } from '@shared/utils/script-blocks'
 import { useEventListener } from '@vueuse/core'
 import { Plus } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ScriptCharacterMenu from './ScriptCharacterMenu.vue'
 import ScriptEditorBlock from './ScriptEditorBlock.vue'
@@ -89,6 +91,7 @@ const {
   charCount,
   dirty,
   load,
+  adoptPersisted,
   flush,
   setType,
   splitBlock,
@@ -315,6 +318,49 @@ function isBlockSelected(index: number): boolean {
   const range = selectedRange.value
   return Boolean(range && index >= range.from && index <= range.to)
 }
+
+const aiBridge = injectScriptAiBridge()
+
+const aiScope = computed<ScriptAiScope>(() => ({
+  sceneId: sceneId.value || null,
+  sceneTitle: props.scene?.title ?? '',
+  hasSelection: Boolean(selectedRange.value),
+}))
+
+function selectedBlockIds(): string[] {
+  const range = selectedRange.value
+  if (!range)
+    return []
+  return blocks.value
+    .slice(range.from, range.to + 1)
+    .map(block => block.id)
+}
+
+watch(aiScope, (scope) => {
+  aiBridge?.syncScope(scope)
+}, { immediate: true })
+
+onMounted(() => {
+  if (!aiBridge)
+    return
+  aiBridge.register({
+    flush,
+    readAiContext: () => ({
+      sceneId: sceneId.value || null,
+      selectionBlockIds: selectedBlockIds(),
+    }),
+    replaceSceneBlocks: (next) => {
+      blockRange.value = null
+      activeIndex.value = -1
+      adoptPersisted(next)
+    },
+  })
+  aiBridge.syncScope(aiScope.value)
+})
+
+onBeforeUnmount(() => {
+  aiBridge?.unregister()
+})
 
 function blockIndexAt(x: number, y: number): number | null {
   const host = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-block-index]')

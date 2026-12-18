@@ -9,6 +9,8 @@
 
 import type {
   ProfileGenre,
+  ScriptAiEditStatus,
+  ScriptAiProposalMode,
   ScriptBlock,
   ScriptKind,
   SkillCategory,
@@ -106,12 +108,30 @@ export interface SkillRecord {
   updatedAt: string
 }
 
+export interface ScriptAiEditRecord {
+  id: string
+  scriptId: string
+  sceneId: string
+  status: ScriptAiEditStatus
+  mode: ScriptAiProposalMode
+  baseRevision: string
+  targetBlockIds: string[]
+  blocks: ScriptBlock[]
+  beforeBlocks: ScriptBlock[]
+  beforeRevision: string
+  afterRevision: string
+  createdAt: string
+  updatedAt: string
+  decidedAt: string | null
+}
+
 export interface StoreFile {
   version: 1
   scripts: ScriptRecord[]
   profile: ProfileRecord | null
   preferences: Record<string, string>
   skills: SkillRecord[]
+  aiEdits: ScriptAiEditRecord[]
 }
 
 export function sha256Hex(value: string): string {
@@ -179,6 +199,18 @@ function parseBlocks(raw: string): ScriptBlock[] {
     const parsed: unknown = JSON.parse(raw)
     return Array.isArray(parsed)
       ? parsed as ScriptBlock[]
+      : []
+  }
+  catch {
+    return []
+  }
+}
+
+function parseStringArray(raw: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
       : []
   }
   catch {
@@ -507,6 +539,29 @@ function readGraph(db: DatabaseSync): StoreFile {
     updatedAt: text(row, 'updated_at'),
   }))
 
+  const aiEditRows = db.prepare(`
+    SELECT id, script_id, scene_id, status, mode, base_revision, target_block_ids_json, blocks_json,
+      before_blocks_json, before_revision, after_revision, created_at, updated_at, decided_at
+    FROM script_ai_edits
+    ORDER BY created_at ASC, id ASC
+  `).all()
+  const aiEdits: ScriptAiEditRecord[] = aiEditRows.map(row => ({
+    id: text(row, 'id'),
+    scriptId: text(row, 'script_id'),
+    sceneId: text(row, 'scene_id'),
+    status: text(row, 'status') as ScriptAiEditStatus,
+    mode: text(row, 'mode') as ScriptAiProposalMode,
+    baseRevision: text(row, 'base_revision'),
+    targetBlockIds: parseStringArray(text(row, 'target_block_ids_json')),
+    blocks: parseBlocks(text(row, 'blocks_json')),
+    beforeBlocks: parseBlocks(text(row, 'before_blocks_json')),
+    beforeRevision: text(row, 'before_revision'),
+    afterRevision: text(row, 'after_revision'),
+    createdAt: text(row, 'created_at'),
+    updatedAt: text(row, 'updated_at'),
+    decidedAt: nullableText(row, 'decided_at'),
+  }))
+
   return {
     version: 1,
     scripts: [
@@ -515,6 +570,7 @@ function readGraph(db: DatabaseSync): StoreFile {
     profile,
     preferences,
     skills,
+    aiEdits,
   }
 }
 
@@ -522,6 +578,7 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
   db.exec('BEGIN IMMEDIATE')
   try {
     db.exec(`
+      DELETE FROM script_ai_edits;
       DELETE FROM script_storyboards;
       DELETE FROM script_scenes;
       DELETE FROM script_characters;
@@ -626,6 +683,32 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
           storyboard.updatedAt,
         )
       }
+    }
+
+    const insertAiEdit = db.prepare(`
+      INSERT INTO script_ai_edits (
+        id, script_id, scene_id, status, mode, base_revision, target_block_ids_json, blocks_json,
+        before_blocks_json, before_revision, after_revision, created_at, updated_at, decided_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    for (const edit of state.aiEdits) {
+      insertAiEdit.run(
+        edit.id,
+        edit.scriptId,
+        edit.sceneId,
+        edit.status,
+        edit.mode,
+        edit.baseRevision,
+        JSON.stringify(edit.targetBlockIds),
+        JSON.stringify(edit.blocks),
+        JSON.stringify(edit.beforeBlocks),
+        edit.beforeRevision,
+        edit.afterRevision,
+        edit.createdAt,
+        edit.updatedAt,
+        edit.decidedAt,
+      )
     }
 
     const insertPreference = db.prepare('INSERT INTO app_preferences (key, value) VALUES (?, ?)')
