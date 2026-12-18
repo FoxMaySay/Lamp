@@ -9,9 +9,11 @@
 import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import PanelResizer from '@renderer/components/workbench/PanelResizer.vue'
+import ScriptExportDialog from '@renderer/components/workbench/ScriptExportDialog.vue'
 import ScriptSettingsDialog from '@renderer/components/workbench/ScriptSettingsDialog.vue'
 import WorkbenchSidebar from '@renderer/components/workbench/WorkbenchSidebar.vue'
 import { provideScriptDetail } from '@renderer/composables/useScriptDetail'
+import { useScriptExportPanel } from '@renderer/composables/useScriptExportPanel'
 import { PANEL_WIDTH_LIMITS, useScriptPanelWidths } from '@renderer/composables/useScriptPanelWidths'
 import { useScriptSettingsPanel } from '@renderer/composables/useScriptSettingsPanel'
 import { useWorkbenchTitle } from '@renderer/composables/useWorkbenchTitle'
@@ -42,6 +44,7 @@ watch(() => route.params.scriptId, () => {
 const { detail, loading, error } = provideScriptDetail(scriptId)
 const { leftWidth } = useScriptPanelWidths()
 const settingsOpen = useScriptSettingsPanel()
+const exportOpen = useScriptExportPanel()
 const workbenchTitle = useWorkbenchTitle()
 
 watch(
@@ -55,6 +58,7 @@ watch(
 onBeforeUnmount(() => {
   workbenchTitle.value = null
   settingsOpen.value = false
+  exportOpen.value = false
 })
 
 const leftStyle = computed(() => `--panel-left: ${leftWidth.value}px`)
@@ -107,5 +111,6 @@ function backToWorkspace(): void {
     </div>
 
     <ScriptSettingsDialog v-if="detail" />
+    <ScriptExportDialog v-if="detail" />
   </div>
 </template>

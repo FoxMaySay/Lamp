@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Writing settings dialog mounted on the workbench shell: appearance and live script stats.
+ * Writing settings dialog mounted on the workbench shell: appearance, live script stats and the
+ * export entry. It closes itself before opening the export dialog so the two modals never stack.
  *
  * Appearance writes the global `.dark` theme (light/dark only, never remembered per script); the
  * body character count swaps the edited scene's persisted count for its live draft count.
@@ -11,10 +12,11 @@ import Modal from '@renderer/components/ui/Modal.vue'
 import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
+import { useScriptExportPanel } from '@renderer/composables/useScriptExportPanel'
 import { useScriptLiveScene } from '@renderer/composables/useScriptLiveScene'
 import { useScriptSettingsPanel } from '@renderer/composables/useScriptSettingsPanel'
 import { usePreferredDark } from '@vueuse/core'
-import { Moon, Sun } from 'lucide-vue-next'
+import { ChevronRight, Download, Moon, Sun } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -23,7 +25,13 @@ const { mode } = useAppearance()
 const prefersDark = usePreferredDark()
 const { detail, scriptId } = useScriptDetail()
 const open = useScriptSettingsPanel()
+const exportOpen = useScriptExportPanel()
 const live = computed(() => useScriptLiveScene(scriptId.value).value)
+
+function openExport(): void {
+  open.value = false
+  exportOpen.value = true
+}
 
 const isDark = computed(() => mode.value === 'dark' || (mode.value === 'auto' && prefersDark.value))
 
@@ -139,6 +147,30 @@ const metrics = computed(() => [
             </dd>
           </div>
         </dl>
+      </section>
+
+      <section class="space-y-2.5 border-t border-line pt-4">
+        <h3 class="text-[12.5px] font-semibold text-ink">
+          {{ t('script.shell.stats.toolsTitle') }}
+        </h3>
+        <button
+          type="button"
+          class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-card border border-line bg-surface px-3.5 py-3 text-left transition-colors hover:bg-fill"
+          @click="openExport"
+        >
+          <span class="flex min-w-0 items-center gap-2.5">
+            <Download class="size-4 shrink-0 text-muted" :stroke-width="1.8" aria-hidden="true" />
+            <span class="min-w-0">
+              <span class="block text-[13px] font-medium text-ink">
+                {{ t('script.shell.stats.export') }}
+              </span>
+              <span class="block text-[11.5px] text-muted">
+                {{ t('script.shell.stats.exportHint') }}
+              </span>
+            </span>
+          </span>
+          <ChevronRight class="size-4 shrink-0 text-muted" :stroke-width="1.8" aria-hidden="true" />
+        </button>
       </section>
     </div>
 

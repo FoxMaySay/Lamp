@@ -1,12 +1,20 @@
 ## Project
 
-inksss is a local Electron workbench for short-drama scripts. Main and renderer share types through `src/shared`; persistence is a local JSON store. Use the current workspace and keep changes scoped to the request.
+inksss is a local, single-user Electron workbench for short-drama scripts. There is no login, account, backend, telemetry, or network request: scripts, scenes, characters, props, outlines, storyboards and exports are all read and written locally through the main process. AI is deferred to a later phase; do not add AI panels, settings, or model calls in the current scope. Main and renderer share types and pure functions through `src/shared`; persistence is a local JSON store at `app.getPath('userData')/inksss-data.json`. Use the current workspace and keep changes scoped to the request.
+
+## Pages
+
+- `/workspace`: script list (search, all/starred/archived grouping, sort, grid/list view, create, rename, star, archive, delete).
+- `/workbench/:scriptId`: immersive workbench shell (left sidebar, scene board, panel resizer) with child routes: project home (`''`), writing (`write`), outline (`outline`), storyboard (`storyboard`), scenes (`scenes`).
+- `/settings`: appearance, interface language, runtime facts, user data folder.
+- Export dialog opens from the workbench settings dialog: Markdown / HTML / PDF, all/current/custom scene range, and HTML/PDF watermark remembered per script.
 
 ## Stack and boundaries
 
-- Electron 45 with electron-vite 6; Vue 3, Vue Router, TypeScript 5.9.3, Tailwind CSS 4.
+- Electron 45 with electron-vite 6; Vue 3 (`<script setup lang="ts">`), Vue Router 5 (hash history), TypeScript 5.9.3, Tailwind CSS 4.
+- UI uses existing `components/ui/**` primitives, Reka UI, Lucide icons, class-variance-authority and Tailwind tokens; bilingual zh/en copy uses vue-i18n locale bundles; outline Markdown uses markdown-it.
 - Use existing dependencies and patterns. Do not introduce competing UI, icon, state, styling, or build libraries without explaining the reason and migration impact.
-- Main (`src/main`) owns Node and Electron work. Renderer (`src/renderer/src`) uses Vue and browser APIs only. Shared (`src/shared`) contains framework-free types and pure functions.
+- Main (`src/main`) owns Node and Electron work (`src/main/services` for domain rules, `src/main/files.ts` for save dialogs and PDF generation). Renderer (`src/renderer/src`) uses Vue and browser APIs only. Shared (`src/shared`) contains framework-free types and pure functions.
 - Preload (`src/preload`) exposes narrow `window.api` methods only. Add IPC types in `src/shared/types/`, implement the bridge in preload, and handle channels in `src/main/ipc.ts`. Use `domain:action` channels and `ApiResult<T>` responses; renderer calls go through `call()` and surface failures with `useToast`.
 - Preserve `contextIsolation`, disabled `nodeIntegration`, sandboxing, CSP, and external handling of opened links. Preload imports only Electron APIs.
 - Use `@renderer/*` and `@shared/*` aliases for cross-layer imports.
@@ -16,9 +24,9 @@ inksss is a local Electron workbench for short-drama scripts. Main and renderer 
 - Use Vue `<script setup lang="ts">` and Composition API. There are no auto-imports; import dependencies explicitly.
 - Avoid `any`, non-null assertions, and untyped IPC payloads. Validate and type external data at boundaries.
 - Reuse `src/renderer/src/components/ui/**` before creating shared UI. Use reka-ui for dialogs, dropdowns, selects, tabs, tooltips, and switches; Lucide for icons; `cva` for component variants.
-- Put all UI copy in both Chinese and English locale bundles and access it through vue-i18n. New pages need a router entry and `meta.titleKey`.
+- Put all UI copy in both Chinese and English locale bundles and access it through vue-i18n; templates must not contain Chinese literals. New pages need a router entry and `meta.titleKey`.
 - Use design tokens from `src/renderer/src/style.css`; do not hardcode colors. Keep the existing `.dark` / `useAppearance` theme mechanism and custom title-bar drag regions.
-- Keep IPC-backed state in the existing domain composables and route calls through `call()`. Persist preferences with `useStorage` and the `inksss:` key prefix. Components own composable lifecycle calls.
+- Keep IPC-backed state in the existing domain composables and route calls through `call()`. Persist preferences under the `inksss:` key prefix (`useStorage` or the existing localStorage utilities), including per-script export watermark `inksss:export-watermark:v1:<id>`. Components own composable lifecycle calls.
 - Register global listeners on mount and remove them on unmount.
 - Code comments are English file headers only: state the file purpose, then any non-obvious constraint. Required tooling directives are allowed.
 

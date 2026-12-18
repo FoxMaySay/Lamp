@@ -4,7 +4,7 @@
 >
 > 使用方法：按阶段（P0 → P5）顺序推进；每个阶段内有编号步骤（S1…S33）；每完成一步回写勾选框，阶段末做门禁验收。未通过门禁不得进入下一阶段。
 >
-> 状态：P1 已完成（门禁 G1 通过）；P2 代码落地完成（门禁 G2 静态检查通过，功能走查待运行验收）；P3 代码落地完成（门禁 G3 静态检查通过，功能走查待运行验收）；P4 代码落地完成（门禁 G4 静态检查通过，功能走查待运行验收）；P5 待实施
+> 状态：P1 已完成（门禁 G1 通过）；P2 代码落地完成（门禁 G2 静态检查通过，功能走查待运行验收）；P3 代码落地完成（门禁 G3 静态检查通过，功能走查待运行验收）；P4 代码落地完成（门禁 G4 静态检查通过，功能走查待运行验收）；P5 代码落地完成（门禁 G5 静态检查通过，功能走查待运行验收）
 > 来源：`D:\Code\ink`（Nuxt 4 + Nuxt UI + Nitro + PostgreSQL，网页端）
 > 目标：`D:\Code\inksss`（Electron 45 + electron-vite + Vue 3 + Tailwind CSS 4，桌面端）
 
@@ -442,37 +442,37 @@ P0 基线
 
 ### 步骤 S29 导出弹窗
 
-- [ ] S29.1 格式：Markdown / HTML / PDF。
-- [ ] S29.2 范围：全部 / 当前集 / 自定义勾选（场景列表带第 N 集与字数）。
-- [ ] S29.3 水印：`SwitchRow` + `Input`，仅 HTML/PDF；按剧本记忆 `inksss:export-watermark:v1:<id>`；Markdown 显示“不支持水印”。
-- [ ] S29.4 底部摘要与导出按钮；保存取消不提示成功、弹窗保持打开。
+- [x] S29.1 格式：Markdown / HTML / PDF。
+- [x] S29.2 范围：全部 / 当前集 / 自定义勾选（场景列表带第 N 集与字数）。
+- [x] S29.3 水印：`SwitchRow` + `Input`，仅 HTML/PDF；按剧本记忆 `inksss:export-watermark:v1:<id>`；Markdown 显示“不支持水印”。
+- [x] S29.4 底部摘要与导出按钮；保存取消不提示成功、弹窗保持打开。
 
 ### 步骤 S30 导出交付
 
-- [ ] S30.1 生成走 `scripts:export`；MD/HTML 走 `files:save-text`；PDF 走 `files:save-pdf`。
-- [ ] S30.2 文件名规则（` - 第 N 集` / ` - 已选 N 集`）与 ink 一致。
-- [ ] S30.3 PDF 文案改为「PDF 由应用生成，选择保存位置即可」。
+- [x] S30.1 生成走 `scripts:export`；MD/HTML 走 `files:save-text`；PDF 走 `files:save-pdf`。
+- [x] S30.2 文件名规则（` - 第 N 集` / ` - 已选 N 集`）与 ink 一致。
+- [x] S30.3 PDF 文案改为「PDF 由应用生成，选择保存位置即可」。
 
 ### 步骤 S31 清理
 
-- [ ] S31.1 删除 `pages/StudioPage.vue`、`pages/LibraryPage.vue`、`data/demo.ts`、`composables/usePreferences.ts` 及残留引用/文案。
-- [ ] S31.2 清理未使用导入、死分支、重复实现。
+- [x] S31.1 删除 `pages/StudioPage.vue`、`pages/LibraryPage.vue`、`data/demo.ts`、`composables/usePreferences.ts` 及残留引用/文案。（P1 已随 S10.4 提前删除，P5 复核无残留引用）
+- [x] S31.2 清理未使用导入、死分支、重复实现。
 
 ### 步骤 S32 文档
 
-- [ ] S32.1 更新 `README.md`：定位改为本地单机剧本工作台，列出页面与数据位置。
-- [ ] S32.2 更新 `AGENTS.md`：无登录/后端、数据本地、AI 暂缓、i18n 双语、shared 纯函数、页面清单与新依赖。
+- [x] S32.1 更新 `README.md`：定位改为本地单机剧本工作台，列出页面与数据位置。
+- [x] S32.2 更新 `AGENTS.md`：无登录/后端、数据本地、AI 暂缓、i18n 双语、shared 纯函数、页面清单与新依赖。
 
 ### 步骤 S33 全量验证
 
-- [ ] S33.1 `npm run lint`、`npm run typecheck`、`npm run build` 全部通过。
+- [x] S33.1 `npm run lint`、`npm run typecheck`、`npm run build` 全部通过。
 - [ ] S33.2 按附录 D 逐项走查并勾选。
 
 **门禁 G5**：
 
-- [ ] 三项命令通过
+- [x] 三项命令通过
 - [ ] 附录 D 全部勾选
-- [ ] 无演示数据/旧路由残留；文档与代码一致
+- [x] 无演示数据/旧路由残留；文档与代码一致
 
 **风险与应对**：导出内容与 ink 不一致 → 用同一剧本分别在网页端与桌面端导出对比 Markdown；PDF 用打印样式目视对比。
 
@@ -581,7 +581,7 @@ SCRIPT_EXPORT_EMPTY, STORE_WRITE_FAILED, EXPORT_PDF_FAILED, INTERNAL_ERROR
 - [ ] **G2**：工作台空态→新建→跳转；搜索/分组/排序/视图；星标/归档/重命名/删除；刷新保持。
 - [ ] **G3**：五页导航与面包屑；首页统计与删除；场次改名/排序/删除/出场人物；分镜增删；大纲保存/离开确认。
 - [ ] **G4**：首存建场、自动保存、切场、Tab 菜单、@ 人物、四格标题、多块删除、状态行；重启数据仍在。
-- [ ] **G5**：导出 Markdown/HTML/PDF、范围与水印；lint/typecheck/build 通过；无演示残留；中英无裸 key。
+- [ ] **G5**：导出 Markdown/HTML/PDF、范围与水印；lint/typecheck/build 通过；无演示残留；中英无裸 key。（代码落地完成：lint/typecheck/build 通过、i18n 键双语校验通过；运行时导出走查待验收）
 
 ---
 
@@ -629,3 +629,10 @@ SCRIPT_EXPORT_EMPTY, STORE_WRITE_FAILED, EXPORT_PDF_FAILED, INTERNAL_ERROR
 | 2026-12-18 | P4 / S27 | 格式/提及/角色弹层保留 ink 的固定坐标锚定、坐标 clamp 与窗口级键盘捕获，未改为 reka-ui DropdownMenu；抽出 `EditorPopover` 统一 Teleport、层级与关闭交互，`EditorOptionRow` 复用选项行；预设列表仍为相对定位下拉 | S27.1 要求保留锚定与窗口捕获，与 AGENTS.md 的 reka-ui 约定存在张力，经权衡保留自定义 listbox | 仅编辑器内三类浮层使用自定义 listbox；弹窗、菜单、选择等其余交互仍走既有 `components/ui` 原语 |
 | 2026-12-18 | P4 / S28 | 首存建场兜底标题改用 `defaultSceneTitle(1)`（与场次看板一致，替代 ink「第一场」与早期 `newScene` 文案）；写作页 IPC 状态迁入 `useScriptWriteScene`，人物建卡拉入 `useScreenplayEditor.createCharacter`；角色菜单高亮索引按过滤后的候选项定位；加载失败通过 toast 文案 `loadError`/`rosterLoadError` 反馈 | 遵循 AGENTS.md 的 composable 边界与失败提示约定，修正 ink 全量名册索引偏差，补齐编辑器错误文案 | 首存空标题在数据层统一为「第 1 场」；角色选择高亮更准确，保存语义不变 |
 | 2026-12-18 | P4 / S28（时序） | `ScriptEditor` 在加载新场次正文时，本地块为空则强制执行 `load(next)`；`useScriptWriteScene` 用请求序号丢弃过期场次响应；`handleCreated` 先 `refresh()` 再写 `?scene=` | 避免切场时「空块」与「仅有空场景标题」序列化结果相同导致正文停在 loading；避免快速切场用旧响应覆盖 | 仅影响切场/首存建场的加载时序，保存语义不变 |
+| 2026-12-18 | P5 / S29–S30 | 新增 `components/workbench/ScriptExportDialog.vue`，挂在 `ScreenplayLayout`；入口在 `ScriptSettingsDialog` 新增「工具」分区（复用 `stats.toolsTitle/export/exportHint`）；格式默认 Markdown、范围默认全部、水印默认开启且预填剧本名 | P1 已预置 `useScriptExportPanel`、水印工具、文案与导出服务，P5 只补界面与联调 | 仅工作台设置弹窗新增导出入口；导出取消保持弹窗打开且不弹成功 toast |
+| 2026-12-18 | P5 / S30.2 | 文件名基础名与 ` - 第 N 集` / ` - 已选 N 集` 后缀复用语言包 `sceneIndex` 与 `fileNameSelected`；PDF 先以 `html` 生成再走 `files:save-pdf` | 与 ink 规则一致并沿用现有中英文案，不新增语言包键 | 中文文件名与规则字面一致；英文界面按现有英文文案生成文件名 |
+| 2026-12-18 | P5 / S29–S30 | 删除 `script.shell.export.printedToast`，更新 `pdfNote` 为应用内生成 PDF 的说明 | PDF 已改为主进程 `printToPDF`，原浏览器打印窗口文案与流程失效 | 语言包减少一个死键，中英同步 |
+| 2026-12-18 | P5 / S31 | `StudioPage.vue`、`LibraryPage.vue`、`data/demo.ts`、`composables/usePreferences.ts` 已在 P1 删除（见 2026-12-18 P1/S31.1 行），本轮复核无残留引用与演示文案 | 避免重复删除与无效改动 | S31.1 关闭时无新增文件删除 |
+| 2026-12-18 | P5 / S32 | 重写 `README.md` 定位、页面表、数据位置与技术栈；更新 `AGENTS.md` 页面清单、本地无网络/AI 暂缓约束、导出偏好与依赖说明 | 原文档仍为「moke / 本地演示 / 示例数据」描述，与当前本地单机工作台不一致 | 文档与代码、迁移目标一致 |
+| 2026-12-18 | P5 / S33 | `npm run lint`、`npm run typecheck`、`npm run build` 通过；脚本校验模板静态 key 中英均无缺失、无裸 key；未运行应用做交互走查 | 遵循「不启动应用做视觉检查」「不写/不跑 e2e」约定，运行时导出流程由用户在 `pnpm dev` 验收 | S33.2 与附录 D 的 G5 运行项保持未勾选 |
+| 2026-12-18 | P5 / 复审修正 | 导出弹窗仅在 `workbench-write` 路由认定「当前集」；水印仅在用户修改后写入（打开预填不再固化）；导出中禁用 `SwitchRow`（`SwitchRow` 增加可选 `disabled`）；移除导出结果的静默提前返回，统一走错误 toast 与取消返回；范围场景 ID 统一由 `selectedScenes` 派生 | 修复 code review 指出的当前集回退、记忆语义与死分支问题 | 仅影响导出边界行为，正常导出流程不变 |
