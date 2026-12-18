@@ -10,6 +10,7 @@ import type { ThemePreference } from '@renderer/composables/useAppearance'
 import Button from '@renderer/components/ui/Button.vue'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
+import { useWorkbenchTitle } from '@renderer/composables/useWorkbenchTitle'
 import { locale, setLocale } from '@renderer/i18n'
 import { usePreferredDark } from '@vueuse/core'
 import { ChevronRight, Languages, Monitor, Moon, Search, Sun } from 'lucide-vue-next'
@@ -33,12 +34,20 @@ const route = useRoute()
 const { t } = useI18n()
 const { mode } = useAppearance()
 const prefersDark = usePreferredDark()
+const workbenchTitle = useWorkbenchTitle()
 
-const title = computed(() => (route.meta.titleKey
-  ? t(route.meta.titleKey)
-  : t('app.name')))
+const isWorkbench = computed(() => route.path.startsWith('/workbench/'))
 
-const showPageTitle = computed(() => route.meta.titleKey !== 'app.pages.workspace')
+const title = computed(() => {
+  if (isWorkbench.value) {
+    return workbenchTitle.value ?? t('app.pages.workbench')
+  }
+  return route.meta.titleKey
+    ? t(route.meta.titleKey)
+    : t('app.name')
+})
+
+const showPageTitle = computed(() => isWorkbench.value || route.meta.titleKey !== 'app.pages.workspace')
 
 const isDark = computed(() => mode.value === 'dark' || (mode.value === 'auto' && prefersDark.value))
 const themeIcon = computed(() => (mode.value === 'auto'

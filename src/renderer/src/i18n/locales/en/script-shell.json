@@ -5,6 +5,7 @@
         "backToWorkspace": "Back to workspace",
         "cancel": "Cancel",
         "save": "Save",
+        "retry": "Retry",
         "loadingScript": "Loading script…",
         "deleteScript": "Delete script"
       },
@@ -148,6 +149,7 @@
         "kicker": "Outline",
         "title": "Story outline",
         "description": "Start with the backbone: a one-line logline, the acts, and each act's turning point. The character count feeds the outline count on the project home page.",
+        "loadError": "Couldn't load the outline. Please try again.",
         "saveButton": "Save outline",
         "placeholder": "For example: A woman buys a pocket watch stopped at 3:17 at a flea market, and from then on every time she falls asleep she returns to that afternoon…",
         "textareaAriaLabel": "Story outline",
@@ -201,6 +203,7 @@
         "kicker": "Storyboard",
         "title": "Storyboard script",
         "description": "Break each scene into shootable shots. Shots are grouped by scene, and the count appears in the right-hand stats.",
+        "loadError": "Couldn't load storyboards. Please try again.",
         "emptyTitle": "No scenes yet",
         "emptyDescription": "Shots belong to scenes. Create your first scene on the Scenes page.",
         "createScene": "Create a scene",
@@ -224,6 +227,8 @@
       "write": {
         "settingsAriaLabel": "Writing settings",
         "settings": "Settings",
+        "placeholderTitle": "Script writing",
+        "placeholderDescription": "The body editor isn't wired up yet. Use the scene board, outline, and storyboard pages to shape this script for now.",
         "createToast": "New scene added.",
         "createError": "Couldn't create the scene. Please try again."
       }

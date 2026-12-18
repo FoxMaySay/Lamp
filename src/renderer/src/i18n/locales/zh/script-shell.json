@@ -5,6 +5,7 @@
         "backToWorkspace": "返回工作台",
         "cancel": "取消",
         "save": "保存",
+        "retry": "重试",
         "loadingScript": "正在加载剧本…",
         "deleteScript": "删除剧本"
       },
@@ -148,6 +149,7 @@
         "kicker": "大纲",
         "title": "故事大纲",
         "description": "先立骨架：一句话梗概、分幕、每幕的转折。字数会计入项目首页的大纲字数。",
+        "loadError": "读取大纲失败，请稍后重试。",
         "saveButton": "保存大纲",
         "placeholder": "例如：女主在旧货市场买到一块停在 3:17 的怀表，从此每次睡着都会回到那天下午……",
         "textareaAriaLabel": "故事大纲",
@@ -201,6 +203,7 @@
         "kicker": "分镜",
         "title": "分镜脚本",
         "description": "把每场拆成可拍的镜头。镜头按场次归组，数量会计入右栏的分镜数。",
+        "loadError": "读取分镜失败，请稍后重试。",
         "emptyTitle": "还没有场次",
         "emptyDescription": "分镜挂在场次下，先去场次页面建第一场。",
         "createScene": "去创建场次",
@@ -224,6 +227,8 @@
       "write": {
         "settingsAriaLabel": "写作设置",
         "settings": "设置",
+        "placeholderTitle": "剧本创作",
+        "placeholderDescription": "正文编辑器尚未接入。可以先用左侧场次看板、大纲与分镜页整理这部剧本。",
         "createToast": "新场次已添加。",
         "createError": "新建场次失败，请稍后重试。"
       }

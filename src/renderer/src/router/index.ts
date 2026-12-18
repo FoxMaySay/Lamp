@@ -2,10 +2,17 @@
  * Route table. Hash history is required because the packaged renderer is served from file://.
  *
  * `titleKey` points at a language-pack key rather than finished copy, so the top bar can re-translate
- * the breadcrumb the moment the locale changes.
+ * the breadcrumb the moment the locale changes. Workbench routes are immersive children of the
+ * screenplay shell and show the live script name in the breadcrumb instead of a static page title.
  */
 
+import ScreenplayLayout from '@renderer/layouts/ScreenplayLayout.vue'
 import SettingsPage from '@renderer/pages/SettingsPage.vue'
+import WorkbenchHomePage from '@renderer/pages/WorkbenchHomePage.vue'
+import WorkbenchOutlinePage from '@renderer/pages/WorkbenchOutlinePage.vue'
+import WorkbenchScenesPage from '@renderer/pages/WorkbenchScenesPage.vue'
+import WorkbenchStoryboardPage from '@renderer/pages/WorkbenchStoryboardPage.vue'
+import WorkbenchWritePage from '@renderer/pages/WorkbenchWritePage.vue'
 import WorkspacePage from '@renderer/pages/WorkspacePage.vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
@@ -31,6 +38,43 @@ export const router = createRouter({
       name: 'settings',
       component: SettingsPage,
       meta: { titleKey: 'app.pages.settings' },
+    },
+    {
+      path: '/workbench/:scriptId',
+      component: ScreenplayLayout,
+      meta: { titleKey: 'app.pages.workbench', immersive: true },
+      children: [
+        {
+          path: '',
+          name: 'workbench-home',
+          component: WorkbenchHomePage,
+          meta: { titleKey: 'script.shell.sidebar.home' },
+        },
+        {
+          path: 'write',
+          name: 'workbench-write',
+          component: WorkbenchWritePage,
+          meta: { titleKey: 'script.shell.sidebar.write' },
+        },
+        {
+          path: 'outline',
+          name: 'workbench-outline',
+          component: WorkbenchOutlinePage,
+          meta: { titleKey: 'script.shell.sidebar.outline' },
+        },
+        {
+          path: 'storyboard',
+          name: 'workbench-storyboard',
+          component: WorkbenchStoryboardPage,
+          meta: { titleKey: 'script.shell.sidebar.storyboard' },
+        },
+        {
+          path: 'scenes',
+          name: 'workbench-scenes',
+          component: WorkbenchScenesPage,
+          meta: { titleKey: 'script.shell.sidebar.scenes' },
+        },
+      ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/workspace' },
   ],

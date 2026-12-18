@@ -4,7 +4,7 @@
 >
 > 使用方法：按阶段（P0 → P5）顺序推进；每个阶段内有编号步骤（S1…S33）；每完成一步回写勾选框，阶段末做门禁验收。未通过门禁不得进入下一阶段。
 >
-> 状态：P1 已完成（门禁 G1 通过）；P2 代码落地完成（门禁 G2 静态检查通过，功能走查待运行验收）；P3–P5 待实施
+> 状态：P1 已完成（门禁 G1 通过）；P2 代码落地完成（门禁 G2 静态检查通过，功能走查待运行验收）；P3 代码落地完成（门禁 G3 静态检查通过，功能走查待运行验收）；P4–P5 待实施
 > 来源：`D:\Code\ink`（Nuxt 4 + Nuxt UI + Nitro + PostgreSQL，网页端）
 > 目标：`D:\Code\inksss`（Electron 45 + electron-vite + Vue 3 + Tailwind CSS 4，桌面端）
 
@@ -191,7 +191,7 @@ P0 基线
 
 ### 步骤 S5 壳与路由改造
 
-- [ ] S5.1 路由：`/` → `/workspace`；`/workspace`（壳内）；`/settings`（壳内）；`/workbench/:scriptId`（`meta.immersive = true`）+ 子路由 `'' / write / outline / storyboard / scenes`；catch-all → `/workspace`。（P1 已完成 `/workspace`、`/settings` 与 `meta.immersive` 机制；`/workbench` 子路由随 P3 外壳一起落地，见附录 G）
+- [x] S5.1 路由：`/` → `/workspace`；`/workspace`（壳内）；`/settings`（壳内）；`/workbench/:scriptId`（`meta.immersive = true`）+ 子路由 `'' / write / outline / storyboard / scenes`；catch-all → `/workspace`。（P1 已完成 `/workspace`、`/settings` 与 `meta.immersive` 机制；`/workbench` 子路由已在 P3 落地，见附录 G）
 - [x] S5.2 `App.vue`：`immersive` 时隐藏 `AppSidebar`；始终渲染 `TopBar`、`CommandPalette`、`Toaster`。
 - [x] S5.3 `AppSidebar`：导航改为「工作台 / 设置」，删除示例配额卡与创作台/脚本库入口，保留版本信息。
 - [x] S5.4 `TopBar`：面包屑「工作台 › 当前页/剧本名」；保留 ⌘K、主题菜单；新增语言切换（`Languages` 图标 + 中/EN）。
@@ -333,52 +333,52 @@ P0 基线
 
 ### 步骤 S17 外壳布局
 
-- [ ] S17.1 `layouts/ScreenplayLayout.vue`：根 `flex h-full min-h-0`，位于顶栏下。
-- [ ] S17.2 左栏：`w-[var(--panel-left)] shrink-0 overflow-y-auto border-r border-line bg-surface px-3 py-4`。
-- [ ] S17.3 中栏：`min-w-0 flex-1 overflow-y-auto`；加载中/失败（`Alert` + 返回工作台）。
-- [ ] S17.4 不渲染右栏（AI 暂缓）；后续 AI 阶段在右栏接入。
+- [x] S17.1 `layouts/ScreenplayLayout.vue`：根 `flex h-full min-h-0`，位于顶栏下。
+- [x] S17.2 左栏：`w-[var(--panel-left)] shrink-0 overflow-y-auto border-r border-line bg-surface px-3 py-4`。
+- [x] S17.3 中栏：`min-w-0 flex-1 overflow-y-auto`；加载中/失败（`Alert` + 返回工作台）。
+- [x] S17.4 不渲染右栏（AI 暂缓）；后续 AI 阶段在右栏接入。
 
 ### 步骤 S18 左栏内容
 
-- [ ] S18.1 返回工作台（`Button tertiary sm` + `ArrowLeft`）。
-- [ ] S18.2 剧本名内联编辑（小号 `Input`；Enter/失焦保存，Esc 取消，字数提示）。
-- [ ] S18.3 导航 5 项（项目首页/写作/大纲/分镜/场次；lucide 图标；active `bg-accent-soft text-accent`）。
-- [ ] S18.4 场次看板（标题 + 新增；场次行序号/标题/地点；当前项 `bg-accent-soft`；悬停出现重命名；空态引导新建）。
-- [ ] S18.5 `PanelResizer`：12px 命中条，hover/focus 显示 1px `bg-accent` 线；键盘 ←/→（Shift 40px）、Home/End、双击复位。
+- [x] S18.1 返回工作台（`Button tertiary sm` + `ArrowLeft`）。
+- [x] S18.2 剧本名内联编辑（小号 `Input`；Enter/失焦保存，Esc 取消，字数提示）。
+- [x] S18.3 导航 5 项（项目首页/写作/大纲/分镜/场次；lucide 图标；active `bg-accent-soft text-accent`）。
+- [x] S18.4 场次看板（标题 + 新增；场次行序号/标题/地点；当前项 `bg-accent-soft`；悬停出现重命名；空态引导新建）。
+- [x] S18.5 `PanelResizer`：12px 命中条，hover/focus 显示 1px `bg-accent` 线；键盘 ←/→（Shift 40px）、Home/End、双击复位。
 
 ### 步骤 S19 设置弹窗
 
-- [ ] S19.1 外观「浅色/深色」两档（写全局 `.dark`，不按剧本记忆）。
-- [ ] S19.2 正文统计：实时字数用 `base - savedChars + live.chars`（草稿场次 +1），场次/角色/地点/分镜四个小指标。
+- [x] S19.1 外观「浅色/深色」两档（写全局 `.dark`，不按剧本记忆）。
+- [x] S19.2 正文统计：实时字数用 `base - savedChars + live.chars`（草稿场次 +1），场次/角色/地点/分镜四个小指标。
 
 ### 步骤 S20 项目首页
 
-- [ ] S20.1 标题/类型 `Badge`；信息 `Card`（创建/更新时间、大纲字数、人物数、道具数、正文字数）。
-- [ ] S20.2 4 张入口 `Card`（图标块 + 标题/描述，`RouterLink`）。
-- [ ] S20.3 危险区 `Card` + 删除剧本（输入名称确认；`SCRIPT_NOT_FOUND` 提示返回工作台）。
+- [x] S20.1 标题/类型 `Badge`；信息 `Card`（创建/更新时间、大纲字数、人物数、道具数、正文字数）。
+- [x] S20.2 4 张入口 `Card`（图标块 + 标题/描述，`RouterLink`）。
+- [x] S20.3 危险区 `Card` + 删除剧本（输入名称确认；`SCRIPT_NOT_FOUND` 提示返回工作台）。
 
 ### 步骤 S21 场次页
 
-- [ ] S21.1 `Card :padded="false"` + `divide-y` 行：序号、标题/地点/字数、展开按钮、编辑/上移/下移/删除 `IconButton`。
-- [ ] S21.2 展开区 `bg-surface-2`：出场人物（`UserRound` + 对话数）与「在创作页打开」。
-- [ ] S21.3 编辑 `Modal`（标题/地点）；排序走完整置换（冲突文案 `SCRIPT_SCENE_ORDER_CONFLICT`）；删除 `ConfirmDialog`。
+- [x] S21.1 `Card :padded="false"` + `divide-y` 行：序号、标题/地点/字数、展开按钮、编辑/上移/下移/删除 `IconButton`。
+- [x] S21.2 展开区 `bg-surface-2`：出场人物（`UserRound` + 对话数）与「在创作页打开」。
+- [x] S21.3 编辑 `Modal`（标题/地点）；排序走完整置换（冲突文案 `SCRIPT_SCENE_ORDER_CONFLICT`）；删除 `ConfirmDialog`。
 
 ### 步骤 S22 分镜页
 
-- [ ] S22.1 按场次分组的 `Card`：组头（序号/场次标题/地点 `Badge`/镜头数）；镜头行（标题 + 描述）。
-- [ ] S22.2 行内新增表单（`Input` + `Textarea` + 添加/取消）；删除 `ConfirmDialog`；空态引导去场次页。
+- [x] S22.1 按场次分组的 `Card`：组头（序号/场次标题/地点 `Badge`/镜头数）；镜头行（标题 + 描述）。
+- [x] S22.2 行内新增表单（`Input` + `Textarea` + 添加/取消）；删除 `ConfirmDialog`；空态引导去场次页。
 
 ### 步骤 S23 大纲页
 
-- [ ] S23.1 标题/说明 + 保存 `Button primary`（脏或保存中禁用）。
-- [ ] S23.2 `MarkdownField` 编辑 Markdown；底部字数与「已保存 / 有未保存修改 · Ctrl/Cmd+S」。
-- [ ] S23.3 `onBeforeRouteLeave` 三选一弹窗（留在这里/放弃修改/保存并离开）+ `beforeunload`。
+- [x] S23.1 标题/说明 + 保存 `Button primary`（脏或保存中禁用）。
+- [x] S23.2 `MarkdownField` 编辑 Markdown；底部字数与「已保存 / 有未保存修改 · Ctrl/Cmd+S」。
+- [x] S23.3 `onBeforeRouteLeave` 三选一弹窗（留在这里/放弃修改/保存并离开）+ `beforeunload`。
 
 **改动文件**：`layouts/ScreenplayLayout.vue`、`components/workbench/**`、`pages/Workbench*.vue`、`router/index.ts`。
 
 **门禁 G3**：
 
-- [ ] `npm run lint`、`npm run typecheck` 通过
+- [x] `npm run lint`、`npm run typecheck` 通过
 - [ ] 五页导航可达；面包屑正确；左栏拖拽/改名/建场可用
 - [ ] 首页统计准确；场次/分镜/大纲全部交互可用
 - [ ] 切到写作页时显示占位或编辑器未完成状态（不得报错）
@@ -620,3 +620,7 @@ SCRIPT_EXPORT_EMPTY, STORE_WRITE_FAILED, EXPORT_PDF_FAILED, INTERNAL_ERROR
 | 2026-12-18 | P2 / S13.1 | 工作台内 `/` 与 Ctrl/Cmd+K 聚焦搜索；捕获阶段拦截 Ctrl/Cmd+K，工作台上不再同时触发全局命令面板快捷键 | S13.1 要求工作台搜索聚焦快捷键，避免同时打开命令面板造成焦点冲突 | 仅 `/workspace` 路由受影响，其他页面 ⌘K 仍打开命令面板 |
 | 2026-12-18 | P2 / S16.2 | 新增 `workspace.delete.title/description/confirmLabel/confirmPlaceholder/submit` 中英文案 | 输入名称确认删除弹窗需要完整说明文案，现有语言包只有 `delete.error` | 仅补充语言包键，无代码语义变化 |
 | 2026-12-18 | P2 / S14–S16 | 为 `IconButton` 补充 `pressed/disabled/class` 并把 `$attrs` 透传到内部 `Button` | 布局切换需要 `aria-pressed`，卡片星标/菜单需要透传点击事件 | 向后兼容，未使用的现有调用不受影响 |
+| 2026-12-18 | P3 / S17–S18 | 顶栏剧本名通过 `useWorkbenchTitle` 共享 ref 由 `ScreenplayLayout` 写入，不在顶栏重复请求 `scripts:detail` | 顶栏与工作台布局是兄弟组件，改名后需即时同步且避免重复 IPC | 仅工作台路由面包屑显示剧本名，其他页面不变 |
+| 2026-12-18 | P3 / S18–S23 | 补充语言包键：`script.shell.common.retry`、`outline.loadError`、`storyboard.loadError`、`write.placeholderTitle`、`write.placeholderDescription` | 加载失败重试、分镜读取失败与写作页 P3 占位需要文案 | 仅新增键，中英同步；后续 P4 可复用占位文案或替换 |
+| 2026-12-18 | P3 / S18.4 | 场次看板新增场次使用共享 `defaultSceneTitle(n)` 生成默认标题，创建后跳转写作页并携带 `?scene=<id>` | 与 ink 默认场次标题语义一致；写作页在 P4 读取该 query 选中场次 | 英文界面下默认场次标题仍为「第 N 场」，与 ink 数据语义一致 |
+| 2026-12-18 | P3 / S19 | 写作设置弹窗挂在 `ScreenplayLayout`，P3 仅在写作占位页放置「设置」触发按钮 | P4 编辑器工具栏将替换该触发位置；S19 弹窗需在 P3 可验收 | 无行为影响，P4 沿用同一 `useScriptSettingsPanel` 开关 |
