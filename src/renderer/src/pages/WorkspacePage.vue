@@ -128,12 +128,6 @@ const counts = computed<WorkspaceCounts>(() => {
   }
 })
 
-const summary = computed(() => t('workspace.summary', {
-  active: counts.value.all,
-  starred: counts.value.starred,
-  archived: counts.value.archived,
-}))
-
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
 
 const visibleScripts = computed<ScriptListDto[]>(() => {
@@ -450,18 +444,7 @@ onMounted(() => {
 <template>
   <div class="h-full overflow-y-auto">
     <div class="mx-auto flex max-w-6xl flex-col gap-6 px-8 py-8">
-      <section class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-[11px] tracking-[0.16em] text-accent uppercase">
-            {{ t('app.nav.workspace') }}
-          </p>
-          <h1 class="mt-2 font-display text-[34px] leading-tight text-ink">
-            {{ t('workspace.title') }}
-          </h1>
-          <p class="mt-1.5 text-[13px] text-muted">
-            {{ summary }}
-          </p>
-        </div>
+      <section class="flex justify-end">
         <Button variant="primary" @click="createOpen = true">
           <Plus class="size-4" :stroke-width="1.8" />
           {{ t('workspace.newScript') }}

@@ -11,7 +11,7 @@ import type { ScriptBlock } from '@shared/types'
 import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
 import { SCRIPT_BLOCK_ICONS } from '@renderer/utils/script-block-meta'
 import { parseSceneHeading } from '@shared/utils/script-blocks'
-import { UserRoundCheck, X } from 'lucide-vue-next'
+import { X } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SceneHeading from './SceneHeading.vue'
@@ -46,7 +46,6 @@ const field = ref<HTMLTextAreaElement | null>(null)
 const headingField = ref<{ focusSlot: (slot: SceneHeadingSlot, options?: { presets?: boolean }) => Promise<void> } | null>(null)
 
 const structured = computed(() => props.block.type === 'scene')
-const linked = computed(() => props.block.plain !== true && Boolean(props.block.characterId))
 const showGutter = computed(() => props.block.plain !== true)
 
 type BlockMark = 'none' | 'blank' | 'number' | 'glyph' | 'elbow' | 'icon'
@@ -57,7 +56,7 @@ interface BlockLayout {
   mark: BlockMark
 }
 
-const LAYOUT_TEXT = 'text-[1rem] leading-[1.9]'
+const LAYOUT_TEXT = 'text-[0.9rem] leading-[1.9]'
 
 const layout = computed<BlockLayout>(() => {
   if (props.block.plain === true) {
@@ -76,7 +75,7 @@ const layout = computed<BlockLayout>(() => {
       }
     case 'shot':
       return {
-        row: `font-medium tracking-[0.02em] text-ink ${LAYOUT_TEXT}`,
+        row: `text-ink ${LAYOUT_TEXT}`,
         field: '',
         mark: 'glyph',
       }
@@ -112,7 +111,7 @@ const layout = computed<BlockLayout>(() => {
       }
     case 'subtitle':
       return {
-        row: `font-semibold tracking-[0.04em] text-ink-soft ${LAYOUT_TEXT}`,
+        row: `text-ink-soft ${LAYOUT_TEXT}`,
         field: '',
         mark: 'icon',
       }
@@ -136,6 +135,8 @@ const typeIcon = computed(() => SCRIPT_BLOCK_ICONS[props.block.type])
 const iconAccent = computed(() =>
   props.block.type === 'action' || props.block.type === 'note',
 )
+
+const showTypeIcon = computed(() => props.block.type !== 'dialogue')
 
 const railStyle = computed(() => props.cue
   ? {
@@ -354,23 +355,24 @@ function onKeydown(event: KeyboardEvent): void {
         <template v-if="props.cue && layout.mark === 'elbow'">
           <span
             data-cue-rail
-            class="pointer-events-none absolute left-0 w-[2px] bg-accent"
+            class="pointer-events-none absolute left-0 w-[2px] bg-accent-line"
             :style="railStyle"
           />
           <span
             data-cue-elbow
-            class="pointer-events-none absolute top-[0.35em] left-0 h-[0.55em] w-1 rounded-bl-[4px] border-b-2 border-l-2 border-accent"
+            class="pointer-events-none absolute top-[0.35em] left-0 h-[0.55em] w-5 rounded-bl-[7px] border-b-2 border-l-2 border-accent-line"
           />
         </template>
 
         <span
+          v-if="showTypeIcon"
           class="relative flex h-[1.9em] items-center"
           :class="layout.mark === 'elbow' ? 'w-full justify-end' : 'justify-center'"
         >
           <component
             :is="typeIcon"
             class="size-3.5 shrink-0"
-            :class="iconAccent ? 'text-accent' : 'text-muted'"
+            :class="iconAccent ? 'text-accent-soft-foreground' : 'text-muted'"
             :stroke-width="1.8"
           />
         </span>
@@ -406,15 +408,6 @@ function onKeydown(event: KeyboardEvent): void {
         @focus="onFocus"
         @blur="onBlur"
       />
-
-      <span
-        v-if="linked"
-        class="flex h-[1.9em] shrink-0 items-center select-none text-accent"
-        :title="t('script.editor.block.linkedCharacter')"
-        :aria-label="t('script.editor.block.linkedCharacter')"
-      >
-        <UserRoundCheck class="size-3.5" :stroke-width="1.8" />
-      </span>
     </div>
 
     <button

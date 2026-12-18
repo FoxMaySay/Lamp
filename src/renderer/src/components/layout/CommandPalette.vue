@@ -12,7 +12,7 @@ import type { LucideIcon } from 'lucide-vue-next'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { setLocale } from '@renderer/i18n'
-import { Languages, LayoutGrid, Monitor, Moon, Search, Settings2, Sun } from 'lucide-vue-next'
+import { Languages, LayoutGrid, Monitor, Moon, Search, Settings2, Sparkles, Sun } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -57,6 +57,14 @@ const commands = computed<CommandItem[]>(() => [
     hint: t('app.palette.hints.workspace'),
     icon: LayoutGrid,
     run: () => go('/workspace'),
+  },
+  {
+    id: 'goto-skills',
+    group: t('app.palette.groups.navigate'),
+    label: t('app.nav.skills'),
+    hint: t('app.palette.hints.skills'),
+    icon: Sparkles,
+    run: () => go('/skills'),
   },
   {
     id: 'goto-settings',
@@ -228,7 +236,7 @@ function runActive(): void {
         <div class="flex items-center gap-3 border-t border-line px-3.5 py-2 text-[11px] text-muted">
           <span class="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {{ t('app.palette.select') }}</span>
           <span class="flex items-center gap-1"><Kbd>↵</Kbd> {{ t('app.palette.run') }}</span>
-          <span class="ml-auto">inksss</span>
+          <span class="ml-auto">{{ t('app.name') }}</span>
         </div>
       </DialogContent>
     </DialogPortal>

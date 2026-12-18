@@ -27,14 +27,14 @@ const emit = defineEmits<{
     role="option"
     :aria-selected="props.selected"
     class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors"
-    :class="props.selected ? 'bg-accent-soft text-accent' : 'text-ink-soft hover:bg-fill'"
+    :class="props.selected ? 'bg-accent-soft text-accent-soft-foreground' : 'text-ink-soft hover:bg-fill'"
     @mouseenter="emit('highlight')"
     @click="emit('choose')"
   >
     <component
       :is="props.icon"
       class="size-3.5 shrink-0"
-      :class="props.selected || props.iconAccent ? 'text-accent' : 'text-muted'"
+      :class="props.selected || props.iconAccent ? 'text-accent-soft-foreground' : 'text-muted'"
       :stroke-width="1.8"
       aria-hidden="true"
     />
@@ -42,7 +42,7 @@ const emit = defineEmits<{
     <span
       v-if="props.meta"
       class="shrink-0 font-mono text-[11px]"
-      :class="props.selected ? 'text-accent opacity-70' : 'text-muted'"
+      :class="props.selected ? 'text-accent-soft-foreground opacity-70' : 'text-muted'"
     >
       {{ props.meta }}
     </span>

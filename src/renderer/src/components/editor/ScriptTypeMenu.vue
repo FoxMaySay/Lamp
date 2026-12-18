@@ -47,7 +47,7 @@ const items = SCRIPT_BLOCK_TYPES
           role="option"
           :aria-selected="index === props.highlighted"
           class="flex w-[5.25rem] shrink-0 cursor-pointer flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left whitespace-nowrap transition-colors"
-          :class="index === props.highlighted ? 'bg-accent-soft text-accent' : 'text-ink-soft hover:bg-fill'"
+          :class="index === props.highlighted ? 'bg-accent-soft text-accent-soft-foreground' : 'text-ink-soft hover:bg-fill'"
           @mouseenter="emit('highlight', index)"
           @click="emit('choose', index)"
         >
@@ -55,24 +55,24 @@ const items = SCRIPT_BLOCK_TYPES
             <component
               :is="SCRIPT_BLOCK_ICONS[type]"
               class="size-3.5 shrink-0"
-              :class="index === props.highlighted ? 'text-accent' : 'text-muted'"
+              :class="index === props.highlighted ? 'text-accent-soft-foreground' : 'text-muted'"
               :stroke-width="1.8"
               aria-hidden="true"
             />
             <span
               class="font-mono text-[10.5px]"
-              :class="index === props.highlighted ? 'text-accent' : 'text-muted'"
+              :class="index === props.highlighted ? 'text-accent-soft-foreground' : 'text-muted'"
             >
               {{ index + 1 }}
             </span>
           </span>
           <span class="text-[13px] leading-tight font-semibold">
             {{ t(scriptBlockLabelKey(type)) }}
-            <span v-if="type === props.currentType" class="text-accent">·</span>
+            <span v-if="type === props.currentType" class="text-accent-soft-foreground">·</span>
           </span>
           <span
             class="text-[11px] leading-tight"
-            :class="index === props.highlighted ? 'text-accent opacity-70' : 'text-muted'"
+            :class="index === props.highlighted ? 'text-accent-soft-foreground opacity-70' : 'text-muted'"
           >
             {{ t(scriptBlockHintKey(type)) }}
           </span>

@@ -132,18 +132,6 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <div class="mx-auto flex max-w-4xl flex-col gap-6 px-8 py-8">
-    <section>
-      <p class="text-[11px] tracking-[0.16em] text-accent uppercase">
-        {{ t('script.shell.storyboard.kicker') }}
-      </p>
-      <h1 class="mt-2 font-display text-[30px] leading-tight text-ink">
-        {{ t('script.shell.storyboard.title') }}
-      </h1>
-      <p class="mt-1.5 max-w-3xl text-[13px] leading-6 text-muted">
-        {{ t('script.shell.storyboard.description') }}
-      </p>
-    </section>
-
     <EmptyState
       v-if="scenes.length === 0"
       :title="t('script.shell.storyboard.emptyTitle')"

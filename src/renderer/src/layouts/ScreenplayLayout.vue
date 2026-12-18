@@ -16,7 +16,6 @@ import { provideScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useScriptExportPanel } from '@renderer/composables/useScriptExportPanel'
 import { PANEL_WIDTH_LIMITS, useScriptPanelWidths } from '@renderer/composables/useScriptPanelWidths'
 import { useScriptSettingsPanel } from '@renderer/composables/useScriptSettingsPanel'
-import { useWorkbenchTitle } from '@renderer/composables/useWorkbenchTitle'
 import { ArrowLeft } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -45,18 +44,8 @@ const { detail, loading, error } = provideScriptDetail(scriptId)
 const { leftWidth } = useScriptPanelWidths()
 const settingsOpen = useScriptSettingsPanel()
 const exportOpen = useScriptExportPanel()
-const workbenchTitle = useWorkbenchTitle()
-
-watch(
-  () => detail.value?.name ?? null,
-  (name) => {
-    workbenchTitle.value = name
-  },
-  { immediate: true },
-)
 
 onBeforeUnmount(() => {
-  workbenchTitle.value = null
   settingsOpen.value = false
   exportOpen.value = false
 })

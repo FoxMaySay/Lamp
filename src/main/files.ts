@@ -1,39 +1,33 @@
 /**
- * File delivery for exports: a native save dialog for text, and printToPDF for a printable HTML file.
+ * File delivery for exports: a native folder dialog for both text and PDF, and printToPDF for a
+ * printable HTML file.
  *
- * Ask for the destination before generating anything, so a cancelled dialog costs no work. The PDF
- * comes from a hidden BrowserWindow loading the same standalone HTML the user could save directly,
- * which keeps the printed layout identical to the previewed one.
+ * Ask for the destination folder before generating anything, so a cancelled dialog costs no work.
+ * The file lands in the chosen folder under the renderer-provided default name. The PDF comes from
+ * a hidden BrowserWindow loading the same standalone HTML the user could save directly, which
+ * keeps the printed layout identical to the previewed one.
  */
 
 import type { SavedFile, SavePdfPayload, SaveTextPayload } from '@shared/types'
-import type { BrowserWindow } from 'electron'
+import type { BrowserWindow, OpenDialogOptions } from 'electron'
 import { unlink, writeFile } from 'node:fs/promises'
-import { basename, extname, join } from 'node:path'
+import { basename, join } from 'node:path'
 import { uuid7 } from '@shared/utils/uuid7'
 import { app, dialog, BrowserWindow as ElectronBrowserWindow } from 'electron'
 import { DomainError } from './services/errors'
 
-async function askDestination(
-  owner: BrowserWindow | null,
-  defaultName: string,
-  extension: string,
-): Promise<string | null> {
-  const options = {
-    defaultPath: join(app.getPath('documents'), basename(defaultName)),
-    filters: [
-      {
-        name: extension.toUpperCase(),
-        extensions: [extension],
-      },
-    ],
+async function askDestination(owner: BrowserWindow | null, defaultName: string): Promise<string | null> {
+  const options: OpenDialogOptions = {
+    defaultPath: app.getPath('documents'),
+    properties: ['openDirectory', 'createDirectory'],
   }
   const result = owner
-    ? await dialog.showSaveDialog(owner, options)
-    : await dialog.showSaveDialog(options)
-  return result.canceled
+    ? await dialog.showOpenDialog(owner, options)
+    : await dialog.showOpenDialog(options)
+  const folder = result.filePaths[0]
+  return result.canceled || !folder
     ? null
-    : result.filePath ?? null
+    : join(folder, basename(defaultName))
 }
 
 function describe(cause: unknown): string {
@@ -43,8 +37,7 @@ function describe(cause: unknown): string {
 }
 
 export async function saveText(owner: BrowserWindow | null, payload: SaveTextPayload): Promise<SavedFile> {
-  const extension = extname(payload.defaultName).replace('.', '') || 'txt'
-  const filePath = await askDestination(owner, payload.defaultName, extension)
+  const filePath = await askDestination(owner, payload.defaultName)
   if (!filePath) {
     return { canceled: true, filePath: null }
   }
@@ -62,7 +55,7 @@ export async function saveText(owner: BrowserWindow | null, payload: SaveTextPay
 }
 
 export async function savePdf(owner: BrowserWindow | null, payload: SavePdfPayload): Promise<SavedFile> {
-  const filePath = await askDestination(owner, payload.defaultName, 'pdf')
+  const filePath = await askDestination(owner, payload.defaultName)
   if (!filePath) {
     return { canceled: true, filePath: null }
   }

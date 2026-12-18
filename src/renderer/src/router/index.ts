@@ -8,6 +8,7 @@
 
 import ScreenplayLayout from '@renderer/layouts/ScreenplayLayout.vue'
 import SettingsPage from '@renderer/pages/SettingsPage.vue'
+import SkillsPage from '@renderer/pages/SkillsPage.vue'
 import WorkbenchHomePage from '@renderer/pages/WorkbenchHomePage.vue'
 import WorkbenchOutlinePage from '@renderer/pages/WorkbenchOutlinePage.vue'
 import WorkbenchScenesPage from '@renderer/pages/WorkbenchScenesPage.vue'
@@ -32,6 +33,12 @@ export const router = createRouter({
       name: 'workspace',
       component: WorkspacePage,
       meta: { titleKey: 'app.pages.workspace' },
+    },
+    {
+      path: '/skills',
+      name: 'skills',
+      component: SkillsPage,
+      meta: { titleKey: 'app.pages.skills' },
     },
     {
       path: '/settings',

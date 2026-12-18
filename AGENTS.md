@@ -1,6 +1,6 @@
 ## Project
 
-inksss is a local, single-user Electron workbench for short-drama scripts. There is no login, account, backend, telemetry, or network request: scripts, scenes, characters, props, outlines, storyboards and exports are all read and written locally through the main process. AI is deferred to a later phase; do not add AI panels, settings, or model calls in the current scope. Main and renderer share types and pure functions through `src/shared`; persistence is a local SQLite database at `app.getPath('userData')/inksss.db` via `node:sqlite` (schema documented in `docs/DATABASE.md`). Use the current workspace and keep changes scoped to the request.
+Lamp is a local, single-user Electron workbench for short-drama scripts. There is no login, account, backend, telemetry, or network request: scripts, scenes, characters, props, outlines, storyboards and exports are all read and written locally through the main process. AI is deferred to a later phase; do not add AI panels, settings, or model calls in the current scope. Main and renderer share types and pure functions through `src/shared`; persistence is a local SQLite database at `app.getPath('userData')/inksss.db` via `node:sqlite` (schema documented in `docs/DATABASE.md`). Use the current workspace and keep changes scoped to the request.
 
 ## Pages
 

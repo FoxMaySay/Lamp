@@ -247,7 +247,7 @@ watch(editing, (value) => {
 }
 
 .md-body :deep(a) {
-  color: var(--accent);
+  color: var(--accent-soft-foreground);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -270,7 +270,7 @@ watch(editing, (value) => {
 }
 
 .md-body :deep(li::marker) {
-  color: var(--accent);
+  color: var(--accent-soft-foreground);
 }
 
 .md-body :deep(li > ul),

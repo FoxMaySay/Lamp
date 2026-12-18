@@ -184,18 +184,7 @@ onUnmounted(() => {
 
 <template>
   <div class="mx-auto flex max-w-3xl flex-col gap-5 px-8 py-8">
-    <section class="flex flex-wrap items-start justify-between gap-4">
-      <div class="min-w-0">
-        <p class="text-[11px] tracking-[0.16em] text-accent uppercase">
-          {{ t('script.shell.outline.kicker') }}
-        </p>
-        <h1 class="mt-2 font-display text-[30px] leading-tight text-ink">
-          {{ t('script.shell.outline.title') }}
-        </h1>
-        <p class="mt-1.5 max-w-2xl text-[13px] leading-6 text-muted">
-          {{ t('script.shell.outline.description') }}
-        </p>
-      </div>
+    <section class="flex justify-end">
       <Button
         variant="primary"
         size="sm"

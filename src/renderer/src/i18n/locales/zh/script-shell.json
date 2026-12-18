@@ -10,8 +10,8 @@
         "deleteScript": "删除剧本"
       },
       "workspace": {
-        "seoTitle": "剧本工作台 | inksss",
-        "seoTitleWithName": "{name} | inksss",
+        "seoTitle": "剧本工作台 | Lamp",
+        "seoTitleWithName": "{name} | Lamp",
         "seoDescription": "在一个页面里管理剧本的场次、大纲与分镜。",
         "loadErrorTitle": "剧本加载失败",
         "loadErrorMessage": "剧本不存在，或你没有访问权限。",
@@ -226,7 +226,7 @@
       "write": {
         "settingsAriaLabel": "写作设置",
         "settings": "设置",
-        "createToast": "新场次已添加。",
+        "createToast": "新场景已添加。",
         "createError": "新建场次失败，请稍后重试。"
       }
     }

@@ -1,31 +1,22 @@
 {
   "app": {
-    "name": "inksss",
+    "name": "Lamp",
+    "tagline": "Screenplay studio",
     "nav": {
       "workspace": "Workspace",
+      "skills": "Skills",
       "settings": "Settings"
-    },
-    "sidebar": {
-      "workspaceSection": "Workspace",
-      "systemSection": "System"
     },
     "pages": {
       "workspace": "Workspace",
+      "skills": "Skills",
       "settings": "Settings",
       "workbench": "Script workbench"
     },
     "topBar": {
-      "workspace": "Workspace",
-      "search": "Search or jump to",
-      "theme": "Switch theme",
-      "appearance": "Appearance",
       "themeAuto": "Follow system",
       "themeLight": "Light",
-      "themeDark": "Dark",
-      "themeNote": "Theme is stored on this device",
-      "language": "Switch language",
-      "localeZh": "中",
-      "localeEn": "EN"
+      "themeDark": "Dark"
     },
     "palette": {
       "title": "Command palette",
@@ -41,7 +32,8 @@
       },
       "hints": {
         "workspace": "Manage every script",
-        "settings": "Appearance, language and runtime",
+        "skills": "Writing skill library: installed, browse, upload and create",
+        "settings": "Appearance, language and account settings",
         "themeAuto": "Follow the system theme",
         "themeLight": "Switch to light",
         "themeDark": "Switch to dark",
@@ -52,7 +44,11 @@
     "settings": {
       "kicker": "Settings",
       "title": "Shape the workbench around how you write",
-      "description": "Appearance and language live on this device; runtime facts come from the Electron main process.",
+      "description": "Appearance, language and profile live on this device.",
+      "detailBack": "Back to settings",
+      "sidebar": {
+        "accountSystem": "Account & system"
+      },
       "appearance": {
         "title": "Appearance",
         "description": "Dark mode lowers contrast for night writing; follow system tracks the operating system.",
@@ -66,40 +62,250 @@
         "nameZh": "Chinese",
         "nameEn": "English"
       },
-      "runtime": {
-        "title": "Runtime",
-        "description": "The renderer reads through window.api exposed by the preload bridge and never touches Node directly.",
-        "status": {
-          "connected": "Connected",
-          "loading": "Loading",
-          "failed": "Failed",
-          "idle": "Not connected"
+      "rows": {
+        "theme": "Theme mode",
+        "language": "Language",
+        "storage": {
+          "title": "Storage management",
+          "subtitle": "Inspect database usage and clear caches"
         },
-        "electron": "Electron",
-        "chromium": "Chromium",
-        "node": "Node",
-        "v8": "V8",
-        "platform": "Platform"
+        "updateAuto": {
+          "title": "Check for updates automatically",
+          "subtitle": "Verifies the local build on launch without using the network",
+          "failed": "Couldn't update the auto-check preference"
+        },
+        "updateCheck": {
+          "title": "Check for updates now",
+          "subtitle": "Compare the current version with the offline build"
+        }
       },
-      "userData": {
-        "title": "User data folder",
-        "versionLabel": "Version info",
-        "pathLabel": "Folder path",
-        "copyVersion": "Copy versions",
-        "copyPath": "Copy path",
-        "open": "Open folder",
-        "copied": "{label} copied",
-        "copyFailed": "Copy failed",
-        "copyFailedDescription": "The system clipboard is unavailable",
-        "openFailed": "Couldn't open the folder"
+      "profile": {
+        "title": "Creator profile",
+        "subtitle": "Local profile, stored only on this device",
+        "placeholders": {
+          "nickname": "Unnamed creator",
+          "signature": "No writing motto yet"
+        },
+        "avatar": {
+          "change": "Change avatar",
+          "hint": "The cropped avatar is stored only in the local database and never uploaded",
+          "invalid": "Pick a PNG, JPEG or WebP image under 5 MB"
+        },
+        "fields": {
+          "nickname": "Pen name",
+          "nicknamePlaceholder": "What should we call you?",
+          "genre": "Preferred genre",
+          "signature": "Writing motto",
+          "signaturePlaceholder": "A line you write for yourself",
+          "updatedAt": "Last updated"
+        },
+        "genres": {
+          "short_drama": "Short drama",
+          "suspense": "Suspense",
+          "romance": "Romance",
+          "costume": "Period",
+          "scifi": "Sci-fi",
+          "comedy": "Comedy",
+          "literary": "Literary",
+          "other": "Other"
+        },
+        "actions": {
+          "edit": "Edit profile",
+          "save": "Save profile"
+        },
+        "validation": {
+          "nicknameRequired": "Pen name is required",
+          "signatureTooLong": "Writing motto is too long"
+        },
+        "saved": "Profile saved",
+        "saveFailed": "Couldn't save the profile"
       },
-      "about": "Scripts and preferences stay on this device; the app makes no network requests."
+      "update": {
+        "checking": {
+          "title": "Checking for updates",
+          "body": "Verifying the local version and build info…"
+        },
+        "upToDate": {
+          "title": "You're up to date",
+          "body": "Version {version} is the latest local build. The offline desktop app does not contact an update server."
+        },
+        "error": {
+          "title": "Update check failed",
+          "body": "The version check could not complete. Please try again."
+        },
+        "ok": "Got it",
+        "retry": "Retry"
+      },
+      "storage": {
+        "title": "Storage management",
+        "retry": "Recalculate",
+        "database": {
+          "title": "Database location",
+          "pathLabel": "Database file",
+          "scriptCountLabel": "Scripts",
+          "scriptCountValue": "{count}"
+        },
+        "usage": {
+          "title": "Usage breakdown",
+          "loading": "Measuring storage usage…",
+          "error": "Couldn't read storage usage",
+          "total": "Total on disk",
+          "categories": {
+            "database": "Database file",
+            "wal": "Write-ahead log cache",
+            "scripts": "Script records",
+            "scenes": "Scene content",
+            "outline": "Story outlines",
+            "characters": "Characters",
+            "storyboards": "Storyboard shots"
+          }
+        },
+        "actions": {
+          "compact": "Clear cache and compact database",
+          "openDir": "Open data folder"
+        },
+        "compactConfirm": {
+          "title": "Clear cache and compact the database?",
+          "message": "Merges the write-ahead log and tidies the database file without removing any script content."
+        },
+        "compactSuccess": "Cache cleared and database compacted",
+        "compactFailed": "Couldn't clear the cache",
+        "openFailed": "Couldn't open the data folder"
+      }
+    },
+    "skills": {
+      "kicker": "Skills",
+      "title": "Writing skill library",
+      "description": "Method cards for structure, character, dialogue and storyboarding in short dramas. Stored on this device; browse, import Markdown or create your own.",
+      "loading": "Loading the skill library…",
+      "loadErrorTitle": "Couldn't load the skill library",
+      "retry": "Retry",
+      "installed": {
+        "title": "Installed skills",
+        "count": "{count} items",
+        "filterLabel": "Filter installed skills",
+        "filter": {
+          "all": "All",
+          "enabled": "Enabled",
+          "disabled": "Disabled"
+        },
+        "emptyAll": "No skills installed yet. Browse or create one on the right.",
+        "emptyEnabled": "No enabled skills.",
+        "emptyDisabled": "No disabled skills.",
+        "noDescription": "No description yet",
+        "core": "Core",
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "toggleAria": "Toggle {name}"
+      },
+      "tabs": {
+        "label": "Skill workspace",
+        "browse": "Browse",
+        "upload": "Upload",
+        "create": "Create"
+      },
+      "categories": {
+        "all": "All",
+        "structure": "Structure",
+        "character": "Character",
+        "dialogue": "Dialogue",
+        "pacing": "Pacing",
+        "storyboard": "Storyboard",
+        "outline": "Outline",
+        "genre": "Genre",
+        "craft": "Craft"
+      },
+      "browse": {
+        "search": "Search built-in skills, categories or tags…",
+        "searchAria": "Search skills",
+        "empty": "No matching skills. Try another keyword.",
+        "installed": "Installed",
+        "notInstalled": "Not installed",
+        "install": "Install",
+        "viewDetail": "View details"
+      },
+      "upload": {
+        "title": "Import a skill",
+        "desc": "Pick a local Markdown file; its heading, description and body are parsed into a local skill.",
+        "choose": "Click to choose or drop a Markdown file",
+        "hint": "Supports .md / .markdown / .txt with optional name / description / category front matter; parsed locally, never uploaded.",
+        "selected": "Selected {name} · {size} KB",
+        "validating": "Parsing the skill file…",
+        "unsupported": "Only .md / .markdown / .txt files are supported",
+        "errors": {
+          "empty": "The file is empty",
+          "too-large": "The file is larger than the skill size limit",
+          "name-required": "Couldn't find a skill name; add a top-level heading or a name field",
+          "content-required": "The skill body is missing"
+        }
+      },
+      "create": {
+        "title": "Create a skill",
+        "desc": "Write the name, purpose and body, validate a draft first, then install it into the library.",
+        "name": "Skill name",
+        "namePlaceholder": "e.g. Three-act twist check",
+        "description": "One-line description",
+        "descriptionPlaceholder": "What problem does this skill solve?",
+        "category": "Category",
+        "content": "Skill body (Markdown)",
+        "contentPlaceholder": "Write steps, checklists or writing prompts…",
+        "saveDraft": "Generate draft",
+        "regenerate": "Regenerate draft",
+        "templates": "Start from a template",
+        "validation": {
+          "nameRequired": "Enter a skill name",
+          "contentRequired": "Enter the skill body"
+        }
+      },
+      "draft": {
+        "ready": "Draft validated and ready to install",
+        "installUpload": "Install into library",
+        "installCreated": "Install into library",
+        "clearUpload": "Clear file",
+        "close": "Close draft"
+      },
+      "detail": {
+        "close": "Close skill details",
+        "source": "Source",
+        "hash": "Content hash",
+        "category": "Category",
+        "updated": "Last updated",
+        "validation": "Validation",
+        "validationValid": "Validated",
+        "metadata": "Metadata",
+        "content": "Skill body",
+        "enable": "Enable skill",
+        "disable": "Disable skill",
+        "install": "Install skill",
+        "uninstall": "Uninstall skill",
+        "installed": "Installed into library",
+        "coreLocked": "Core skills ship with the app and cannot be disabled or uninstalled.",
+        "sources": {
+          "builtin": "Built-in",
+          "created": "Created locally",
+          "imported": "Imported locally"
+        }
+      },
+      "confirmRemove": {
+        "title": "Uninstall skill?",
+        "message": "\"{name}\" will be removed from this device; you can install it again from the built-in catalog.",
+        "confirm": "Uninstall"
+      },
+      "notices": {
+        "installed": "Installed \"{name}\"",
+        "created": "Created \"{name}\"",
+        "imported": "Imported \"{name}\"",
+        "removed": "Uninstalled \"{name}\"",
+        "opFailed": "Operation failed"
+      }
     },
     "common": {
       "cancel": "Cancel",
       "close": "Close",
       "loading": "Loading…",
-      "toastClose": "Dismiss notification"
+      "toastClose": "Dismiss notification",
+      "enabled": "On",
+      "disabled": "Off"
     }
   }
 }

@@ -150,7 +150,15 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
         created = sceneId
       }
 
-      const wireBlocks = blocks.value.map(({ plain: _plain, ...block }) => block)
+      // Spreading the reactive heading proxy produces a plain object that IPC can structured-clone.
+      const wireBlocks = blocks.value.map(({ plain: _plain, heading, ...block }) => ({
+        ...block,
+        ...(heading
+          ? {
+              heading: { ...heading },
+            }
+          : {}),
+      }))
       await call(window.api.scenes.update(options.scriptId, sceneId, { blocks: wireBlocks }))
       lastSaved.value = blocksSignature(blocks.value)
       status.value = 'saved'

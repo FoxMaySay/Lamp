@@ -1,9 +1,9 @@
 {
-  "name": "inksss",
+  "name": "lamp",
   "version": "0.1.0",
   "private": true,
-  "description": "inksss moke: a short-drama script workbench built with Electron, Vue 3, Reka UI and Tailwind CSS 4",
-  "author": "inksss",
+  "description": "Lamp: a short-drama script workbench built with Electron, Vue 3, Reka UI and Tailwind CSS 4",
+  "author": "Lamp",
   "license": "MIT",
   "main": "./out/main/index.js",
   "engines": {

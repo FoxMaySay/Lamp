@@ -10,8 +10,8 @@
         "deleteScript": "Delete script"
       },
       "workspace": {
-        "seoTitle": "Script workspace | inksss",
-        "seoTitleWithName": "{name} | inksss",
+        "seoTitle": "Script workspace | Lamp",
+        "seoTitleWithName": "{name} | Lamp",
         "seoDescription": "Manage your script's scenes, outline, and storyboards in one place.",
         "loadErrorTitle": "Couldn't load script",
         "loadErrorMessage": "This script doesn't exist, or you don't have access to it.",

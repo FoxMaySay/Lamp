@@ -28,6 +28,17 @@ import type {
   ScriptStoryboardDto,
   ScriptUpdateInput,
 } from './script'
+import type {
+  ProfileDto,
+  ProfileUpdateInput,
+  SkillCreateInput,
+  SkillDto,
+  SkillImportInput,
+  SkillsOverviewDto,
+  StorageOverviewDto,
+  UpdateCheckResultDto,
+  UpdateStateDto,
+} from './settings'
 
 export interface SaveTextPayload {
   defaultName: string
@@ -83,6 +94,31 @@ export interface FilesApi {
   savePdf: (payload: SavePdfPayload) => Promise<ApiResult<SavedFile>>
 }
 
+export interface ProfileApi {
+  get: () => Promise<ApiResult<ProfileDto>>
+  save: (input: ProfileUpdateInput) => Promise<ApiResult<ProfileDto>>
+}
+
+export interface SkillsApi {
+  overview: () => Promise<ApiResult<SkillsOverviewDto>>
+  setEnabled: (skillId: string, enabled: boolean) => Promise<ApiResult<SkillDto>>
+  installCatalog: (catalogId: string) => Promise<ApiResult<SkillDto>>
+  create: (input: SkillCreateInput) => Promise<ApiResult<SkillDto>>
+  importFile: (input: SkillImportInput) => Promise<ApiResult<SkillDto>>
+  remove: (skillId: string) => Promise<ApiResult<null>>
+}
+
+export interface StorageApi {
+  overview: () => Promise<ApiResult<StorageOverviewDto>>
+  compact: () => Promise<ApiResult<StorageOverviewDto>>
+}
+
+export interface UpdatesApi {
+  state: () => Promise<ApiResult<UpdateStateDto>>
+  setAutoCheck: (enabled: boolean) => Promise<ApiResult<UpdateStateDto>>
+  check: () => Promise<ApiResult<UpdateCheckResultDto>>
+}
+
 export interface ElectronApi {
   info: () => Promise<ApiResult<AppInfo>>
   openUserData: () => Promise<ApiResult<null>>
@@ -92,4 +128,8 @@ export interface ElectronApi {
   outline: OutlineApi
   storyboards: StoryboardsApi
   files: FilesApi
+  profile: ProfileApi
+  skills: SkillsApi
+  storage: StorageApi
+  updates: UpdatesApi
 }

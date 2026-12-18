@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * Script export dialog: pick format, scene range and watermark, then hand the generated document
- * to the main process save dialog.
+ * to the main process folder dialog.
  *
- * Cancelling the save dialog keeps this dialog open and shows no toast, so the user can adjust the
+ * Cancelling the folder dialog keeps this dialog open and shows no toast, so the user can adjust the
  * options and try again. Markdown ignores the watermark; HTML and PDF share the same prefilled
  * preference stored per script.
  */
@@ -375,7 +375,7 @@ async function submit(): Promise<void> {
             <component
               :is="option.icon"
               class="mt-0.5 size-4 shrink-0"
-              :class="format === option.value ? 'text-accent' : 'text-muted'"
+              :class="format === option.value ? 'text-accent-soft-foreground' : 'text-muted'"
               :stroke-width="1.8"
               aria-hidden="true"
             />

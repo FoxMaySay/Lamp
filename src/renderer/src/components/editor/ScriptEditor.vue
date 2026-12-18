@@ -917,9 +917,6 @@ defineExpose({ flush })
       </p>
 
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[13px]">
-        <span :class="status === 'error' ? 'text-danger' : 'text-muted'">
-          {{ selectedRange ? t('script.editor.selectionStatus', { count: selectedRange.to - selectedRange.from + 1 }) : statusText }}
-        </span>
         <Button
           v-if="props.scene"
           variant="ghost"
@@ -930,6 +927,9 @@ defineExpose({ flush })
           <Plus class="size-3.5" :stroke-width="1.8" />
           {{ t('script.editor.newScene') }}
         </Button>
+        <span :class="status === 'error' ? 'text-danger' : 'text-muted'">
+          {{ selectedRange ? t('script.editor.selectionStatus', { count: selectedRange.to - selectedRange.from + 1 }) : statusText }}
+        </span>
       </div>
     </div>
 

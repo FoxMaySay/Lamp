@@ -10,6 +10,7 @@ import type {
   ApiResult,
   AppInfo,
   ElectronApi,
+  ProfileUpdateInput,
   SavedFile,
   SavePdfPayload,
   SaveTextPayload,
@@ -23,6 +24,13 @@ import type {
   ScriptSceneDto,
   ScriptSceneSummaryDto,
   ScriptStoryboardDto,
+  SkillCreateInput,
+  SkillDto,
+  SkillImportInput,
+  SkillsOverviewDto,
+  StorageOverviewDto,
+  UpdateCheckResultDto,
+  UpdateStateDto,
 } from '../shared/types'
 import { contextBridge, ipcRenderer } from 'electron'
 
@@ -85,6 +93,31 @@ const api: ElectronApi = {
   files: {
     saveText: (payload: SaveTextPayload) => invoke<SavedFile>('files:save-text', payload),
     savePdf: (payload: SavePdfPayload) => invoke<SavedFile>('files:save-pdf', payload),
+  },
+
+  profile: {
+    get: () => invoke('profile:get'),
+    save: (input: ProfileUpdateInput) => invoke('profile:save', input),
+  },
+
+  skills: {
+    overview: () => invoke<SkillsOverviewDto>('skills:overview'),
+    setEnabled: (skillId: string, enabled: boolean) => invoke<SkillDto>('skills:set-enabled', skillId, enabled),
+    installCatalog: (catalogId: string) => invoke<SkillDto>('skills:install-catalog', catalogId),
+    create: (input: SkillCreateInput) => invoke<SkillDto>('skills:create', input),
+    importFile: (input: SkillImportInput) => invoke<SkillDto>('skills:import', input),
+    remove: (skillId: string) => invoke<null>('skills:remove', skillId),
+  },
+
+  storage: {
+    overview: () => invoke<StorageOverviewDto>('storage:overview'),
+    compact: () => invoke<StorageOverviewDto>('storage:compact'),
+  },
+
+  updates: {
+    state: () => invoke<UpdateStateDto>('updates:state'),
+    setAutoCheck: (enabled: boolean) => invoke<UpdateStateDto>('updates:set-auto-check', enabled),
+    check: () => invoke<UpdateCheckResultDto>('updates:check'),
   },
 }
 

@@ -195,7 +195,7 @@ function onRenameBlur(): void {
       </p>
       <button
         type="button"
-        class="mt-1.5 cursor-pointer text-[12px] font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+        class="mt-1.5 cursor-pointer text-[12px] font-medium text-accent-soft-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-50"
         :disabled="creating"
         @click="createScene"
       >
@@ -244,7 +244,7 @@ function onRenameBlur(): void {
             <span class="min-w-0 flex-1">
               <span
                 class="block truncate text-[12.5px] font-medium"
-                :class="currentSceneId === scene.id ? 'text-accent' : 'text-ink'"
+                :class="currentSceneId === scene.id ? 'text-accent-soft-foreground' : 'text-ink'"
               >
                 {{ scene.title }}
               </span>

@@ -100,7 +100,7 @@
       "rosterLoadError": "读取人物名册失败，请稍后重试。",
       "retryNow": "立即重试",
       "selectionStatus": "已选中 {count} 段 · 按 Delete 删除",
-      "newScene": "新场次",
+      "newScene": "新场景",
       "characterCreated": "已创建人物「{name}」。",
       "characterCreateFailed": "创建人物失败，请稍后重试。",
       "panelResizer": {

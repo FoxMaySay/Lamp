@@ -9,6 +9,7 @@
 import type {
   ApiResult,
   AppInfo,
+  ProfileUpdateInput,
   SavePdfPayload,
   SaveTextPayload,
   ScriptCharacterCreateInput,
@@ -20,6 +21,8 @@ import type {
   ScriptSceneUpdateInput,
   ScriptStoryboardCreateInput,
   ScriptUpdateInput,
+  SkillCreateInput,
+  SkillImportInput,
 } from '@shared/types'
 import type { BrowserWindow } from 'electron'
 import type { LocalStore } from './data/store'
@@ -29,6 +32,7 @@ import { createScriptCharacter, listScriptCharacterRoster, listScriptCharacters 
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { getScriptExport } from './services/export'
 import { getScriptOutline, saveScriptOutline } from './services/outline'
+import { getProfile, saveProfile } from './services/profile'
 import {
   createScriptScene,
   deleteScriptScene,
@@ -44,10 +48,20 @@ import {
   updateScript,
 } from './services/script'
 import {
+  createSkill,
+  getSkillsOverview,
+  importSkill,
+  installCatalogSkill,
+  removeSkill,
+  setSkillEnabled,
+} from './services/skills'
+import { compactStorage, getStorageOverview } from './services/storage'
+import {
   createScriptStoryboard,
   deleteScriptStoryboard,
   listScriptStoryboards,
 } from './services/storyboard'
+import { checkDesktopUpdates, getUpdateState, setAutoCheckUpdates } from './services/update'
 
 function asInput<T>(value: unknown): T {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -89,10 +103,11 @@ export function registerIpcHandlers(store: LocalStore, getWindow: () => BrowserW
   }))
 
   handle<null>('shell:open-user-data', async () => {
-    const error = await shell.openPath(app.getPath('userData'))
+    const userDataPath = app.getPath('userData')
+    const error = await shell.openPath(userDataPath)
     if (error) {
       throw new DomainError('INTERNAL_ERROR', {
-        path: app.getPath('userData'),
+        path: userDataPath,
         cause: error,
       })
     }
@@ -135,6 +150,26 @@ export function registerIpcHandlers(store: LocalStore, getWindow: () => BrowserW
   handle('storyboards:delete', (scriptId, storyboardId) =>
     deleteScriptStoryboard(store, String(scriptId), String(storyboardId)))
 
-  handle('files:save-text', payload => saveText(getWindow(), asInput<SaveTextPayload>(payload)))
-  handle('files:save-pdf', payload => savePdf(getWindow(), asInput<SavePdfPayload>(payload)))
+  handle('files:save-text', payload =>
+    saveText(getWindow(), asInput<SaveTextPayload>(payload)))
+
+  handle('files:save-pdf', payload =>
+    savePdf(getWindow(), asInput<SavePdfPayload>(payload)))
+
+  handle('profile:get', () => getProfile(store))
+  handle('profile:save', input => saveProfile(store, asInput<ProfileUpdateInput>(input)))
+
+  handle('skills:overview', () => getSkillsOverview(store))
+  handle('skills:set-enabled', (skillId, enabled) => setSkillEnabled(store, String(skillId), enabled === true))
+  handle('skills:install-catalog', catalogId => installCatalogSkill(store, String(catalogId)))
+  handle('skills:create', input => createSkill(store, asInput<SkillCreateInput>(input)))
+  handle('skills:import', input => importSkill(store, asInput<SkillImportInput>(input)))
+  handle('skills:remove', skillId => removeSkill(store, String(skillId)))
+
+  handle('storage:overview', () => getStorageOverview(store))
+  handle('storage:compact', () => compactStorage(store))
+
+  handle('updates:state', () => getUpdateState(store))
+  handle('updates:set-auto-check', enabled => setAutoCheckUpdates(store, enabled === true))
+  handle('updates:check', () => checkDesktopUpdates(store))
 }

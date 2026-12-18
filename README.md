@@ -1,4 +1,4 @@
-# inksss
+# Lamp
 
 本地单机短剧剧本工作台：管理剧本、分场写作、维护故事大纲与分镜脚本，并把剧本导出为 Markdown / HTML / PDF。应用无登录、无账号、无后端与网络请求，全部数据保存在本机。
 
@@ -15,14 +15,15 @@
 | `/workbench/:scriptId/outline` | 大纲页 | Markdown 编辑与预览、字数统计、保存、离开确认 |
 | `/workbench/:scriptId/storyboard` | 分镜页 | 按场次分组的镜头增删与删除 |
 | `/workbench/:scriptId/scenes` | 场次页 | 场次标题/地点编辑、上场人物与对话数、上下排序、删除 |
-| `/settings` | 设置 | 外观（跟随系统/浅色/深色）、界面语言（中/英）、运行环境信息、用户数据目录 |
+| `/skills` | 技能 | 写作技能库：左栏已安装技能（筛选、启用/停用）+ 右栏浏览/上传/创建 + 详情抽屉 |
+| `/settings` | 设置 | 偏好（账户与系统）：创作者资料、主题模式弹窗、语言弹窗、安全中心、存储管理、桌面端更新；关于与运行环境：运行环境信息、用户数据目录 |
 
 剧本工作台内在设置弹窗中可打开「导出剧本」：选择 Markdown / HTML / PDF、全部/当前集/自定义范围，以及 HTML/PDF 页脚水印（按剧本记住）。
 
 ## 数据位置
 
 - 剧本数据：`app.getPath('userData')/inksss.db`（SQLite；macOS 为 `~/Library/Application Support/inksss/inksss.db`，Windows 为 `%APPDATA%\inksss\inksss.db`，Linux 为 `~/.config/inksss/inksss.db`）。可在「设置 → 用户数据目录」查看路径并直接打开目录。数据库结构见 [`docs/DATABASE.md`](docs/DATABASE.md)。
-- 数据库包含全部剧本（场次、正文块、大纲、人物、道具、分镜）；首次启动为空仓，不写入演示数据。数据库损坏时会改名为 `inksss.db.corrupt-<时间戳>` 后重建空库。
+- 数据库包含全部剧本（场次、正文块、大纲、人物、道具、分镜），以及本机创作者资料、写作技能库、安全策略偏好与本地审计记录；首次启动仅内置两条核心写作技能，不写入演示剧本。数据库损坏时会改名为 `inksss.db.corrupt-<时间戳>` 后重建空库。
 - 界面偏好保存在渲染进程 `localStorage` 的 `inksss:` 前缀键中：语言、工作台视图、左栏宽度、每个剧本的导出水印等。
 
 ## 技术栈

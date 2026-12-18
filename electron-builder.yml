@@ -1,5 +1,5 @@
-appId: com.inksss.app
-productName: inksss
+appId: com.lamp.app
+productName: Lamp
 directories:
   buildResources: build
 files:
@@ -11,7 +11,7 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: inksss
+  executableName: lamp
   target:
     - nsis
 nsis:
@@ -30,7 +30,7 @@ dmg:
 linux:
   target:
     - AppImage
-  maintainer: inksss
+  maintainer: Lamp
   category: Utility
 appImage:
   artifactName: ${name}-${version}.${ext}

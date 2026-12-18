@@ -9,9 +9,9 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
 | 数据库文件 | `app.getPath('userData')/inksss.db` |
-| Schema 版本 | `PRAGMA user_version = 1`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 3`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
-| 数据模型 | 6 张业务表：`scripts` 为聚合根，其余 5 张通过 `script_id` 外键归属剧本；`script_storyboards` 额外通过 `scene_id` 归属场次 |
+| 数据模型 | 9 张表：`scripts` 为剧本聚合根，5 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards` 额外通过 `scene_id` 归属场次）；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
 ### 1.1 文件位置（跨平台）
 
@@ -46,7 +46,7 @@ scripts (1)
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 启用外键约束与级联删除 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `1` | 记录 Schema 版本 |
+| `user_version` | `3` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -170,6 +170,46 @@ scripts (1)
 
 单场最多 2000 个块（`SCRIPT_SCENE_BLOCK_MAX_COUNT`）。
 
+### 2.8 `app_profile`（本机创作者资料）
+
+单行表（`id = 1`），无记录等价于默认空资料；头像为渲染层裁剪后的 `image/jpeg` Data URL（上限 400000 字符）。
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | INTEGER | 否 | — | `PRIMARY KEY`，`CHECK (id = 1)` | 固定为 1 |
+| `nickname` | TEXT | 否 | `''` | `NOT NULL` | 笔名，应用层必填，上限 16 字符 |
+| `signature` | TEXT | 否 | `''` | `NOT NULL` | 创作签名，上限 60 字符 |
+| `genre` | TEXT | 否 | `'short_drama'` | `NOT NULL` | 常用题材，取值见 `PROFILE_GENRES` |
+| `avatar` | TEXT | 否 | `''` | `NOT NULL` | 头像 Data URL，空串表示无头像 |
+| `updated_at` | TEXT | 是 | `NULL` | — | 最近保存时间（ISO-8601） |
+
+### 2.9 `skills`（写作技能库）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 内置目录技能固定为 `catalog:<catalogId>`，其余为 UUIDv7 |
+| `name` | TEXT | 否 | — | `NOT NULL` | 技能名，应用层去重（忽略大小写），上限 24 字符 |
+| `description` | TEXT | 否 | `''` | `NOT NULL` | 一句话描述，上限 120 字符 |
+| `category` | TEXT | 否 | — | `NOT NULL` | 分类，取值见 `SKILL_CATEGORIES` |
+| `content` | TEXT | 否 | — | `NOT NULL` | Markdown 正文，上限 20000 字符 |
+| `enabled` | INTEGER | 否 | `1` | `NOT NULL`，`CHECK (enabled IN (0, 1))` | 是否启用 |
+| `source` | TEXT | 否 | — | `NOT NULL`，`CHECK (source IN ('builtin','created','imported'))` | 来源：内置 / 本地创建 / 本机导入 |
+| `is_core` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (is_core IN (0, 1))` | 核心技能，不可停用或卸载 |
+| `content_hash` | TEXT | 否 | — | `NOT NULL` | 正文 SHA-256 十六进制摘要 |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+
+首次打开空库时由 `CORE_SKILL_SEEDS` 写入两条核心技能，并在 `app_preferences` 记录 `store.coreSkillsSeeded = 1`。
+
+### 2.10 `app_preferences`（主进程偏好）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `key` | TEXT | 否 | — | `PRIMARY KEY` | 键名，如 `updates.autoCheck`、`updates.lastCheckedAt` |
+| `value` | TEXT | 否 | — | `NOT NULL` | 字符串值（布尔存 `'true'` / `'false'`） |
+
+主题、界面语言、工作台视图等纯渲染层偏好仍保存在 `localStorage` 的 `inksss:` 前缀键中。
+
 ## 3. 枚举与取值
 
 ### 3.1 枚举值
@@ -248,20 +288,46 @@ CREATE TABLE IF NOT EXISTS script_storyboards (
 CREATE INDEX IF NOT EXISTS idx_script_storyboards_script_scene_order
   ON script_storyboards(script_id, scene_id, sort_order);
 CREATE INDEX IF NOT EXISTS idx_script_storyboards_scene ON script_storyboards(scene_id);
+
+CREATE TABLE IF NOT EXISTS app_preferences (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_profile (
+  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  nickname TEXT NOT NULL DEFAULT '',
+  signature TEXT NOT NULL DEFAULT '',
+  genre TEXT NOT NULL DEFAULT 'short_drama',
+  avatar TEXT NOT NULL DEFAULT '',
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS skills (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL,
+  content TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  source TEXT NOT NULL CHECK (source IN ('builtin', 'created', 'imported')),
+  is_core INTEGER NOT NULL DEFAULT 0 CHECK (is_core IN (0, 1)),
+  content_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 ```
 
 ## 4. 读写与持久化策略
 
 ### 4.1 加载
 
-- 首次访问时打开数据库、应用 Schema，然后把全部表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构），本次进程内复用。
+- 首次访问时打开数据库、应用 Schema，然后把全部表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构，外加资料、偏好与技能），本次进程内复用。若 `skills` 为空且未写入种子标记，会补写核心技能。
 - 场次按 `(sort_order, id)`、人物/道具按 `(created_at, id)`、分镜按 `(sort_order, id)` 顺序还原。
 - `blocks_json` 解析失败时按空数组处理，不阻断启动。
 
 ### 4.2 写入
 
 - 所有领域服务通过 `LocalStore.update(state => ...)` 在内存聚合对象上做变更，领域校验在变更前完成；校验失败不落库，并把内存恢复为调用前快照。
-- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：依次清空 6 张表并按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_props` / `script_storyboards`）。
+- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：依次清空全部表并按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_props` / `script_storyboards`，以及 `app_preferences` / `app_profile` / `skills`）。
 - 任一 SQL 失败执行 `ROLLBACK`，内存恢复到变更前快照，并通过 IPC 返回 `STORE_WRITE_FAILED`（携带数据库路径与原因）。
 - 每次写入都是同步提交，不再有延迟合并队列；`before-quit` 时 `flush()` 会执行 WAL checkpoint 并关闭连接，保证退出后无未落盘数据与残留 WAL。
 
@@ -281,10 +347,13 @@ CREATE INDEX IF NOT EXISTS idx_script_storyboards_scene ON script_storyboards(sc
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 1） |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 3） |
 | `scripts[]` | `scripts` |
 | `scripts[].outline` | `script_outlines`（1:1，可无记录） |
 | `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |
 | `scripts[].characters[]` | `script_characters` |
 | `scripts[].props[]` | `script_props` |
 | `scripts[].storyboards[]` | `script_storyboards` |
+| `profile` | `app_profile`（单行 `id = 1`，无记录时为 `null`） |
+| `preferences` | `app_preferences`（键值对） |
+| `skills[]` | `skills` |

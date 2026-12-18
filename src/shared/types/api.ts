@@ -22,6 +22,13 @@ export type ApiErrorName
     | 'SCRIPT_EXPORT_EMPTY'
     | 'STORE_WRITE_FAILED'
     | 'EXPORT_PDF_FAILED'
+    | 'INVALID_PROFILE_INPUT'
+    | 'INVALID_SKILL_INPUT'
+    | 'SKILL_NOT_FOUND'
+    | 'SKILL_NAME_CONFLICT'
+    | 'SKILL_CORE_PROTECTED'
+    | 'INVALID_SECURITY_INPUT'
+    | 'INVALID_SETTINGS_INPUT'
     | 'INTERNAL_ERROR'
 
 export interface ApiErrorPayload {

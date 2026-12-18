@@ -32,7 +32,7 @@ const emit = defineEmits<{
       role="option"
       :aria-selected="index === props.highlighted"
       class="block w-full cursor-pointer rounded px-2.5 py-1 text-left text-[13px] font-normal tracking-normal whitespace-nowrap transition-colors"
-      :class="index === props.highlighted ? 'bg-accent-soft text-accent' : 'text-ink-soft hover:bg-fill'"
+      :class="index === props.highlighted ? 'bg-accent-soft text-accent-soft-foreground' : 'text-ink-soft hover:bg-fill'"
       @mouseenter="emit('highlight', index)"
       @click="emit('choose', index)"
     >

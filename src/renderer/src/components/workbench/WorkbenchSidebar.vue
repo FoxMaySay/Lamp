@@ -64,7 +64,7 @@ const navItems = computed<NavItem[]>(() => {
 
 const navClass
   = 'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-ink-soft transition-colors hover:bg-fill hover:text-ink'
-const navActiveClass = 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent'
+const navActiveClass = 'bg-accent-soft text-accent-soft-foreground hover:bg-accent-soft hover:text-accent-soft-foreground'
 
 function isActive(item: NavItem): boolean {
   return route.name === item.name

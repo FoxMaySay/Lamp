@@ -17,6 +17,26 @@ const store = new LocalStore()
 let mainWindow: BrowserWindow | null = null
 let flushing = false
 
+function isInternalUrl(target: string): boolean {
+  if (target.startsWith('file://')) {
+    return true
+  }
+  const devUrl = process.env.ELECTRON_RENDERER_URL
+  return is.dev && Boolean(devUrl) && target.startsWith(devUrl as string)
+}
+
+async function handleExternalNavigation(url: string): Promise<void> {
+  if (!/^(?:https?:\/\/|mailto:)/iu.test(url)) {
+    return
+  }
+  try {
+    await shell.openExternal(url)
+  }
+  catch (cause) {
+    console.error('[main] 打开外部链接失败：', cause)
+  }
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1080,
@@ -25,8 +45,8 @@ function createWindow(): void {
     minHeight: 620,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#f5f5f5',
-    title: 'inksss',
+    backgroundColor: '#fafafa',
+    title: 'Lamp',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -41,8 +61,16 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    void handleExternalNavigation(url)
     return { action: 'deny' }
+  })
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (isInternalUrl(url)) {
+      return
+    }
+    event.preventDefault()
+    void handleExternalNavigation(url)
   })
 
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
@@ -54,7 +82,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  electronApp.setAppUserModelId('com.inksss.app')
+  electronApp.setAppUserModelId('com.lamp.app')
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

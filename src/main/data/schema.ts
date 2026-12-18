@@ -5,7 +5,7 @@
  * in the store; never edit an existing table definition in place without one.
  */
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 3
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS scripts (
@@ -81,4 +81,32 @@ CREATE INDEX IF NOT EXISTS idx_script_storyboards_script_scene_order
 
 CREATE INDEX IF NOT EXISTS idx_script_storyboards_scene
   ON script_storyboards(scene_id);
+
+CREATE TABLE IF NOT EXISTS app_preferences (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_profile (
+  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  nickname TEXT NOT NULL DEFAULT '',
+  signature TEXT NOT NULL DEFAULT '',
+  genre TEXT NOT NULL DEFAULT 'short_drama',
+  avatar TEXT NOT NULL DEFAULT '',
+  updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS skills (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL,
+  content TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  source TEXT NOT NULL CHECK (source IN ('builtin', 'created', 'imported')),
+  is_core INTEGER NOT NULL DEFAULT 0 CHECK (is_core IN (0, 1)),
+  content_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `

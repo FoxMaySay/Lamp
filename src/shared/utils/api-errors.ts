@@ -24,6 +24,13 @@ export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
   SCRIPT_EXPORT_EMPTY: '所选剧集没有可导出的内容',
   STORE_WRITE_FAILED: '本地数据写入失败',
   EXPORT_PDF_FAILED: '生成 PDF 失败',
+  INVALID_PROFILE_INPUT: '创作者资料格式无效',
+  INVALID_SKILL_INPUT: '技能数据格式无效',
+  SKILL_NOT_FOUND: '技能不存在',
+  SKILL_NAME_CONFLICT: '已存在同名技能',
+  SKILL_CORE_PROTECTED: '核心技能不能停用或卸载',
+  INVALID_SECURITY_INPUT: '安全设置参数无效',
+  INVALID_SETTINGS_INPUT: '设置参数无效',
   INTERNAL_ERROR: '应用内部错误，请稍后重试',
 }
 

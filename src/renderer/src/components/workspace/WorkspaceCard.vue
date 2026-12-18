@@ -86,7 +86,7 @@ const charCount = computed(() => numberFormat.value.format(props.script.scriptCh
       <span class="min-w-0 truncate">
         {{ t('workspace.card.scenes', { count: sceneCount }) }} · {{ t('workspace.card.chars', { count: charCount }) }}
       </span>
-      <span class="flex shrink-0 items-center gap-1 font-sans text-[11.5px] text-accent">
+      <span class="flex shrink-0 items-center gap-1 font-sans text-[11.5px] text-accent-soft-foreground">
         {{ t('workspace.card.continue') }}
         <ArrowRight class="size-3.5 transition-transform group-hover:translate-x-0.5" :stroke-width="1.8" />
       </span>

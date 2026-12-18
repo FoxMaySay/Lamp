@@ -7,11 +7,20 @@
  * An unreadable database is moved aside as `*.corrupt-<timestamp>` and the app starts empty.
  */
 
-import type { ScriptBlock, ScriptKind } from '@shared/types'
+import type {
+  ProfileGenre,
+  ScriptBlock,
+  ScriptKind,
+  SkillCategory,
+  SkillSource,
+} from '@shared/types'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { CORE_SKILL_SEEDS } from '@shared/skills/catalog'
 import { isScriptKind } from '@shared/types'
+import { nowIso } from '@shared/utils/date'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
 import { SCHEMA_SQL, SCHEMA_VERSION } from './schema'
@@ -75,9 +84,55 @@ export interface ScriptRecord {
   scenes: ScriptSceneRecord[]
 }
 
+export interface ProfileRecord {
+  nickname: string
+  signature: string
+  genre: ProfileGenre
+  avatar: string
+  updatedAt: string | null
+}
+
+export interface SkillRecord {
+  id: string
+  name: string
+  description: string
+  category: SkillCategory
+  content: string
+  enabled: boolean
+  source: SkillSource
+  isCore: boolean
+  contentHash: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface StoreFile {
   version: 1
   scripts: ScriptRecord[]
+  profile: ProfileRecord | null
+  preferences: Record<string, string>
+  skills: SkillRecord[]
+}
+
+export function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex')
+}
+
+function createCoreSkillRecords(): SkillRecord[] {
+  const now = nowIso()
+  return CORE_SKILL_SEEDS.map(seed => ({
+    id: `catalog:${seed.catalogId}`,
+    name: seed.name,
+    description: seed.description,
+    category: seed.category,
+    content: seed.content,
+    enabled: true,
+    source: 'builtin' as const,
+    isCore: seed.isCore,
+    contentHash: sha256Hex(seed.content),
+    createdAt: now,
+    updatedAt: now,
+  }))
 }
 
 const DB_FILE = 'inksss.db'
@@ -192,6 +247,14 @@ export class LocalStore {
     this.close()
   }
 
+  async compact(): Promise<void> {
+    await this.read()
+    const db = this.requireDb()
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+    db.exec('VACUUM')
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+  }
+
   close(): void {
     if (!this.db) {
       return
@@ -219,6 +282,11 @@ export class LocalStore {
     const db = this.initialize()
     this.db = db
     const state = readGraph(db)
+    if (state.skills.length === 0 && state.preferences['store.coreSkillsSeeded'] !== '1') {
+      state.skills.push(...createCoreSkillRecords())
+      state.preferences['store.coreSkillsSeeded'] = '1'
+      writeGraph(db, state)
+    }
     this.state = state
     return state
   }
@@ -249,6 +317,12 @@ export class LocalStore {
         throw new Error(`数据库版本 ${version} 高于当前应用支持的 ${SCHEMA_VERSION}`)
       }
       if (version < SCHEMA_VERSION) {
+        if (version < 3) {
+          db.exec(`
+            DROP TABLE IF EXISTS security_audit;
+            DELETE FROM app_preferences WHERE key LIKE 'security.%';
+          `)
+        }
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }
       return db
@@ -394,11 +468,53 @@ function readGraph(db: DatabaseSync): StoreFile {
     })
   }
 
+  const profileRow = db.prepare(`
+    SELECT nickname, signature, genre, avatar, updated_at
+    FROM app_profile
+    WHERE id = 1
+  `).get()
+  const profile: ProfileRecord | null = profileRow
+    ? {
+        nickname: text(profileRow, 'nickname'),
+        signature: text(profileRow, 'signature'),
+        genre: text(profileRow, 'genre') as ProfileGenre,
+        avatar: text(profileRow, 'avatar'),
+        updatedAt: nullableText(profileRow, 'updated_at'),
+      }
+    : null
+
+  const preferences: Record<string, string> = {}
+  const preferenceRows = db.prepare('SELECT key, value FROM app_preferences').all()
+  for (const row of preferenceRows) {
+    preferences[text(row, 'key')] = text(row, 'value')
+  }
+
+  const skills: SkillRecord[] = db.prepare(`
+    SELECT id, name, description, category, content, enabled, source, is_core, content_hash, created_at, updated_at
+    FROM skills
+    ORDER BY is_core DESC, created_at ASC, id ASC
+  `).all().map(row => ({
+    id: text(row, 'id'),
+    name: text(row, 'name'),
+    description: text(row, 'description'),
+    category: text(row, 'category') as SkillCategory,
+    content: text(row, 'content'),
+    enabled: integer(row, 'enabled') === 1,
+    source: text(row, 'source') as SkillSource,
+    isCore: integer(row, 'is_core') === 1,
+    contentHash: text(row, 'content_hash'),
+    createdAt: text(row, 'created_at'),
+    updatedAt: text(row, 'updated_at'),
+  }))
+
   return {
     version: 1,
     scripts: [
       ...scripts.values(),
     ],
+    profile,
+    preferences,
+    skills,
   }
 }
 
@@ -412,6 +528,9 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       DELETE FROM script_props;
       DELETE FROM script_outlines;
       DELETE FROM scripts;
+      DELETE FROM skills;
+      DELETE FROM app_profile;
+      DELETE FROM app_preferences;
     `)
 
     const insertScript = db.prepare(`
@@ -509,6 +628,44 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       }
     }
 
+    const insertPreference = db.prepare('INSERT INTO app_preferences (key, value) VALUES (?, ?)')
+    const insertProfile = db.prepare(`
+      INSERT INTO app_profile (id, nickname, signature, genre, avatar, updated_at)
+      VALUES (1, ?, ?, ?, ?, ?)
+    `)
+    const insertSkill = db.prepare(`
+      INSERT INTO skills (
+        id, name, description, category, content, enabled, source, is_core, content_hash, created_at, updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    for (const [key, value] of Object.entries(state.preferences)) {
+      insertPreference.run(key, value)
+    }
+    if (state.profile) {
+      insertProfile.run(
+        state.profile.nickname,
+        state.profile.signature,
+        state.profile.genre,
+        state.profile.avatar,
+        state.profile.updatedAt,
+      )
+    }
+    for (const skill of state.skills) {
+      insertSkill.run(
+        skill.id,
+        skill.name,
+        skill.description,
+        skill.category,
+        skill.content,
+        skill.enabled ? 1 : 0,
+        skill.source,
+        skill.isCore ? 1 : 0,
+        skill.contentHash,
+        skill.createdAt,
+        skill.updatedAt,
+      )
+    }
     db.exec('COMMIT')
   }
   catch (cause) {

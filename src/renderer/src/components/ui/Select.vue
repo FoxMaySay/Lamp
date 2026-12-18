@@ -55,7 +55,7 @@ const model = defineModel<string>()
             class="relative flex cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-2 pl-7 text-[13px] text-ink-soft outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-default data-[highlighted]:text-ink"
           >
             <SelectItemIndicator class="absolute left-2">
-              <Check class="size-3.5 text-accent" />
+              <Check class="size-3.5 text-accent-soft-foreground" />
             </SelectItemIndicator>
             <SelectItemText>{{ option.label }}</SelectItemText>
           </SelectItem>

@@ -7,7 +7,6 @@
  */
 
 import type { Component } from 'vue'
-import Badge from '@renderer/components/ui/Badge.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
 import WorkbenchDeleteDialog from '@renderer/components/workbench/WorkbenchDeleteDialog.vue'
@@ -158,20 +157,6 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <div v-if="detail" class="mx-auto flex max-w-4xl flex-col gap-6 px-8 py-8">
-    <section class="min-w-0">
-      <p class="text-[11px] tracking-[0.16em] text-accent uppercase">
-        {{ t('script.shell.overview.kicker') }}
-      </p>
-      <div class="mt-2 flex flex-wrap items-center gap-2.5">
-        <h1 class="font-display text-[30px] leading-tight text-ink">
-          {{ detail.name }}
-        </h1>
-        <Badge variant="accent">
-          {{ t(`script.shell.overview.kind.${detail.kind}`) }}
-        </Badge>
-      </div>
-    </section>
-
     <Card class="flex flex-col gap-4">
       <h2 class="text-[13px] font-semibold text-ink">
         {{ t('script.shell.overview.infoTitle') }}
@@ -212,7 +197,7 @@ async function confirmDelete(): Promise<void> {
             :aria-label="entry.title"
           />
           <div class="pointer-events-none relative z-10 flex items-start gap-3">
-            <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
+            <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-soft-foreground">
               <component :is="entry.icon" class="size-4" :stroke-width="1.8" />
             </div>
             <div class="min-w-0 flex-1">
@@ -224,7 +209,7 @@ async function confirmDelete(): Promise<void> {
               </p>
             </div>
             <ArrowRight
-              class="mt-0.5 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
+              class="mt-0.5 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-soft-foreground"
               :stroke-width="1.8"
             />
           </div>
