@@ -4,13 +4,14 @@
  *
  * The ⌘K / Ctrl+K shortcut is registered once here so every page gets it for free.
  */
-import { onMounted, onUnmounted, ref } from 'vue'
-import { TooltipProvider } from 'reka-ui'
+
 import AppSidebar from '@renderer/components/layout/AppSidebar.vue'
 import CommandPalette from '@renderer/components/layout/CommandPalette.vue'
 import TopBar from '@renderer/components/layout/TopBar.vue'
 import Toaster from '@renderer/components/ui/Toaster.vue'
 import { useRuntimeInfo } from '@renderer/composables/useRuntimeInfo'
+import { TooltipProvider } from 'reka-ui'
+import { onMounted, onUnmounted, ref } from 'vue'
 
 const paletteOpen = ref(false)
 const { load } = useRuntimeInfo()

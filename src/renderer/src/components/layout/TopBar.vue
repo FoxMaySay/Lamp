@@ -5,10 +5,13 @@
  * The whole strip is a drag region so the window can be moved from the content area; every
  * interactive child opts out with `no-drag`.
  */
-import { computed } from 'vue'
-import { ChevronRight, Monitor, Moon, Search, Sun } from 'lucide-vue-next'
+
+import type { ThemePreference } from '@renderer/composables/useAppearance'
+import Button from '@renderer/components/ui/Button.vue'
+import Kbd from '@renderer/components/ui/Kbd.vue'
+import { useAppearance } from '@renderer/composables/useAppearance'
 import { usePreferredDark } from '@vueuse/core'
-import { useRoute } from 'vue-router'
+import { ChevronRight, Monitor, Moon, Search, Sun } from 'lucide-vue-next'
 import {
   DropdownMenuContent,
   DropdownMenuLabel,
@@ -19,9 +22,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from 'reka-ui'
-import Button from '@renderer/components/ui/Button.vue'
-import Kbd from '@renderer/components/ui/Kbd.vue'
-import { useAppearance, type ThemePreference } from '@renderer/composables/useAppearance'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 
 const emit = defineEmits<{ openCommand: [] }>()
 
@@ -32,9 +34,11 @@ const prefersDark = usePreferredDark()
 const title = computed(() => (route.meta.title as string | undefined) ?? 'inksss')
 
 const isDark = computed(() => mode.value === 'dark' || (mode.value === 'auto' && prefersDark.value))
-const themeIcon = computed(() => (mode.value === 'auto' ? Monitor : isDark.value ? Moon : Sun))
+const themeIcon = computed(() => (mode.value === 'auto'
+  ? Monitor
+  : isDark.value ? Moon : Sun))
 
-const themeOptions: { value: ThemePreference; label: string }[] = [
+const themeOptions: { value: ThemePreference, label: string }[] = [
   { value: 'auto', label: '跟随系统' },
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
@@ -96,7 +100,9 @@ function setMode(value: unknown): void {
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator class="my-1 h-px bg-line" />
-            <p class="px-2 py-1 text-[11px] leading-4 text-muted">主题保存在本机，不随账号同步</p>
+            <p class="px-2 py-1 text-[11px] leading-4 text-muted">
+              主题保存在本机，不随账号同步
+            </p>
           </DropdownMenuContent>
         </DropdownMenuPortal>
       </DropdownMenuRoot>

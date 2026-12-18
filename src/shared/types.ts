@@ -23,8 +23,8 @@ export interface OpenTextFileResult {
 }
 
 export interface ElectronApi {
-  info(): Promise<AppInfo>
-  openTextFile(): Promise<OpenTextFileResult>
-  openUserData(): Promise<void>
-  onGreeting(callback: (message: string) => void): () => void
+  info: () => Promise<AppInfo>
+  openTextFile: () => Promise<OpenTextFileResult>
+  openUserData: () => Promise<void>
+  onGreeting: (callback: (message: string) => void) => () => void
 }

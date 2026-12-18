@@ -2,6 +2,7 @@
 /**
  * Placeholder for filtered or empty collections; keeps icon, copy and action on one axis.
  */
+
 defineProps<{
   title: string
   description?: string
@@ -14,8 +15,12 @@ defineProps<{
       <slot name="icon" />
     </div>
     <div class="space-y-1">
-      <p class="text-[13.5px] font-medium text-ink">{{ title }}</p>
-      <p v-if="description" class="max-w-xs text-[12px] leading-5 text-muted">{{ description }}</p>
+      <p class="text-[13.5px] font-medium text-ink">
+        {{ title }}
+      </p>
+      <p v-if="description" class="max-w-xs text-[12px] leading-5 text-muted">
+        {{ description }}
+      </p>
     </div>
     <slot name="action" />
   </div>

@@ -5,20 +5,19 @@
  * src/shared/types.ts, so a new capability always touches this file, the preload bridge and the
  * shared contract together.
  */
-import { join } from 'node:path'
+
+import type { IpcMainInvokeEvent, OpenDialogOptions, OpenDialogReturnValue } from 'electron'
+import type { AppInfo, OpenTextFileResult } from '../shared/types'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import {
   app,
   BrowserWindow,
   dialog,
   ipcMain,
   shell,
-  type IpcMainInvokeEvent,
-  type OpenDialogOptions,
-  type OpenDialogReturnValue
 } from 'electron'
-import { electronApp, is, optimizer } from '@electron-toolkit/utils'
-import type { AppInfo, OpenTextFileResult } from '../shared/types'
 
 const MAX_PREVIEW_CHARS = 20_000
 
@@ -38,8 +37,8 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
       contextIsolation: true,
-      nodeIntegration: false
-    }
+      nodeIntegration: false,
+    },
   })
 
   mainWindow.on('ready-to-show', () => mainWindow?.show())
@@ -55,13 +54,14 @@ function createWindow(): void {
   mainWindow.webContents.on('did-finish-load', () => {
     mainWindow?.webContents.send(
       'app:greeting',
-      `主进程已就绪 · ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`
+      `主进程已就绪 · ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`,
     )
   })
 
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  } else {
+  if (is.dev && process.env.ELECTRON_RENDERER_URL) {
+    void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
+  }
+  else {
     void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 }
@@ -76,7 +76,7 @@ function registerIpcHandlers(): void {
       node: process.versions.node,
       v8: process.versions.v8,
       platform: `${process.platform} ${process.arch}`,
-      userData: app.getPath('userData')
+      userData: app.getPath('userData'),
     }
   })
 
@@ -85,9 +85,24 @@ function registerIpcHandlers(): void {
       title: '选择一个文本文件',
       properties: ['openFile'],
       filters: [
-        { name: '文本 / 代码', extensions: ['txt', 'md', 'json', 'ts', 'js', 'vue', 'css', 'html'] },
-        { name: '所有文件', extensions: ['*'] }
-      ]
+        {
+          name: '文本 / 代码',
+          extensions: [
+            'txt',
+            'md',
+            'json',
+            'ts',
+            'js',
+            'vue',
+            'css',
+            'html',
+          ],
+        },
+        {
+          name: '所有文件',
+          extensions: ['*'],
+        },
+      ],
     }
 
     const result: OpenDialogReturnValue = mainWindow
@@ -105,14 +120,19 @@ function registerIpcHandlers(): void {
       return {
         canceled: false,
         filePath,
-        content: truncated ? text.slice(0, MAX_PREVIEW_CHARS) : text,
-        truncated
+        content: truncated
+          ? text.slice(0, MAX_PREVIEW_CHARS)
+          : text,
+        truncated,
       }
-    } catch (error) {
+    }
+    catch (error) {
       return {
         canceled: false,
         filePath,
-        content: `读取失败：${error instanceof Error ? error.message : String(error)}`
+        content: `读取失败：${error instanceof Error
+          ? error.message
+          : String(error)}`,
       }
     }
   })
@@ -136,7 +156,8 @@ app.whenReady().then(() => {
   createWindow()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0)
+      createWindow()
   })
 })
 

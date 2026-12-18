@@ -1,11 +1,11 @@
 {
   "name": "inksss",
   "version": "0.1.0",
-  "description": "inksss moke: a short-drama script workbench built with Electron, Vue 3, Reka UI and Tailwind CSS 4",
-  "main": "./out/main/index.js",
   "private": true,
-  "license": "MIT",
+  "description": "inksss moke: a short-drama script workbench built with Electron, Vue 3, Reka UI and Tailwind CSS 4",
   "author": "inksss",
+  "license": "MIT",
+  "main": "./out/main/index.js",
   "engines": {
     "node": ">=20.19.0"
   },
@@ -16,10 +16,13 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "pack:dir": "npm run build && electron-builder --dir",
     "dist:win": "npm run build && electron-builder --win",
     "dist:mac": "npm run build && electron-builder --mac",
-    "dist:linux": "npm run build && electron-builder --linux"
+    "dist:linux": "npm run build && electron-builder --linux",
+    "prepare": "simple-git-hooks"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",
@@ -36,6 +39,7 @@
     "vue-router": "^5.7.5"
   },
   "devDependencies": {
+    "@antfu/eslint-config": "^10.0.0",
     "@electron-toolkit/tsconfig": "^2.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
@@ -43,9 +47,18 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "eslint": "^10.17.0",
+    "lint-staged": "^17.7.0",
+    "simple-git-hooks": "^2.14.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^8.4.4",
     "vue-tsc": "^3.4.3"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "node_modules/.bin/lint-staged"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,tsx,vue,json,jsonc,md,yml,yaml}": "eslint --fix"
   }
 }

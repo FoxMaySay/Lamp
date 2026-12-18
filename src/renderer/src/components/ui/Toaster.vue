@@ -2,8 +2,10 @@
 /**
  * Bottom-right toast stack. aria-live="polite" announces without stealing focus from the composer.
  */
+
+import type { ToastTone } from '@renderer/composables/useToast'
+import { useToast } from '@renderer/composables/useToast'
 import { CircleCheck, Info, TriangleAlert, X } from 'lucide-vue-next'
-import { type ToastTone, useToast } from '@renderer/composables/useToast'
 
 const { items, dismiss } = useToast()
 
@@ -31,9 +33,11 @@ const toneClass: Record<ToastTone, string> = {
         :key="item.id"
         class="pointer-events-auto flex items-start gap-2.5 rounded-xl bg-surface p-3 shadow-overlay"
       >
-        <component :is="toneIcon[item.tone]" :class="['mt-0.5 size-4 shrink-0', toneClass[item.tone]]" />
+        <component :is="toneIcon[item.tone]" class="mt-0.5 size-4 shrink-0" :class="[toneClass[item.tone]]" />
         <div class="min-w-0 flex-1">
-          <p class="text-[13px] font-medium text-ink">{{ item.title }}</p>
+          <p class="text-[13px] font-medium text-ink">
+            {{ item.title }}
+          </p>
           <p v-if="item.description" class="mt-0.5 text-[12px] leading-5 text-muted">
             {{ item.description }}
           </p>

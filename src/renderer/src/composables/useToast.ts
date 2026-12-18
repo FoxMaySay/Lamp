@@ -4,6 +4,7 @@
  * Reka ships a full toast primitive, but this app only needs fire-and-forget confirmations; an
  * owned queue keeps the markup and the aria-live surface under our control.
  */
+
 import { ref } from 'vue'
 
 export type ToastTone = 'success' | 'info' | 'error'
@@ -22,13 +23,16 @@ const DEFAULT_DURATION = 3200
 let nextId = 0
 
 function dismiss(id: number): void {
-  items.value = items.value.filter((item) => item.id !== id)
+  items.value = items.value.filter(item => item.id !== id)
 }
 
 function show(input: Omit<ToastItem, 'id'>, duration = DEFAULT_DURATION): number {
   const id = ++nextId
-  items.value = [...items.value, { ...input, id }].slice(-MAX_VISIBLE)
-  window.setTimeout(() => dismiss(id), duration)
+  items.value = [
+    ...items.value,
+    { ...input, id },
+  ].slice(-MAX_VISIBLE)
+  window.setTimeout(dismiss, duration, id)
   return id
 }
 

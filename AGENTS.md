@@ -164,11 +164,15 @@ Tooling directives such as `/// <reference …>`, `// @ts-expect-error` and `/* 
 |---|---|
 | `npm run dev` | Dev mode: Vite HMR for the renderer, main/preload restart on change |
 | `npm run typecheck` | Both tsconfigs (`tsc` for main/preload, `vue-tsc` for renderer) |
+| `npm run lint` | antfu's shared ESLint preset (`eslint.config.mjs`), no writes |
+| `npm run lint:fix` | Same preset with `--fix`, rewrites files |
 | `npm run build` | Typecheck, then emit `out/` |
 | `npm run pack:dir` | Unpacked build in `dist/win-unpacked` |
 | `npm run dist:win` / `dist:mac` / `dist:linux` | Installers |
 
-There is no ESLint, Prettier, or test runner in this project. **`npm run typecheck` is the gate** — run it after any change under `src/`.
+**`npm run typecheck` is the gate** — run it after any change under `src/`; `npm run lint` must also pass before you hand work back.
+
+Formatting is automated: `simple-git-hooks` installs a `pre-commit` hook through the root `prepare` script, and `lint-staged` runs `eslint --fix` over staged JS/TS/Vue/JSON/Markdown/YAML files before restaging them. Commits therefore arrive formatted; run `lint:fix` instead of hand-fixing style. Prettier is not installed, and the config is the single source of formatting truth.
 
 ## Testing Constraints
 

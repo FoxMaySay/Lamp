@@ -2,6 +2,7 @@
 /**
  * Select built on Reka UI primitives; the trigger keeps the input height and border.
  */
+
 import { Check, ChevronDown } from 'lucide-vue-next'
 import {
   SelectContent,
@@ -20,14 +21,14 @@ export interface SelectOption {
   label: string
 }
 
-const model = defineModel<string>()
-
 defineProps<{
   id?: string
   options: SelectOption[]
   placeholder?: string
   ariaLabel?: string
 }>()
+
+const model = defineModel<string>()
 </script>
 
 <template>

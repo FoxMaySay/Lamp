@@ -4,8 +4,10 @@
  * The renderer never receives ipcRenderer or require; each method mirrors one handler in
  * src/main/index.ts and is typed by ElectronApi in src/shared/types.ts.
  */
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+
+import type { IpcRendererEvent } from 'electron'
 import type { AppInfo, ElectronApi, OpenTextFileResult } from '../shared/types'
+import { contextBridge, ipcRenderer } from 'electron'
 
 const api: ElectronApi = {
   info: () => ipcRenderer.invoke('app:info') as Promise<AppInfo>,
@@ -20,11 +22,12 @@ const api: ElectronApi = {
     return () => {
       ipcRenderer.removeListener('app:greeting', listener)
     }
-  }
+  },
 }
 
 if (process.contextIsolated) {
   contextBridge.exposeInMainWorld('api', api)
-} else {
+}
+else {
   ;(window as unknown as { api: ElectronApi }).api = api
 }

@@ -2,9 +2,8 @@
 /**
  * Single-line text input, styled to match the Card surface.
  */
-import { cn } from '@renderer/lib/utils'
 
-const model = defineModel<string>({ default: '' })
+import { cn } from '@renderer/lib/utils'
 
 const props = withDefaults(
   defineProps<{
@@ -15,6 +14,8 @@ const props = withDefaults(
   }>(),
   { type: 'text' },
 )
+
+const model = defineModel<string>({ default: '' })
 </script>
 
 <template>
@@ -29,5 +30,5 @@ const props = withDefaults(
         props.class,
       )
     "
-  />
+  >
 </template>

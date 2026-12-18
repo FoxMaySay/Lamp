@@ -5,12 +5,15 @@
  * Keyboard handling stays here: arrows move the highlight, Enter runs it, and the dialog closes
  * itself on Escape.
  */
-import { computed, ref, watch } from 'vue'
-import { Monitor, Moon, Search, Settings2, Sparkles, Sun, type LucideIcon } from 'lucide-vue-next'
-import { useRouter } from 'vue-router'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+
+import type { ThemePreference } from '@renderer/composables/useAppearance'
+import type { LucideIcon } from 'lucide-vue-next'
 import Kbd from '@renderer/components/ui/Kbd.vue'
-import { useAppearance, type ThemePreference } from '@renderer/composables/useAppearance'
+import { useAppearance } from '@renderer/composables/useAppearance'
+import { Monitor, Moon, Search, Settings2, Sparkles, Sun } from 'lucide-vue-next'
+import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 interface CommandItem {
   id: string
@@ -87,7 +90,7 @@ const filtered = computed(() => {
   if (!keyword) {
     return commands.value
   }
-  return commands.value.filter((item) =>
+  return commands.value.filter(item =>
     `${item.label}${item.hint ?? ''}${item.group}`.toLowerCase().includes(keyword),
   )
 })
@@ -95,9 +98,14 @@ const filtered = computed(() => {
 const grouped = computed(() => {
   const groups = new Map<string, CommandItem[]>()
   for (const item of filtered.value) {
-    groups.set(item.group, [...(groups.get(item.group) ?? []), item])
+    groups.set(item.group, [
+      ...(groups.get(item.group) ?? []),
+      item,
+    ])
   }
-  return [...groups.entries()]
+  return [
+    ...groups.entries(),
+  ]
 })
 
 const flat = computed(() => filtered.value)
@@ -144,8 +152,12 @@ function runActive(): void {
       <DialogContent
         class="fixed top-[16%] left-1/2 z-50 w-[min(560px,calc(100vw-48px))] -translate-x-1/2 overflow-hidden rounded-xl bg-surface shadow-overlay"
       >
-        <DialogTitle class="sr-only">命令面板</DialogTitle>
-        <DialogDescription class="sr-only">搜索页面、切换主题</DialogDescription>
+        <DialogTitle class="sr-only">
+          命令面板
+        </DialogTitle>
+        <DialogDescription class="sr-only">
+          搜索页面、切换主题
+        </DialogDescription>
 
         <div class="flex items-center gap-2 border-b border-line px-3.5">
           <Search class="size-4 shrink-0 text-muted" />
@@ -157,7 +169,7 @@ function runActive(): void {
             @keydown.down.prevent="move(1)"
             @keydown.up.prevent="move(-1)"
             @keydown.enter.prevent="runActive"
-          />
+          >
           <Kbd>Esc</Kbd>
         </div>
 
@@ -170,10 +182,10 @@ function runActive(): void {
               v-for="item in items"
               :key="item.id"
               type="button"
-              :class="[
-                'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors',
-                flat[activeIndex]?.id === item.id ? 'bg-default text-ink' : 'text-ink-soft hover:bg-fill',
-              ]"
+              class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors"
+              :class="flat[activeIndex]?.id === item.id
+                ? 'bg-default text-ink'
+                : 'text-ink-soft hover:bg-fill'"
               @mouseenter="activeIndex = flat.findIndex((entry) => entry.id === item.id)"
               @click="
                 item.run();

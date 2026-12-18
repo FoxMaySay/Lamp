@@ -4,22 +4,34 @@
  *
  * `class` is a declared prop so callers can extend layout without fighting attribute merging.
  */
-import { cva, type VariantProps } from 'class-variance-authority'
+
+import type { VariantProps } from 'class-variance-authority'
 import { cn } from '@renderer/lib/utils'
+import { cva } from 'class-variance-authority'
 
 defineOptions({ inheritAttrs: false })
+
+const props = withDefaults(
+  defineProps<{
+    variant?: NonNullable<Variants['variant']>
+    size?: NonNullable<Variants['size']>
+    type?: 'button' | 'submit' | 'reset'
+    class?: string
+  }>(),
+  { variant: 'secondary', size: 'md', type: 'button' },
+)
 
 const buttonVariants = cva(
   'inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
-        secondary: 'bg-default text-ink hover:bg-default-hover',
-        tertiary: 'text-muted hover:bg-fill hover:text-ink',
-        outline: 'border border-line text-ink-soft hover:bg-fill hover:text-ink',
-        ghost: 'text-ink-soft hover:bg-fill hover:text-ink',
-        danger: 'bg-danger text-danger-ink hover:bg-danger-hover',
+        'primary': 'bg-accent text-accent-ink hover:bg-accent-hover',
+        'secondary': 'bg-default text-ink hover:bg-default-hover',
+        'tertiary': 'text-muted hover:bg-fill hover:text-ink',
+        'outline': 'border border-line text-ink-soft hover:bg-fill hover:text-ink',
+        'ghost': 'text-ink-soft hover:bg-fill hover:text-ink',
+        'danger': 'bg-danger text-danger-ink hover:bg-danger-hover',
         'danger-soft': 'bg-danger-soft text-danger-soft-foreground hover:bg-danger-soft-hover',
       },
       size: {
@@ -34,16 +46,6 @@ const buttonVariants = cva(
 )
 
 type Variants = VariantProps<typeof buttonVariants>
-
-const props = withDefaults(
-  defineProps<{
-    variant?: NonNullable<Variants['variant']>
-    size?: NonNullable<Variants['size']>
-    type?: 'button' | 'submit' | 'reset'
-    class?: string
-  }>(),
-  { variant: 'secondary', size: 'md', type: 'button' },
-)
 </script>
 
 <template>

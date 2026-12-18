@@ -5,9 +5,17 @@
  * Importing an outline is the only path here that touches the main process: it reuses the
  * text-file dialog and turns the picked file into a new draft row.
  */
-import { computed, ref } from 'vue'
+
+import type { ScriptDraft } from '@renderer/data/demo'
+import Badge from '@renderer/components/ui/Badge.vue'
+import Button from '@renderer/components/ui/Button.vue'
+import Card from '@renderer/components/ui/Card.vue'
+import EmptyState from '@renderer/components/ui/EmptyState.vue'
+import Input from '@renderer/components/ui/Input.vue'
+import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
+import { useToast } from '@renderer/composables/useToast'
+import { drafts as sampleDrafts } from '@renderer/data/demo'
 import { ArrowUpRight, FileText, FolderOpen, Search, Trash2, Upload } from 'lucide-vue-next'
-import { useRouter } from 'vue-router'
 import {
   DialogContent,
   DialogDescription,
@@ -16,19 +24,13 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
-import Badge from '@renderer/components/ui/Badge.vue'
-import Button from '@renderer/components/ui/Button.vue'
-import Card from '@renderer/components/ui/Card.vue'
-import EmptyState from '@renderer/components/ui/EmptyState.vue'
-import Input from '@renderer/components/ui/Input.vue'
-import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
-import { useToast } from '@renderer/composables/useToast'
-import { drafts as sampleDrafts, type ScriptDraft } from '@renderer/data/demo'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 const toast = useToast()
 const router = useRouter()
 
-const list = ref<ScriptDraft[]>(sampleDrafts.map((draft) => ({ ...draft })))
+const list = ref<ScriptDraft[]>(sampleDrafts.map(draft => ({ ...draft })))
 const keyword = ref('')
 const filter = ref<'all' | 'draft' | 'ready'>('all')
 const selectedId = ref<string | null>(null)
@@ -44,14 +46,14 @@ const visibleDrafts = computed(() => {
   const term = keyword.value.trim().toLowerCase()
   return list.value.filter((draft) => {
     const matchesFilter = filter.value === 'all' || draft.status === filter.value
-    const matchesTerm =
-      !term ||
-      `${draft.title}${draft.synopsis}${draft.genre}`.toLowerCase().includes(term)
+    const matchesTerm
+      = !term
+        || `${draft.title}${draft.synopsis}${draft.genre}`.toLowerCase().includes(term)
     return matchesFilter && matchesTerm
   })
 })
 
-const selected = computed(() => list.value.find((draft) => draft.id === selectedId.value) ?? null)
+const selected = computed(() => list.value.find(draft => draft.id === selectedId.value) ?? null)
 
 function fileNameOf(path: string): string {
   const segments = path.split(/[\\/]/)
@@ -68,7 +70,9 @@ async function importOutline(): Promise<void> {
     if (result.canceled) {
       return
     }
-    const title = result.filePath ? fileNameOf(result.filePath) : '未命名大纲'
+    const title = result.filePath
+      ? fileNameOf(result.filePath)
+      : '未命名大纲'
     const preview = (result.content ?? '').replace(/\s+/g, ' ').slice(0, 60)
     const draft: ScriptDraft = {
       id: `draft-import-${Date.now()}`,
@@ -82,13 +86,17 @@ async function importOutline(): Promise<void> {
     list.value = [draft, ...list.value]
     selectedId.value = draft.id
     toast.show({ tone: 'success', title: '已导入大纲', description: result.filePath })
-  } catch (cause) {
+  }
+  catch (cause) {
     toast.show({
       tone: 'error',
       title: '导入失败',
-      description: cause instanceof Error ? cause.message : String(cause),
+      description: cause instanceof Error
+        ? cause.message
+        : String(cause),
     })
-  } finally {
+  }
+  finally {
     importing.value = false
   }
 }
@@ -98,7 +106,7 @@ function removeSelected(): void {
     return
   }
   const title = selected.value.title
-  list.value = list.value.filter((draft) => draft.id !== selected.value?.id)
+  list.value = list.value.filter(draft => draft.id !== selected.value?.id)
   selectedId.value = null
   toast.show({ tone: 'info', title: '已移除', description: `《${title}》已从本地列表中移除` })
 }
@@ -114,8 +122,12 @@ function continueInStudio(): void {
     <div class="mx-auto flex max-w-6xl flex-col gap-6 px-8 py-8">
       <section class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="text-[11px] tracking-[0.16em] text-accent uppercase">脚本库</p>
-          <h1 class="mt-2 font-display text-[34px] leading-tight text-ink">所有草稿都在这里</h1>
+          <p class="text-[11px] tracking-[0.16em] text-accent uppercase">
+            脚本库
+          </p>
+          <h1 class="mt-2 font-display text-[34px] leading-tight text-ink">
+            所有草稿都在这里
+          </h1>
           <p class="mt-1.5 text-[13px] text-muted">
             共 {{ list.length }} 个项目，其中 {{ list.filter((d) => d.status === 'ready').length }} 个已完稿。
           </p>
@@ -147,12 +159,16 @@ function continueInStudio(): void {
               </div>
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex items-center gap-2">
-                  <p class="truncate text-[13.5px] font-medium text-ink">{{ draft.title }}</p>
+                  <p class="truncate text-[13.5px] font-medium text-ink">
+                    {{ draft.title }}
+                  </p>
                   <Badge :variant="draft.status === 'ready' ? 'success' : 'neutral'">
                     {{ draft.status === 'ready' ? '已完稿' : '草稿' }}
                   </Badge>
                 </div>
-                <p class="truncate text-[12px] text-muted">{{ draft.synopsis }}</p>
+                <p class="truncate text-[12px] text-muted">
+                  {{ draft.synopsis }}
+                </p>
               </div>
               <div class="hidden shrink-0 items-center gap-4 text-[11.5px] text-muted sm:flex">
                 <span class="rounded border border-line px-1.5 py-0.5">{{ draft.genre }}</span>
@@ -170,7 +186,9 @@ function continueInStudio(): void {
         title="没有匹配的项目"
         description="换个关键词，或清空筛选条件后再看看。"
       >
-        <template #icon><Search class="size-4" /></template>
+        <template #icon>
+          <Search class="size-4" />
+        </template>
         <template #action>
           <Button
             variant="outline"
@@ -210,11 +228,17 @@ function continueInStudio(): void {
 
             <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
               <div class="space-y-1.5">
-                <p class="text-[11px] tracking-[0.12em] text-muted uppercase">一句话梗概</p>
-                <p class="text-[13px] leading-6 text-ink">{{ selected.synopsis }}</p>
+                <p class="text-[11px] tracking-[0.12em] text-muted uppercase">
+                  一句话梗概
+                </p>
+                <p class="text-[13px] leading-6 text-ink">
+                  {{ selected.synopsis }}
+                </p>
               </div>
               <div class="space-y-1.5">
-                <p class="text-[11px] tracking-[0.12em] text-muted uppercase">下一步</p>
+                <p class="text-[11px] tracking-[0.12em] text-muted uppercase">
+                  下一步
+                </p>
                 <p class="text-[12.5px] leading-6 text-ink-soft">
                   在创作台继续扩写分集结构，或导入本地大纲替换当前版本。编辑器与版本历史尚未接入。
                 </p>

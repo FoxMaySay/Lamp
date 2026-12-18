@@ -2,21 +2,26 @@
 /**
  * Setting row: label and description on the left, toggle on the right.
  */
-import { SwitchRoot, SwitchThumb } from 'reka-ui'
 
-const model = defineModel<boolean>({ default: false })
+import { SwitchRoot, SwitchThumb } from 'reka-ui'
 
 defineProps<{
   label: string
   description?: string
 }>()
+
+const model = defineModel<boolean>({ default: false })
 </script>
 
 <template>
   <div class="flex items-center justify-between gap-6">
     <div class="min-w-0">
-      <p class="text-[13.5px] text-ink">{{ label }}</p>
-      <p v-if="description" class="mt-0.5 text-[12px] leading-5 text-muted">{{ description }}</p>
+      <p class="text-[13.5px] text-ink">
+        {{ label }}
+      </p>
+      <p v-if="description" class="mt-0.5 text-[12px] leading-5 text-muted">
+        {{ description }}
+      </p>
     </div>
     <SwitchRoot
       v-model="model"

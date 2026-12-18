@@ -5,7 +5,28 @@
  * The generation run is a timed simulation, not a model call; everything it renders carries the
  * sample marker so the numbers never read as real results.
  */
-import { computed, onUnmounted, ref } from 'vue'
+
+import Badge from '@renderer/components/ui/Badge.vue'
+import Button from '@renderer/components/ui/Button.vue'
+import Card from '@renderer/components/ui/Card.vue'
+import Field from '@renderer/components/ui/Field.vue'
+import Select from '@renderer/components/ui/Select.vue'
+import Textarea from '@renderer/components/ui/Textarea.vue'
+import { usePreferences } from '@renderer/composables/usePreferences'
+import { useToast } from '@renderer/composables/useToast'
+import {
+  characters,
+  dialogueSample,
+  drafts,
+  episodeBeats,
+  episodeOptions,
+  generationSteps,
+  genreOptions,
+  hookItems,
+  studioTips,
+  synopsisExamples,
+  toneOptions,
+} from '@renderer/data/demo'
 import {
   ArrowRight,
   Check,
@@ -18,27 +39,7 @@ import {
   Wand2,
 } from 'lucide-vue-next'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
-import Badge from '@renderer/components/ui/Badge.vue'
-import Button from '@renderer/components/ui/Button.vue'
-import Card from '@renderer/components/ui/Card.vue'
-import Field from '@renderer/components/ui/Field.vue'
-import Select from '@renderer/components/ui/Select.vue'
-import Textarea from '@renderer/components/ui/Textarea.vue'
-import { useToast } from '@renderer/composables/useToast'
-import { usePreferences } from '@renderer/composables/usePreferences'
-import {
-  characters,
-  dialogueSample,
-  drafts,
-  episodeBeats,
-  episodeOptions,
-  genreOptions,
-  generationSteps,
-  hookItems,
-  studioTips,
-  synopsisExamples,
-  toneOptions,
-} from '@renderer/data/demo'
+import { computed, onUnmounted, ref } from 'vue'
 
 type Stage = 'idle' | 'generating' | 'done'
 type ResultTab = 'beats' | 'hooks' | 'cast' | 'dialogue'
@@ -57,11 +58,14 @@ const resultTab = ref<ResultTab>('beats')
 
 let timer: number | null = null
 
-const genreSelect = genreOptions.map((option) => ({ value: option, label: option }))
-const episodeSelect = episodeOptions.map((option) => ({ value: String(option), label: `${option} 集` }))
-const toneSelect = toneOptions.map((option) => ({ value: option, label: option }))
+const genreSelect = genreOptions.map(option => ({ value: option, label: option }))
+const episodeSelect = episodeOptions.map(option => ({
+  value: String(option),
+  label: `${option} 集`,
+}))
+const toneSelect = toneOptions.map(option => ({ value: option, label: option }))
 
-const resultTabs: { value: ResultTab; label: string }[] = [
+const resultTabs: { value: ResultTab, label: string }[] = [
   { value: 'beats', label: '分集结构' },
   { value: 'hooks', label: '剧情钩子' },
   { value: 'cast', label: '人物小传' },
@@ -140,7 +144,9 @@ onUnmounted(stopTimer)
             输入设定，生成整季结构、每集钩子与人物小传；之后每一处都可以继续改写。
           </p>
         </div>
-        <Badge variant="outline" class="hidden shrink-0 sm:inline-flex">本地演示 · 未接入模型</Badge>
+        <Badge variant="outline" class="hidden shrink-0 sm:inline-flex">
+          本地演示 · 未接入模型
+        </Badge>
       </section>
 
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
@@ -237,10 +243,16 @@ onUnmounted(stopTimer)
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-2">
                 <Clapperboard class="size-4 text-accent" />
-                <h2 class="text-[14px] font-semibold text-ink">《逆流而上》· 整季结构</h2>
-                <Badge variant="sample">示例输出</Badge>
+                <h2 class="text-[14px] font-semibold text-ink">
+                  《逆流而上》· 整季结构
+                </h2>
+                <Badge variant="sample">
+                  示例输出
+                </Badge>
               </div>
-              <p class="text-[11.5px] text-muted">{{ episodeCount }} 集 · {{ genre }} · {{ tone }}</p>
+              <p class="text-[11.5px] text-muted">
+                {{ episodeCount }} 集 · {{ genre }} · {{ tone }}
+              </p>
             </div>
 
             <TabsRoot v-model="resultTab" class="flex flex-col gap-4">
@@ -265,8 +277,12 @@ onUnmounted(stopTimer)
                     {{ String(episode.no).padStart(2, '0') }}
                   </span>
                   <div class="min-w-0 space-y-1">
-                    <p class="text-[13.5px] font-medium text-ink">{{ episode.title }}</p>
-                    <p class="text-[12.5px] leading-5 text-ink-soft">{{ episode.beat }}</p>
+                    <p class="text-[13.5px] font-medium text-ink">
+                      {{ episode.title }}
+                    </p>
+                    <p class="text-[12.5px] leading-5 text-ink-soft">
+                      {{ episode.beat }}
+                    </p>
                     <p class="flex items-start gap-1.5 text-[12px] leading-5 text-accent">
                       <Sparkles class="mt-1 size-3 shrink-0" />
                       <span>{{ episode.hook }}</span>
@@ -282,10 +298,14 @@ onUnmounted(stopTimer)
                   class="flex flex-col gap-2 rounded-lg border border-line bg-surface-2 p-3.5"
                 >
                   <div class="flex items-center justify-between">
-                    <Badge variant="accent">{{ hook.type }}</Badge>
+                    <Badge variant="accent">
+                      {{ hook.type }}
+                    </Badge>
                     <span class="font-mono text-[10.5px] text-muted">{{ hook.episode }}</span>
                   </div>
-                  <p class="text-[12.5px] leading-5 text-ink-soft">{{ hook.text }}</p>
+                  <p class="text-[12.5px] leading-5 text-ink-soft">
+                    {{ hook.text }}
+                  </p>
                 </article>
               </TabsContent>
 
@@ -302,12 +322,18 @@ onUnmounted(stopTimer)
                   </div>
                   <div class="min-w-0 space-y-1">
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p class="text-[13.5px] font-medium text-ink">{{ character.name }}</p>
+                      <p class="text-[13.5px] font-medium text-ink">
+                        {{ character.name }}
+                      </p>
                       <span class="text-[11.5px] text-muted">{{ character.role }}</span>
                       <span class="font-mono text-[10.5px] text-muted">{{ character.age }}</span>
                     </div>
-                    <p class="text-[12px] text-accent">{{ character.tagline }}</p>
-                    <p class="text-[12.5px] leading-5 text-ink-soft">{{ character.bio }}</p>
+                    <p class="text-[12px] text-accent">
+                      {{ character.tagline }}
+                    </p>
+                    <p class="text-[12.5px] leading-5 text-ink-soft">
+                      {{ character.bio }}
+                    </p>
                   </div>
                 </article>
               </TabsContent>
@@ -339,7 +365,9 @@ onUnmounted(stopTimer)
             <div class="grid size-9 place-items-center rounded-full bg-surface-2 text-muted">
               <Clapperboard class="size-4" />
             </div>
-            <p class="text-[13px] text-ink">还没有生成结果</p>
+            <p class="text-[13px] text-ink">
+              还没有生成结果
+            </p>
             <p class="max-w-sm text-[12px] leading-5 text-muted">
               填好梗概与参数后点击「生成整季脚本」，这里会出现分集结构、钩子、人物与台词样例。
             </p>
@@ -348,7 +376,9 @@ onUnmounted(stopTimer)
 
         <aside class="flex min-w-0 flex-col gap-6">
           <Card class="flex flex-col gap-3">
-            <h2 class="text-[13px] font-semibold text-ink">创作提示</h2>
+            <h2 class="text-[13px] font-semibold text-ink">
+              创作提示
+            </h2>
             <ol class="flex flex-col gap-3">
               <li v-for="(tip, index) in studioTips" :key="tip" class="flex gap-2.5">
                 <span
@@ -356,14 +386,18 @@ onUnmounted(stopTimer)
                 >
                   {{ index + 1 }}
                 </span>
-                <p class="text-[12px] leading-5 text-ink-soft">{{ tip }}</p>
+                <p class="text-[12px] leading-5 text-ink-soft">
+                  {{ tip }}
+                </p>
               </li>
             </ol>
           </Card>
 
           <Card class="flex flex-col gap-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-[13px] font-semibold text-ink">继续写作</h2>
+              <h2 class="text-[13px] font-semibold text-ink">
+                继续写作
+              </h2>
               <RouterLink
                 to="/library"
                 class="flex items-center gap-1 text-[11.5px] text-muted transition-colors hover:text-accent"

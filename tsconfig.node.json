@@ -1,17 +1,17 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "paths": {
+      "@shared/*": ["./src/shared/*"]
+    },
+    "types": ["electron-vite/node", "node"]
+  },
   "include": [
     "electron.vite.config.ts",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*"
-  ],
-  "compilerOptions": {
-    "composite": true,
-    "tsBuildInfoFile": "node_modules/.tmp/tsconfig.node.tsbuildinfo",
-    "types": ["electron-vite/node", "node"],
-    "paths": {
-      "@shared/*": ["./src/shared/*"]
-    }
-  }
+  ]
 }

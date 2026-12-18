@@ -1,9 +1,10 @@
 /**
  * Runtime information shared by the sidebar and the settings page, fetched once per window.
  */
+
+import type { AppInfo } from '@shared/types'
 import { createGlobalState } from '@vueuse/core'
 import { ref } from 'vue'
-import type { AppInfo } from '@shared/types'
 
 export const useRuntimeInfo = createGlobalState(() => {
   const info = ref<AppInfo | null>(null)
@@ -18,9 +19,13 @@ export const useRuntimeInfo = createGlobalState(() => {
     error.value = null
     try {
       info.value = await window.api.info()
-    } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
-    } finally {
+    }
+    catch (cause) {
+      error.value = cause instanceof Error
+        ? cause.message
+        : String(cause)
+    }
+    finally {
       loading.value = false
     }
   }

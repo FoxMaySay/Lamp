@@ -2,9 +2,8 @@
 /**
  * Multi-line input used by the synopsis composer.
  */
-import { cn } from '@renderer/lib/utils'
 
-const model = defineModel<string>({ default: '' })
+import { cn } from '@renderer/lib/utils'
 
 const props = withDefaults(
   defineProps<{
@@ -15,6 +14,8 @@ const props = withDefaults(
   }>(),
   { rows: 4 },
 )
+
+const model = defineModel<string>({ default: '' })
 </script>
 
 <template>

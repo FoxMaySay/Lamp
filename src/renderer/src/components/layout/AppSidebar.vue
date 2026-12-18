@@ -3,12 +3,13 @@
  * Primary navigation: brand, the two work areas, and a quota block that marks its numbers as
  * sample data.
  */
-import { computed } from 'vue'
-import { Diamond, LibraryBig, Settings2, Sparkles } from 'lucide-vue-next'
+
 import type { Component } from 'vue'
-import { RouterLink } from 'vue-router'
 import Badge from '@renderer/components/ui/Badge.vue'
 import { useRuntimeInfo } from '@renderer/composables/useRuntimeInfo'
+import { Diamond, LibraryBig, Settings2, Sparkles } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 
 interface NavItem {
   to: string
@@ -21,14 +22,16 @@ const workItems: NavItem[] = [
   { to: '/library', label: '脚本库', icon: LibraryBig },
 ]
 
-const systemItems: NavItem[] = [{ to: '/settings', label: '设置', icon: Settings2 }]
+const systemItems: NavItem[] = [
+  { to: '/settings', label: '设置', icon: Settings2 },
+]
 
 const { info } = useRuntimeInfo()
 
 const electronVersion = computed(() => info.value?.electron ?? '—')
 
-const navClass =
-  'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink'
+const navClass
+  = 'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink'
 const navActiveClass = 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent'
 </script>
 
@@ -41,8 +44,12 @@ const navActiveClass = 'bg-accent-soft text-accent hover:bg-accent-soft hover:te
         <Diamond class="size-4" :stroke-width="1.8" />
       </div>
       <div class="leading-tight">
-        <p class="text-[13.5px] font-semibold tracking-wide text-ink">inksss</p>
-        <p class="text-[10.5px] tracking-[0.14em] text-muted uppercase">moke studio</p>
+        <p class="text-[13.5px] font-semibold tracking-wide text-ink">
+          inksss
+        </p>
+        <p class="text-[10.5px] tracking-[0.14em] text-muted uppercase">
+          moke studio
+        </p>
       </div>
     </div>
 
@@ -83,8 +90,12 @@ const navActiveClass = 'bg-accent-soft text-accent hover:bg-accent-soft hover:te
     <div class="mt-auto space-y-3 pt-6">
       <div class="rounded-lg border border-line bg-surface-2 p-3">
         <div class="flex items-center justify-between gap-2">
-          <p class="text-[11px] tracking-wide text-muted">本月生成</p>
-          <Badge variant="sample">示例</Badge>
+          <p class="text-[11px] tracking-wide text-muted">
+            本月生成
+          </p>
+          <Badge variant="sample">
+            示例
+          </Badge>
         </div>
         <p class="mt-1 font-display text-2xl leading-none text-ink">
           128<span class="ml-1 font-sans text-[11px] text-muted">集</span>
@@ -92,7 +103,9 @@ const navActiveClass = 'bg-accent-soft text-accent hover:bg-accent-soft hover:te
         <div class="mt-2.5 h-1 overflow-hidden rounded-full bg-surface-3">
           <div class="h-full w-[64%] rounded-full bg-accent" />
         </div>
-        <p class="mt-1.5 text-[11px] text-muted">剩余 72 集额度</p>
+        <p class="mt-1.5 text-[11px] text-muted">
+          剩余 72 集额度
+        </p>
       </div>
 
       <div class="flex items-center gap-2 px-1 text-[11px] text-muted">

@@ -38,10 +38,14 @@ npm run dev
 | `npm run dev` | 开发模式 |
 | `npm run start` | 预览已构建产物（需先 `npm run build`） |
 | `npm run typecheck` | 主进程 + 渲染进程类型检查 |
+| `npm run lint` | antfu ESLint 规范检查（不写文件） |
+| `npm run lint:fix` | 按规范自动格式化 |
 | `npm run build` | 类型检查 + 产出 `out/` |
 | `npm run pack:dir` | 免安装目录包到 `dist/win-unpacked` |
 | `npm run dist:win` / `dist:mac` / `dist:linux` | 生成安装包 |
 
+提交时 `simple-git-hooks` 会调用 `lint-staged`，对暂存区的代码跑一次 `eslint --fix` 再提交；
+`npm install` 通过根目录的 `prepare` 脚本自动装好这个钩子。
 
 ## License
 
