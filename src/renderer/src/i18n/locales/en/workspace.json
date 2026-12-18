@@ -81,6 +81,11 @@
       "error": "Couldn't rename the script. Please try again."
     },
     "delete": {
+      "title": "Delete script",
+      "description": "Deleting “{name}” also removes its scenes, characters, outline and storyboards. This can't be undone.",
+      "confirmLabel": "Type the script name to confirm",
+      "confirmPlaceholder": "Type {name}",
+      "submit": "Delete script",
       "error": "Couldn't delete the script. Please try again."
     },
     "kind": {

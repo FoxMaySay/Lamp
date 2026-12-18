@@ -4,7 +4,7 @@
 >
 > 使用方法：按阶段（P0 → P5）顺序推进；每个阶段内有编号步骤（S1…S33）；每完成一步回写勾选框，阶段末做门禁验收。未通过门禁不得进入下一阶段。
 >
-> 状态：P1 已完成（门禁 G1 通过）；P2–P5 待实施
+> 状态：P1 已完成（门禁 G1 通过）；P2 代码落地完成（门禁 G2 静态检查通过，功能走查待运行验收）；P3–P5 待实施
 > 来源：`D:\Code\ink`（Nuxt 4 + Nuxt UI + Nitro + PostgreSQL，网页端）
 > 目标：`D:\Code\inksss`（Electron 45 + electron-vite + Vue 3 + Tailwind CSS 4，桌面端）
 
@@ -128,9 +128,14 @@ P0 基线
 
 ### 步骤 S1 基线确认
 
-- [ ] S1.1 记录 `git status`：确认存在并行未提交的 lint/格式化改动，约定不回退、不提交、不建分支。
-- [ ] S1.2 确认工具链：Node 版本满足 `>=20.19`；`pnpm` 可用（当前 `node_modules` 与 `pnpm-lock.yaml` 为实际安装来源）。
-- [ ] S1.3 跑一次基线：`npm run lint`、`npm run typecheck`；若有既有失败，记录到本文“实施偏差”区，后续不归因于迁移。
+- [x] S1.1 记录 `git status`：确认存在并行未提交的 lint/格式化改动，约定不回退、不提交、不建分支。
+- [x] S1.2 确认工具链：Node 版本满足 `>=20.19`；`pnpm` 可用（当前 `node_modules` 与 `pnpm-lock.yaml` 为实际安装来源）。
+- [x] S1.3 跑一次基线：`npm run lint`、`npm run typecheck`；若有既有失败，记录到本文“实施偏差”区，后续不归因于迁移。
+
+**基线记录（2026-12-18）**：
+- 工作树：`git status --short` 无输出（干净），分支 `main`；实际无未提交改动，仍遵守不回退/不提交/不建分支约定。
+- 工具链：`node -v` → `v22.23.4`（满足 `>=20.19`）；`pnpm -v` → `10.33.0`。
+- `npm run lint`：exit 0，无告警；`npm run typecheck`（node + web）：exit 0，无报错。
 
 **交付物**：基线记录（命令 + 结果）。
 
@@ -281,38 +286,38 @@ P0 基线
 
 ### 步骤 S12 布局与头部
 
-- [ ] S12.1 容器：`h-full overflow-y-auto` + `mx-auto max-w-6xl px-8 py-8`。
-- [ ] S12.2 头部：accent 小标签「工作台」、`font-display text-[34px]` 标题、摘要（共 N 个剧本 · 星标 · 归档）；右侧 `Button primary` 新建剧本。
+- [x] S12.1 容器：`h-full overflow-y-auto` + `mx-auto max-w-6xl px-8 py-8`。
+- [x] S12.2 头部：accent 小标签「工作台」、`font-display text-[34px]` 标题、摘要（共 N 个剧本 · 星标 · 归档）；右侧 `Button primary` 新建剧本。
 
 ### 步骤 S13 工具条
 
-- [ ] S13.1 搜索 `Input`（左侧 `Search` 图标、`/` 与 `Ctrl/Cmd+K` 聚焦、清除按钮）。
-- [ ] S13.2 `SegmentedControl`：全部/星标/归档（带数量）。
-- [ ] S13.3 `Select`：最近修改/最近创建/名称 A→Z/Z→A。
-- [ ] S13.4 视图切换：两个 `IconButton` + `aria-pressed`（网格/列表），选择持久化 `inksss:workspace-layout`。
+- [x] S13.1 搜索 `Input`（左侧 `Search` 图标、`/` 与 `Ctrl/Cmd+K` 聚焦、清除按钮）。
+- [x] S13.2 `SegmentedControl`：全部/星标/归档（带数量）。
+- [x] S13.3 `Select`：最近修改/最近创建/名称 A→Z/Z→A。
+- [x] S13.4 视图切换：两个 `IconButton` + `aria-pressed`（网格/列表），选择持久化 `inksss:workspace-layout`。
 
 ### 步骤 S14 列表与卡片
 
-- [ ] S14.1 网格：`Card` + `RouterLink` 全卡覆盖层 + 星标 `IconButton` + `Menu`（重命名/归档·移出/删除）；类型/归档 `Badge`；场次/字数；`hover:shadow-overlay` 过渡。
-- [ ] S14.2 列表：`Card :padded="false"` + `divide-y divide-line` 行，字段一致。
+- [x] S14.1 网格：`Card` + `RouterLink` 全卡覆盖层 + 星标 `IconButton` + `Menu`（重命名/归档·移出/删除）；类型/归档 `Badge`；场次/字数；`hover:shadow-overlay` 过渡。
+- [x] S14.2 列表：`Card :padded="false"` + `divide-y divide-line` 行，字段一致。
 
 ### 步骤 S15 加载/错误/空态
 
-- [ ] S15.1 加载：6 个骨架 `Card`（`animate-pulse-soft`）。
-- [ ] S15.2 失败：`Alert tone="error"` + 重试。
-- [ ] S15.3 空态：`EmptyState` 四分支（搜索无结果、无星标、无归档、全新空仓），不同文案与动作。
+- [x] S15.1 加载：6 个骨架 `Card`（`animate-pulse-soft`）。
+- [x] S15.2 失败：`Alert tone="error"` + 重试。
+- [x] S15.3 空态：`EmptyState` 四分支（搜索无结果、无星标、无归档、全新空仓），不同文案与动作。
 
 ### 步骤 S16 对话框与行为
 
-- [ ] S16.1 新建：名称 `Input` + 类型 `SegmentedControl`（默认短剧），名称即时校验与 20 字上限。
-- [ ] S16.2 重命名、删除（输入名称确认，`SCRIPT_NOT_FOUND` 视为已删除）。
-- [ ] S16.3 乐观更新 + 失败回滚；`busyIds`；toast；`view/sort/q` 同步 route query（刷新/后退恢复）。
+- [x] S16.1 新建：名称 `Input` + 类型 `SegmentedControl`（默认短剧），名称即时校验与 20 字上限。
+- [x] S16.2 重命名、删除（输入名称确认，`SCRIPT_NOT_FOUND` 视为已删除）。
+- [x] S16.3 乐观更新 + 失败回滚；`busyIds`；toast；`view/sort/q` 同步 route query（刷新/后退恢复）。
 
 **改动文件**：`pages/WorkspacePage.vue`、`components/workspace/**`。
 
 **门禁 G2**：
 
-- [ ] `npm run lint`、`npm run typecheck` 通过
+- [x] `npm run lint`、`npm run typecheck` 通过
 - [ ] 空态→新建→跳转、搜索/分组/排序/视图、星标/归档/重命名/删除、刷新后状态保持
 - [ ] 所有文案走 i18n，中英切换正常
 
@@ -612,3 +617,6 @@ SCRIPT_EXPORT_EMPTY, STORE_WRITE_FAILED, EXPORT_PDF_FAILED, INTERNAL_ERROR
 | 2026-12-18 | P1 / S10.3 | `sandbox` 置 `true` 后先做隐藏窗口 IPC 冒烟再保留，未回退 | 计划列出的风险项需要实测 | 预加载仅依赖 `electron`，无需回退 |
 | 2026-12-18 | P1 / S31.1 | 提前删除 `StudioPage.vue`、`LibraryPage.vue`、`data/demo.ts`、`composables/usePreferences.ts` | S10.4 移除 `dialog:open-text-file` 后这些页面无法通过类型检查 | P5 的清理项减少 4 个文件；旧路由与示例数据已无残留 |
 | 2026-12-18 | P1 / S4.7 | `MarkdownField.vue` 的正文 Markdown 样式写在组件 scoped CSS，`style.css` 未改 | 遵循「不新增色板/utility」 | 样式仍只用现有令牌变量，作用域限定在该字段 |
+| 2026-12-18 | P2 / S13.1 | 工作台内 `/` 与 Ctrl/Cmd+K 聚焦搜索；捕获阶段拦截 Ctrl/Cmd+K，工作台上不再同时触发全局命令面板快捷键 | S13.1 要求工作台搜索聚焦快捷键，避免同时打开命令面板造成焦点冲突 | 仅 `/workspace` 路由受影响，其他页面 ⌘K 仍打开命令面板 |
+| 2026-12-18 | P2 / S16.2 | 新增 `workspace.delete.title/description/confirmLabel/confirmPlaceholder/submit` 中英文案 | 输入名称确认删除弹窗需要完整说明文案，现有语言包只有 `delete.error` | 仅补充语言包键，无代码语义变化 |
+| 2026-12-18 | P2 / S14–S16 | 为 `IconButton` 补充 `pressed/disabled/class` 并把 `$attrs` 透传到内部 `Button` | 布局切换需要 `aria-pressed`，卡片星标/菜单需要透传点击事件 | 向后兼容，未使用的现有调用不受影响 |

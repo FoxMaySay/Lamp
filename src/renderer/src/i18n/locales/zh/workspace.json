@@ -81,6 +81,11 @@
       "error": "重命名失败，请稍后重试。"
     },
     "delete": {
+      "title": "删除剧本",
+      "description": "删除《{name}》后，场次、人物、大纲与分镜会一并删除，且无法恢复。",
+      "confirmLabel": "输入剧本名称以确认",
+      "confirmPlaceholder": "键入 {name}",
+      "submit": "删除剧本",
       "error": "删除失败，请稍后重试。"
     },
     "kind": {
