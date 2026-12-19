@@ -3,15 +3,20 @@
  * conversation, throttles content persistence, broadcasts sequenced events and recovers on restart.
  *
  * A run outlives the page that started it. The renderer can re-attach at any time and receive a
- * snapshot plus later `seq`-ordered events; stopping or quitting finalizes state synchronously so
- * the database never keeps a dangling streaming row.
+ * snapshot plus buffered `seq` events; retries, continuations and the persisted queue (including
+ * stale proposals) all finalize synchronously so the database never keeps a dangling streaming row.
  */
 
 import type {
   AiChatAttachInput,
   AiChatAttachResult,
+  AiChatCancelQueuedInput,
+  AiChatDrainQueueInput,
+  AiChatDrainQueueResult,
   AiChatEvent,
   AiChatEventBase,
+  AiChatQueueInput,
+  AiChatQueueResult,
   AiChatRetryInput,
   AiChatRetryResult,
   AiChatSendInput,
@@ -26,6 +31,7 @@ import type {
   ScriptAiMessageDto,
   ScriptAiMessageStatus,
   ScriptAiProposalDto,
+  ScriptAiRetryMode,
   ScriptAiSkillSnapshot,
 } from '@shared/types'
 import type { BrowserWindow } from 'electron'
@@ -38,8 +44,10 @@ import { nowIso } from '@shared/utils/date'
 import { normalizeStoredBlocks, scriptBlocksRevision } from '@shared/utils/script-blocks'
 import { uuid7 } from '@shared/utils/uuid7'
 import { runAiChatTurn } from './ai-chat'
+import { aiRetryAdvice } from './ai-client'
 import { getAiConfig, resolveAiConfig } from './ai-config'
 import { clearAiEditMessageLinks, linkLegacyAiEditMessages } from './ai-edits'
+import { SCRIPT_AI_CONTINUE_INSTRUCTION } from './ai-prompt'
 import { AiSessionStore } from './ai-session'
 import { DomainError, toApiErrorPayload } from './errors'
 import { requireScene, requireScript } from './script-access'
@@ -48,6 +56,13 @@ const HISTORY_LIMIT = 20
 const PERSIST_INTERVAL_MS = 400
 const PERSIST_CHARS = 512
 const TERMINAL_EVENT_COUNT = 2
+const MAX_EVENT_BUFFER = 2000
+const MAX_CONTINUE_OVERLAP = 400
+const DEFAULT_MAX_RETRIES = 2
+const MAX_RETRIES_CAP = 5
+const MAX_RETRY_AFTER_MS = 60_000
+const RETRY_BASE_DELAY_MS = 500
+const MAX_RETRIES_PREFERENCE = 'ai.maxRetries'
 
 interface ActiveRun {
   runId: string
@@ -57,12 +72,19 @@ interface ActiveRun {
   sceneId: string
   selectionBlockIds: string[]
   skills: ScriptAiSkillSnapshot[]
+  config: AiConfigDto
+  maxRetries: number
   controller: AbortController
   seq: number
   content: string
   persistedLength: number
   flushTimer: ReturnType<typeof setTimeout> | null
   proposal?: ScriptAiProposalDto
+  events: AiChatEvent[]
+  retryCount: number
+  continueBase?: string
+  continueHeld: string
+  continueResolved: boolean
   finalized: boolean
 }
 
@@ -74,14 +96,54 @@ interface StartRunInput {
   skills: ScriptAiSkillSnapshot[]
   assistantMessageId: string
   config: AiConfigDto
+  maxRetries: number
   history: ScriptAiHistoryMessage[]
+  initialContent?: string
+  continueBase?: string
 }
 
 type RunnerEvent
   = | AiChatTurnEvent
     | { type: 'status', status: ScriptAiMessageStatus }
+    | { type: 'retry', attempt: number, maxRetries: number, delayMs: number }
     | { type: 'done' }
     | { type: 'error', name: ApiErrorName, message: string }
+
+function resolveMaxRetries(preferences: Record<string, string>): number {
+  const raw = preferences[MAX_RETRIES_PREFERENCE]
+  if (raw === undefined)
+    return DEFAULT_MAX_RETRIES
+  const parsed = Number.parseInt(raw, 10)
+  if (!Number.isFinite(parsed))
+    return DEFAULT_MAX_RETRIES
+  return Math.min(Math.max(parsed, 0), MAX_RETRIES_CAP)
+}
+
+function retryDelayMs(retryAfterMs: number | undefined, attempt: number): number {
+  if (retryAfterMs !== undefined)
+    return Math.min(Math.max(Math.round(retryAfterMs), 0), MAX_RETRY_AFTER_MS)
+  return Math.min(MAX_RETRY_AFTER_MS, RETRY_BASE_DELAY_MS * 2 ** (attempt - 1))
+}
+
+function findContinueOverlap(base: string, held: string, final: boolean): number | null {
+  const limit = Math.min(base.length, MAX_CONTINUE_OVERLAP)
+  if (limit === 0)
+    return 0
+  let best = 0
+  for (let length = Math.min(held.length, limit); length >= 0; length -= 1) {
+    if (base.slice(base.length - length) === held.slice(0, length)) {
+      best = length
+      break
+    }
+  }
+  if (!final && held.length < limit) {
+    for (let length = held.length + 1; length <= limit; length += 1) {
+      if (base.slice(base.length - length, base.length - length + held.length) === held)
+        return null
+    }
+  }
+  return best
+}
 
 function buildHistory(messages: ScriptAiMessageDto[], throughMessageId: string): ScriptAiHistoryMessage[] {
   const index = messages.findIndex(message => message.id === throughMessageId)
@@ -119,6 +181,7 @@ export class AiRunner {
   private readonly getWindow: () => BrowserWindow | null
   private sessions: AiSessionStore | null = null
   private readonly active = new Map<string, ActiveRun>()
+  private shuttingDown = false
 
   constructor(store: LocalStore, getWindow: () => BrowserWindow | null) {
     this.store = store
@@ -148,9 +211,7 @@ export class AiRunner {
     return undefined
   }
 
-  private emit(run: ActiveRun, event: RunnerEvent): void {
-    if (run.finalized)
-      return
+  private buildEvent(run: ActiveRun, event: RunnerEvent): AiChatEvent {
     run.seq += 1
     const base: AiChatEventBase = {
       runId: run.runId,
@@ -158,29 +219,40 @@ export class AiRunner {
       messageId: run.assistantMessageId,
       seq: run.seq,
     }
-    let payload: AiChatEvent
     switch (event.type) {
       case 'delta':
-        payload = { ...base, type: 'delta', text: event.text }
-        break
+        return { ...base, type: 'delta', text: event.text }
       case 'proposal':
-        payload = { ...base, type: 'proposal', proposal: event.proposal }
-        break
+        return { ...base, type: 'proposal', proposal: event.proposal }
       case 'status':
-        payload = { ...base, type: 'status', status: event.status }
-        break
+        return { ...base, type: 'status', status: event.status }
+      case 'retry':
+        return {
+          ...base,
+          type: 'retry',
+          attempt: event.attempt,
+          maxRetries: event.maxRetries,
+          delayMs: event.delayMs,
+        }
       case 'error':
-        payload = {
+        return {
           ...base,
           type: 'error',
           name: event.name,
           message: event.message,
         }
-        break
       default:
-        payload = { ...base, type: 'done' }
-        break
+        return { ...base, type: 'done' }
     }
+  }
+
+  private emit(run: ActiveRun, event: RunnerEvent): void {
+    if (run.finalized)
+      return
+    const payload = this.buildEvent(run, event)
+    run.events.push(payload)
+    if (run.events.length > MAX_EVENT_BUFFER)
+      run.events.splice(0, run.events.length - MAX_EVENT_BUFFER)
     const window = this.getWindow()
     if (window && !window.isDestroyed())
       window.webContents.send('ai-chat:event', payload)
@@ -203,6 +275,47 @@ export class AiRunner {
     run.persistedLength = run.content.length
   }
 
+  private appendRawDelta(run: ActiveRun, text: string, emitEvent = true): void {
+    if (text === '')
+      return
+    run.content += text
+    if (emitEvent)
+      this.emit(run, { type: 'delta', text })
+    if (run.content.length - run.persistedLength >= PERSIST_CHARS) {
+      this.flushContent(run)
+      return
+    }
+    if (!run.flushTimer) {
+      run.flushTimer = setTimeout(() => {
+        run.flushTimer = null
+        if (!run.finalized)
+          this.flushContent(run)
+      }, PERSIST_INTERVAL_MS)
+    }
+  }
+
+  private releaseContinueHeld(run: ActiveRun, final: boolean, emitEvent = true): void {
+    if (run.continueBase === undefined || run.continueResolved)
+      return
+    const overlap = findContinueOverlap(run.continueBase, run.continueHeld, final)
+    if (overlap === null)
+      return
+    run.continueResolved = true
+    const rest = run.continueHeld.slice(overlap)
+    run.continueHeld = ''
+    if (rest !== '')
+      this.appendRawDelta(run, rest, emitEvent)
+  }
+
+  private appendDelta(run: ActiveRun, text: string): void {
+    if (run.continueBase !== undefined && !run.continueResolved) {
+      run.continueHeld += text
+      this.releaseContinueHeld(run, false)
+      return
+    }
+    this.appendRawDelta(run, text)
+  }
+
   private finalizeRun(
     run: ActiveRun,
     status: 'done' | 'aborted' | 'error' | 'interrupted',
@@ -212,6 +325,7 @@ export class AiRunner {
   ): void {
     if (run.finalized)
       return
+    this.releaseContinueHeld(run, true, broadcast)
     const sessions = this.requireSessions()
     this.clearFlushTimer(run)
     const now = nowIso()
@@ -220,6 +334,8 @@ export class AiRunner {
       : 0)
     sessions.updateMessageContent(run.assistantMessageId, run.content, now)
     sessions.updateMessageStatus(run.assistantMessageId, status, errorName, now)
+    if (run.retryCount > 0)
+      sessions.updateMessageUsage(run.assistantMessageId, { retryCount: run.retryCount }, now)
     sessions.finishRun(run.runId, status, finalSeq, errorName, now)
     sessions.touchConversation(run.conversationId, now)
     run.persistedLength = run.content.length
@@ -239,6 +355,14 @@ export class AiRunner {
     run.finalized = true
     this.active.delete(run.runId)
     run.controller.abort()
+    if (!this.shuttingDown) {
+      try {
+        this.drainNextQueued(run.conversationId, run.config, run.maxRetries)
+      }
+      catch (cause) {
+        console.error('[ai-runner] 取下一条排队消息失败：', cause)
+      }
+    }
   }
 
   private discardRun(run: ActiveRun): void {
@@ -248,26 +372,11 @@ export class AiRunner {
     run.controller.abort()
   }
 
-  private appendDelta(run: ActiveRun, text: string): void {
-    run.content += text
-    this.emit(run, { type: 'delta', text })
-    if (run.content.length - run.persistedLength >= PERSIST_CHARS) {
-      this.flushContent(run)
-      return
-    }
-    if (!run.flushTimer) {
-      run.flushTimer = setTimeout(() => {
-        run.flushTimer = null
-        if (!run.finalized)
-          this.flushContent(run)
-      }, PERSIST_INTERVAL_MS)
-    }
-  }
-
   private startRun(input: StartRunInput): string {
     const sessions = this.requireSessions()
     const runId = uuid7()
     sessions.insertRun(runId, input.conversationId, input.assistantMessageId, nowIso())
+    const initial = input.initialContent ?? ''
     const run: ActiveRun = {
       runId,
       conversationId: input.conversationId,
@@ -276,56 +385,128 @@ export class AiRunner {
       sceneId: input.sceneId,
       selectionBlockIds: input.selectionBlockIds,
       skills: input.skills,
+      config: input.config,
+      maxRetries: input.maxRetries,
       controller: new AbortController(),
       seq: 0,
-      content: '',
-      persistedLength: 0,
+      content: initial,
+      persistedLength: initial.length,
       flushTimer: null,
+      events: [],
+      retryCount: 0,
+      ...(input.continueBase !== undefined
+        ? { continueBase: input.continueBase }
+        : {}),
+      continueHeld: '',
+      continueResolved: input.continueBase === undefined,
       finalized: false,
     }
     this.active.set(runId, run)
-    void this.execute(run, input.config, input.history)
+    void this.execute(run, input.history)
     return runId
   }
 
-  private async execute(run: ActiveRun, config: AiConfigDto, history: ScriptAiHistoryMessage[]): Promise<void> {
-    try {
-      await runAiChatTurn({
-        store: this.store,
-        scriptId: run.scriptId,
-        sceneId: run.sceneId,
-        selectionBlockIds: run.selectionBlockIds,
-        skills: run.skills,
-        history,
-        messageId: run.assistantMessageId,
-        config,
-        signal: run.controller.signal,
-        emit: (event) => {
-          if (run.finalized)
-            return
-          if (event.type === 'delta') {
-            this.appendDelta(run, event.text)
-            return
-          }
-          run.proposal = event.proposal
-          this.emit(run, event)
-        },
-      })
-      if (run.finalized)
-        return
-      this.finalizeRun(run, run.controller.signal.aborted
-        ? 'aborted'
-        : 'done', null, null, true)
-    }
-    catch (cause) {
-      if (run.finalized)
-        return
+  private waitRetryDelay(run: ActiveRun, delayMs: number): Promise<boolean> {
+    return new Promise((resolve) => {
       if (run.controller.signal.aborted) {
-        this.finalizeRun(run, 'aborted', null, null, true)
+        resolve(true)
         return
       }
-      const failure = toApiErrorPayload(cause)
-      this.finalizeRun(run, 'error', failure.name, failure.message, true)
+      let timer: ReturnType<typeof setTimeout> | null = null
+      const clear = (): void => {
+        if (timer) {
+          clearTimeout(timer)
+          timer = null
+        }
+      }
+      const onAbort = (): void => {
+        clear()
+        resolve(true)
+      }
+      timer = setTimeout(() => {
+        clear()
+        run.controller.signal.removeEventListener('abort', onAbort)
+        resolve(false)
+      }, delayMs)
+      run.controller.signal.addEventListener('abort', onAbort, { once: true })
+    })
+  }
+
+  private async execute(run: ActiveRun, history: ScriptAiHistoryMessage[]): Promise<void> {
+    let retries = 0
+    while (true) {
+      try {
+        await runAiChatTurn({
+          store: this.store,
+          scriptId: run.scriptId,
+          sceneId: run.sceneId,
+          selectionBlockIds: run.selectionBlockIds,
+          skills: run.skills,
+          history,
+          messageId: run.assistantMessageId,
+          config: run.config,
+          signal: run.controller.signal,
+          emit: (event) => {
+            if (run.finalized)
+              return
+            if (event.type === 'delta') {
+              this.appendDelta(run, event.text)
+              return
+            }
+            run.proposal = event.proposal
+            this.emit(run, event)
+          },
+        })
+        if (run.finalized)
+          return
+        this.releaseContinueHeld(run, true)
+        if (run.finalized)
+          return
+        this.finalizeRun(run, run.controller.signal.aborted
+          ? 'aborted'
+          : 'done', null, null, true)
+        return
+      }
+      catch (cause) {
+        if (run.finalized)
+          return
+        if (run.controller.signal.aborted) {
+          this.finalizeRun(run, 'aborted', null, null, true)
+          return
+        }
+        const advice = aiRetryAdvice(cause)
+        const limit = advice.timeout
+          ? Math.min(run.maxRetries, 1)
+          : run.maxRetries
+        const canRetry = advice.retryable
+          && run.content.length === 0
+          && !run.proposal
+          && retries < limit
+        if (canRetry) {
+          retries += 1
+          run.retryCount = retries
+          const delayMs = retryDelayMs(advice.retryAfterMs, retries)
+          this.emit(run, {
+            type: 'retry',
+            attempt: retries,
+            maxRetries: limit,
+            delayMs,
+          })
+          const aborted = await this.waitRetryDelay(run, delayMs)
+          if (aborted || run.finalized) {
+            if (!run.finalized)
+              this.finalizeRun(run, 'aborted', null, null, true)
+            return
+          }
+          continue
+        }
+        const failure = toApiErrorPayload(cause)
+        if (run.content.length > 0 || run.proposal)
+          this.finalizeRun(run, 'interrupted', failure.name, failure.message, true)
+        else
+          this.finalizeRun(run, 'error', failure.name, failure.message, true)
+        return
+      }
     }
   }
 
@@ -337,18 +518,19 @@ export class AiRunner {
     return config
   }
 
-  private buildTurnContext(input: AiChatSendInput, scene: ScriptSceneRecord): ScriptAiContextDto {
+  private buildTurnContext(
+    input: { sceneId: string, selectionBlockIds: string[], refs?: AiChatSendInput['refs'] },
+    scene: ScriptSceneRecord,
+  ): ScriptAiContextDto {
     const baseRevision = scriptBlocksRevision(normalizeStoredBlocks(scene.blocks))
-    return {
+    const context: ScriptAiContextDto = {
       sceneId: input.sceneId,
       selectionBlockIds: [...input.selectionBlockIds],
       baseRevision,
-      ...(input.refs && input.refs.length > 0
-        ? {
-            refs: [...input.refs],
-          }
-        : {}),
     }
+    if (input.refs && input.refs.length > 0)
+      context.refs = [...input.refs]
+    return context
   }
 
   private insertTurnMessages(
@@ -462,6 +644,7 @@ export class AiRunner {
       skills: input.skillRefs,
       assistantMessageId: assistantMessage.id,
       config,
+      maxRetries: resolveMaxRetries(state.preferences),
       history,
     })
     return {
@@ -472,21 +655,129 @@ export class AiRunner {
     }
   }
 
-  private activeSnapshot(run: ActiveRun): AiChatAttachResult {
+  async queue(input: AiChatQueueInput): Promise<AiChatQueueResult> {
+    const sessions = this.requireSessions()
+    const state = await this.store.read()
+    const script = requireScript(state, input.scriptId)
+    const scene = requireScene(script, input.sceneId)
+    const conversation = sessions.requireConversation(input.conversationId)
+    if (conversation.scriptId !== input.scriptId)
+      throw new DomainError('AI_SESSION_NOT_FOUND')
+    const now = nowIso()
+    const context = this.buildTurnContext(input, scene)
+    const userMessage = sessions.insertMessage({
+      id: uuid7(),
+      conversationId: conversation.id,
+      role: 'user',
+      content: input.text,
+      status: 'queued',
+      context,
+      skills: input.skillRefs,
+      createdAt: now,
+      updatedAt: now,
+    })
+    sessions.touchConversation(conversation.id, now)
     return {
+      conversationId: conversation.id,
+      userMessageId: userMessage.id,
+    }
+  }
+
+  cancelQueued(input: AiChatCancelQueuedInput): void {
+    const sessions = this.requireSessions()
+    sessions.requireConversation(input.conversationId)
+    sessions.deleteQueuedMessage(input.conversationId, input.messageId)
+  }
+
+  async drainQueue(input: AiChatDrainQueueInput): Promise<AiChatDrainQueueResult> {
+    const sessions = this.requireSessions()
+    sessions.requireConversation(input.conversationId)
+    if (this.activeRunForConversation(input.conversationId))
+      return { runId: null }
+    const config = await this.requireConfig()
+    const state = await this.store.read()
+    const runId = this.drainNextQueued(input.conversationId, config, resolveMaxRetries(state.preferences))
+    return { runId }
+  }
+
+  private drainNextQueued(conversationId: string, config: AiConfigDto, maxRetries: number): string | null {
+    if (this.shuttingDown)
+      return null
+    if (this.activeRunForConversation(conversationId))
+      return null
+    const sessions = this.requireSessions()
+    const conversation = sessions.getConversation(conversationId)
+    if (!conversation)
+      return null
+    let queued = sessions.findNextQueued(conversationId)
+    let sceneId = ''
+    while (queued) {
+      sceneId = queued.context?.sceneId ?? ''
+      if (sceneId)
+        break
+      sessions.deleteQueuedMessage(conversationId, queued.id)
+      queued = sessions.findNextQueued(conversationId)
+    }
+    if (!queued)
+      return null
+    const context = queued.context ?? {}
+    const now = nowIso()
+    if (!sessions.promoteQueuedMessage(queued.id, now))
+      return null
+    const userMessage = sessions.requireMessage(queued.id)
+    const assistantMessage = sessions.insertMessage({
+      id: uuid7(),
+      conversationId,
+      role: 'assistant',
+      content: '',
+      status: 'streaming',
+      replyToId: queued.id,
+      context,
+      createdAt: now,
+      updatedAt: now,
+    })
+    sessions.touchConversation(conversationId, now)
+    const history = buildHistory(sessions.listMessages(conversationId), queued.id)
+    return this.startRun({
+      conversationId,
+      scriptId: conversation.scriptId,
+      sceneId,
+      selectionBlockIds: context.selectionBlockIds ?? [],
+      skills: userMessage.skills ?? [],
+      assistantMessageId: assistantMessage.id,
+      config,
+      maxRetries,
+      history,
+    })
+  }
+
+  private activeSnapshot(run: ActiveRun, lastSeq?: number): AiChatAttachResult {
+    const firstSeq = run.events[0]?.seq
+    const contiguous = lastSeq !== undefined
+      && lastSeq < run.seq
+      && (firstSeq === undefined || firstSeq <= lastSeq + 1)
+    const replay = contiguous
+      ? run.events.filter(event => event.seq > lastSeq)
+      : []
+    const snapshot: AiChatSnapshot = {
+      content: run.content,
+      status: 'streaming',
+      seq: run.seq,
+    }
+    if (run.proposal)
+      snapshot.proposal = run.proposal
+    if (run.retryCount > 0)
+      snapshot.usage = { retryCount: run.retryCount }
+    const result: AiChatAttachResult = {
       runId: run.runId,
       conversationId: run.conversationId,
       messageId: run.assistantMessageId,
-      snapshot: {
-        content: run.content,
-        status: 'streaming',
-        seq: run.seq,
-        ...(run.proposal
-          ? { proposal: run.proposal }
-          : {}),
-      },
+      snapshot,
       running: true,
     }
+    if (replay.length > 0)
+      result.replay = replay
+    return result
   }
 
   private attachFinishedRun(runId: string): AiChatAttachResult | null {
@@ -509,7 +800,7 @@ export class AiRunner {
   private attachLatest(conversationId: string): AiChatAttachResult | null {
     const sessions = this.requireSessions()
     const conversation = sessions.requireConversation(conversationId)
-    const assistant = [...conversation.messages].reverse().find(message => message.role === 'assistant')
+    const assistant = [...conversation.messages].reverse().find(message => message.role === 'assistant' && message.status !== 'queued')
     if (!assistant)
       return null
     const latestRun = sessions.getLatestRunForMessage(assistant.id)
@@ -529,7 +820,7 @@ export class AiRunner {
         ? this.activeRunForConversation(input.conversationId)
         : undefined
     if (activeRun)
-      return this.activeSnapshot(activeRun)
+      return this.activeSnapshot(activeRun, input.lastSeq)
     if (input.runId)
       return this.attachFinishedRun(input.runId)
     if (input.conversationId)
@@ -551,13 +842,23 @@ export class AiRunner {
 
   async retry(input: AiChatRetryInput): Promise<AiChatRetryResult> {
     const sessions = this.requireSessions()
+    const mode: ScriptAiRetryMode = input.mode ?? 'regenerate'
     const conversation = sessions.requireConversation(input.conversationId)
     const target = conversation.messages.find(message => message.id === input.messageId)
     if (!target || target.role !== 'assistant')
       throw new DomainError('AI_SESSION_NOT_FOUND')
-    if (target.status !== 'error' && target.status !== 'aborted' && target.status !== 'interrupted')
+
+    const retryableStatus = target.status === 'error' || target.status === 'aborted' || target.status === 'interrupted'
+    const staleDone = target.status === 'done' && target.proposal?.status === 'stale'
+    if (mode === 'continue') {
+      if (!retryableStatus || target.proposal?.status === 'pending')
+        throw new DomainError('INVALID_AI_INPUT', { field: 'mode' })
+    }
+    else if (!retryableStatus && !staleDone) {
       throw new DomainError('INVALID_AI_INPUT', { field: 'messageId' })
-    const last = conversation.messages.at(-1)
+    }
+
+    const last = [...conversation.messages].reverse().find(message => message.status !== 'queued')
     if (last && last.id !== target.id)
       throw new DomainError('INVALID_AI_INPUT', { field: 'messageId' })
     const userMessage = target.replyToId
@@ -565,7 +866,7 @@ export class AiRunner {
       : undefined
     if (!userMessage || userMessage.role !== 'user')
       throw new DomainError('AI_SESSION_NOT_FOUND')
-    const sceneId = userMessage.context?.sceneId ?? conversation.messages.find(message => message.context?.sceneId)?.context?.sceneId ?? ''
+    const sceneId = userMessage.context?.sceneId ?? target.context?.sceneId ?? conversation.messages.find(message => message.context?.sceneId)?.context?.sceneId ?? ''
     if (!sceneId)
       throw new DomainError('AI_SESSION_NOT_FOUND')
 
@@ -575,11 +876,46 @@ export class AiRunner {
     const state = await this.store.read()
     const script = requireScript(state, conversation.scriptId)
     requireScene(script, sceneId)
-    await clearAiEditMessageLinks(this.store, [target.id])
     if (this.activeRunForConversation(conversation.id))
       throw new DomainError('AI_CHAT_BUSY')
 
     const now = nowIso()
+    const maxRetries = resolveMaxRetries(state.preferences)
+    if (mode === 'continue') {
+      const lastRun = sessions.getLatestRunForMessage(target.id)
+      const baseContext = target.context ?? userMessage.context ?? { sceneId }
+      const nextContext: ScriptAiContextDto = {
+        ...baseContext,
+        ...(lastRun
+          ? { continuedFrom: lastRun.id }
+          : {}),
+      }
+      sessions.markMessageForContinue(target.id, nextContext, now)
+      sessions.touchConversation(conversation.id, now)
+      const history = buildHistory(sessions.listMessages(conversation.id), target.id)
+      history.push({
+        role: 'user',
+        content: SCRIPT_AI_CONTINUE_INSTRUCTION,
+      })
+      const runId = this.startRun({
+        conversationId: conversation.id,
+        scriptId: conversation.scriptId,
+        sceneId,
+        selectionBlockIds: userMessage.context?.selectionBlockIds ?? [],
+        skills: userMessage.skills ?? [],
+        assistantMessageId: target.id,
+        config,
+        maxRetries,
+        history,
+        initialContent: target.content,
+        continueBase: target.content,
+      })
+      return { runId, conversationId: conversation.id, messageId: target.id }
+    }
+
+    await clearAiEditMessageLinks(this.store, [target.id])
+    if (this.activeRunForConversation(conversation.id))
+      throw new DomainError('AI_CHAT_BUSY')
     sessions.resetMessageForRetry(target.id, '', now)
     sessions.touchConversation(conversation.id, now)
     const history = buildHistory(sessions.listMessages(conversation.id), userMessage.id)
@@ -591,6 +927,7 @@ export class AiRunner {
       skills: userMessage.skills ?? [],
       assistantMessageId: target.id,
       config,
+      maxRetries,
       history,
     })
     return { runId, conversationId: conversation.id, messageId: target.id }
@@ -599,6 +936,7 @@ export class AiRunner {
   async shutdown(): Promise<void> {
     if (!this.sessions)
       return
+    this.shuttingDown = true
     for (const run of [
       ...this.active.values(),
     ]) {

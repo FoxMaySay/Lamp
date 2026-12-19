@@ -1,6 +1,6 @@
 /**
  * Right-rail AI chat state projected from the main-process session engine: conversations, messages,
- * streaming run events, queue, stop / retry and proposal actions.
+ * streaming run events, queue, stop / retry / continue and proposal actions.
  *
  * History lives in SQLite and runs outlive this component. The view loads conversations once, then
  * keeps every message aligned through `attach` snapshots plus `seq`-ordered events; leaving the
@@ -15,6 +15,7 @@ import type {
   ScriptAiMessage,
   ScriptAiProposal,
   ScriptAiQueuedMessage,
+  ScriptAiRetryMode,
   ScriptAiSendFailure,
 } from '@renderer/types/script-ai'
 import type {
@@ -37,7 +38,6 @@ import {
   writeActiveConversationId,
 } from '@renderer/utils/script-ai-storage'
 import { AI_CONVERSATION_TITLE_MAX_LENGTH } from '@shared/types'
-import { uuid7 } from '@shared/utils/uuid7'
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
 
 export interface ScriptAiChatOptions {
@@ -124,6 +124,7 @@ function applySnapshotFields(message: ScriptAiMessage, snapshot: AiChatSnapshot)
   message.errorKey = snapshot.errorName
     ? scriptAiErrorKeyByName(snapshot.errorName)
     : undefined
+  message.retrying = undefined
   message.updatedAt = new Date().toISOString()
 }
 
@@ -133,13 +134,23 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
 
   const conversations = ref<ScriptAiConversation[]>([])
   const activeId = ref<string | null>(null)
-  const queued = ref<ScriptAiQueuedMessage[]>([])
   const sending = ref(false)
 
   const activeConversation = computed<ScriptAiConversation | null>(
     () => conversations.value.find(conversation => conversation.id === activeId.value) ?? null,
   )
-  const messages = computed<ScriptAiMessage[]>(() => activeConversation.value?.messages ?? [])
+  const messages = computed<ScriptAiMessage[]>(() =>
+    (activeConversation.value?.messages ?? []).filter(message => message.status !== 'queued'),
+  )
+  const queued = computed<ScriptAiQueuedMessage[]>(() =>
+    (activeConversation.value?.messages ?? [])
+      .filter(message => message.role === 'user' && message.status === 'queued')
+      .map(message => ({
+        id: message.id,
+        text: message.content,
+        skills: message.skills ?? [],
+      })),
+  )
   const streaming = computed(() =>
     sending.value || messages.value.some(message => message.status === 'streaming'),
   )
@@ -150,7 +161,6 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
   const resyncingRuns = new Set<string>()
   let unsubscribe: (() => void) | null = null
   let deciding = false
-  let draining = false
 
   function findConversation(id: string): ScriptAiConversation | undefined {
     return conversations.value.find(conversation => conversation.id === id)
@@ -186,25 +196,31 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       conversation.activeRunId = null
   }
 
+  function resyncRun(runId: string, lastSeq?: number): void {
+    if (resyncingRuns.has(runId))
+      return
+    resyncingRuns.add(runId)
+    void attachAndApply({
+      runId,
+      ...(lastSeq !== undefined
+        ? { lastSeq }
+        : {}),
+    }).finally(() => resyncingRuns.delete(runId))
+  }
+
   function applyEventToMessage(conversation: ScriptAiConversation, message: ScriptAiMessage, event: AiChatEvent): void {
     const state = runState.get(message.id)
     if (state && state.runId === event.runId) {
       if (event.seq <= state.seq)
         return
       if (event.seq > state.seq + 1) {
-        if (!resyncingRuns.has(event.runId)) {
-          resyncingRuns.add(event.runId)
-          void attachAndApply({ runId: event.runId }).finally(() => resyncingRuns.delete(event.runId))
-        }
+        resyncRun(event.runId, state.seq)
         return
       }
     }
     if (state && state.runId !== event.runId) {
-      message.content = ''
-      message.proposal = undefined
-      message.errorName = undefined
-      message.errorKey = undefined
-      message.status = 'streaming'
+      resyncRun(event.runId)
+      return
     }
     runState.set(message.id, { runId: event.runId, seq: event.seq })
 
@@ -214,33 +230,56 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
         message.status = 'streaming'
         message.errorName = undefined
         message.errorKey = undefined
+        message.retrying = undefined
         break
       case 'proposal':
         message.proposal = mapProposal(event.proposal)
         break
       case 'status':
         message.status = event.status
+        message.retrying = undefined
         if (event.status !== 'streaming')
           clearActiveRun(conversation.id, event.runId)
         break
       case 'usage':
         message.usage = { ...event.usage }
         break
+      case 'retry':
+        message.status = 'streaming'
+        message.retrying = {
+          attempt: event.attempt,
+          maxRetries: event.maxRetries,
+        }
+        break
       case 'error':
         message.status = 'error'
         message.errorName = event.name
         message.errorKey = scriptAiErrorKeyByName(event.name)
+        message.retrying = undefined
         clearActiveRun(conversation.id, event.runId)
         break
       case 'done':
         if (message.status === 'streaming')
           message.status = 'done'
+        message.retrying = undefined
         clearActiveRun(conversation.id, event.runId)
         message.updatedAt = new Date().toISOString()
         if (conversation.id === activeId.value)
-          void drainQueue()
+          void syncAfterRun(conversation.id)
         break
     }
+  }
+
+  async function syncAfterRun(conversationId: string): Promise<void> {
+    try {
+      await refreshConversation(conversationId)
+    }
+    catch {
+      return
+    }
+    const conversation = findConversation(conversationId)
+    if (conversation?.activeRunId)
+      await attachAndApply({ conversationId })
   }
 
   function handleEvent(event: AiChatEvent): void {
@@ -254,8 +293,10 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     eventBuffers.set(event.messageId, existing)
 
     const found = findMessageById(event.messageId)
-    if (!found)
+    if (!found) {
+      resyncRun(event.runId)
       return
+    }
     applyEventToMessage(found.conversation, found.message, event)
   }
 
@@ -284,7 +325,40 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       return
 
     const { conversation, message } = found
-    applySnapshotFields(message, result.snapshot)
+    const replay = result.replay
+    const existing = runState.get(message.id)
+    let appliedReplay = false
+    if (
+      replay
+      && replay.length > 0
+      && result.runId
+      && input.lastSeq !== undefined
+      && existing?.runId === result.runId
+      && existing.seq === input.lastSeq
+    ) {
+      const sorted = [...replay]
+        .filter(event => event.runId === result.runId && event.messageId === message.id)
+        .sort((left, right) => left.seq - right.seq)
+      let contiguous = sorted.length === replay.length && sorted.length > 0
+      for (let index = 0; contiguous && index < sorted.length; index += 1) {
+        const event = sorted[index]
+        const expected = existing.seq + index + 1
+        if (!event || event.seq !== expected)
+          contiguous = false
+      }
+      if (contiguous) {
+        for (const event of sorted)
+          applyEventToMessage(conversation, message, event)
+        appliedReplay = runState.get(message.id)?.seq === result.snapshot.seq
+      }
+    }
+    if (appliedReplay) {
+      if (result.snapshot.usage)
+        message.usage = { ...result.snapshot.usage }
+    }
+    else {
+      applySnapshotFields(message, result.snapshot)
+    }
     if (result.runId) {
       runState.set(message.id, { runId: result.runId, seq: result.snapshot.seq })
       if (result.running) {
@@ -303,8 +377,6 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       runState.delete(message.id)
     }
     eventBuffers.delete(message.id)
-    if (result.conversationId === activeId.value)
-      void drainQueue()
   }
 
   async function loadConversations(): Promise<void> {
@@ -389,7 +461,6 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     }
     finally {
       sending.value = false
-      void drainQueue()
     }
   }
 
@@ -399,50 +470,74 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     if (text === '' && skills.length === 0)
       return { ok: false, reason: 'empty' }
 
-    if (streaming.value || sending.value) {
-      queued.value.push({
-        id: uuid7(),
-        text,
-        skills,
-      })
-      return { ok: true, queued: true }
-    }
-
     const context = bridge.readContext()
     if (!context)
       return { ok: false, reason: 'no-editor' }
     if (!context.sceneId)
       return { ok: false, reason: 'no-scene' }
+
+    if (streaming.value || sending.value) {
+      const conversation = activeConversation.value
+      if (!conversation)
+        return { ok: false, reason: 'busy' }
+      try {
+        await client.chat.queue({
+          conversationId: conversation.id,
+          scriptId,
+          sceneId: context.sceneId,
+          text,
+          skillRefs: skills,
+          selectionBlockIds: [...context.selectionBlockIds],
+          refs: [],
+        })
+        await refreshConversation(conversation.id)
+        return { ok: true, queued: true }
+      }
+      catch (error) {
+        return {
+          ok: false,
+          reason: scriptAiErrorName(error) === 'AI_CHAT_BUSY'
+            ? 'busy'
+            : 'failed',
+        }
+      }
+    }
+
     return startTurnFromSnapshots(text, skills, { sceneId: context.sceneId, selectionBlockIds: context.selectionBlockIds })
   }
 
-  async function drainQueue(): Promise<void> {
-    if (draining)
-      return
-    draining = true
+  async function cancelQueued(messageId: string): Promise<boolean> {
+    const conversation = activeConversation.value
+    if (!conversation)
+      return false
     try {
-      while (queued.value.length > 0 && !streaming.value && !sending.value) {
-        const next = queued.value[0]
-        if (!next)
-          break
-        queued.value.shift()
-        const context = bridge.readContext()
-        if (!context?.sceneId)
-          continue
-        await startTurnFromSnapshots(next.text, next.skills, {
-          sceneId: context.sceneId,
-          selectionBlockIds: context.selectionBlockIds,
-        })
-        break
-      }
+      await client.chat.cancelQueued({ conversationId: conversation.id, messageId })
+      await refreshConversation(conversation.id)
+      return true
     }
-    finally {
-      draining = false
+    catch {
+      return false
     }
   }
 
-  function cancelQueued(id: string): void {
-    queued.value = queued.value.filter(item => item.id !== id)
+  async function sendQueued(): Promise<boolean> {
+    const conversation = activeConversation.value
+    if (!conversation || streaming.value || sending.value)
+      return false
+    sending.value = true
+    try {
+      const result = await client.chat.drainQueue({ conversationId: conversation.id })
+      await refreshConversation(conversation.id)
+      if (result.runId)
+        await attachAndApply({ runId: result.runId })
+      return true
+    }
+    catch {
+      return false
+    }
+    finally {
+      sending.value = false
+    }
   }
 
   async function stop(): Promise<void> {
@@ -459,18 +554,32 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
   }
 
   function findProposal(messageId: string): ScriptAiProposal | undefined {
-    return activeConversation.value?.messages.find(message => message.id === messageId)?.proposal
+    return messages.value.find(message => message.id === messageId)?.proposal
   }
 
   function canRetry(message: ScriptAiMessage): boolean {
     if (streaming.value || sending.value || message.role !== 'assistant')
       return false
-    if (message.status !== 'error' && message.status !== 'aborted' && message.status !== 'interrupted')
+    if (messages.value.at(-1)?.id !== message.id)
       return false
-    return messages.value.at(-1)?.id === message.id
+    if (message.status === 'error' || message.status === 'aborted' || message.status === 'interrupted')
+      return true
+    return message.status === 'done' && message.proposal?.status === 'stale'
   }
 
-  async function retry(messageId: string): Promise<boolean> {
+  function canContinue(message: ScriptAiMessage): boolean {
+    if (streaming.value || sending.value || message.role !== 'assistant')
+      return false
+    if (messages.value.at(-1)?.id !== message.id)
+      return false
+    if (message.status !== 'error' && message.status !== 'aborted' && message.status !== 'interrupted')
+      return false
+    if (message.proposal?.status === 'pending')
+      return false
+    return message.content.trim() !== ''
+  }
+
+  async function retry(messageId: string, mode: ScriptAiRetryMode = 'regenerate'): Promise<boolean> {
     const conversation = activeConversation.value
     const target = conversation?.messages.find(message => message.id === messageId)
     if (!conversation || !target || !canRetry(target))
@@ -478,9 +587,20 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
 
     sending.value = true
     try {
-      const result = await client.chat.retry({ conversationId: conversation.id, messageId })
-      runState.delete(messageId)
+      const result = await client.chat.retry({ conversationId: conversation.id, messageId, mode })
+      const existingRun = runState.get(messageId)
+      if (!existingRun || existingRun.runId !== result.runId)
+        runState.set(messageId, { runId: result.runId, seq: 0 })
       eventBuffers.delete(messageId)
+      if (mode === 'regenerate') {
+        target.content = ''
+        target.proposal = undefined
+      }
+      target.status = 'streaming'
+      target.errorName = undefined
+      target.errorKey = undefined
+      target.usage = undefined
+      target.retrying = undefined
       await refreshConversation(conversation.id)
       await attachAndApply({ runId: result.runId })
       return true
@@ -490,7 +610,6 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     }
     finally {
       sending.value = false
-      void drainQueue()
     }
   }
 
@@ -564,7 +683,6 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     const active = activeConversation.value
     if (active && active.messages.length === 0)
       return
-    queued.value = []
     try {
       const dto = await client.sessions.create(scriptId, '')
       upsertConversation(dto)
@@ -579,7 +697,6 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
   function selectConversation(id: string): void {
     if (activeId.value === id)
       return
-    queued.value = []
     activeId.value = id
     writeActiveConversationId(scriptId, id)
     const conversation = findConversation(id)
@@ -619,7 +736,6 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     }
     conversations.value = conversations.value.filter(conversation => conversation.id !== id)
     if (activeId.value === id) {
-      queued.value = []
       activeId.value = conversations.value[0]?.id ?? null
       writeActiveConversationId(scriptId, activeId.value)
     }
@@ -636,10 +752,12 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     stop,
     retry,
     canRetry,
+    canContinue,
     applyProposal,
     undoProposal,
     dismissProposal,
     cancelQueued,
+    sendQueued,
     startConversation,
     selectConversation,
     renameConversation,

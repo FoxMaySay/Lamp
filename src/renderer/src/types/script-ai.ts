@@ -20,6 +20,7 @@ export type {
   ScriptAiMessageStatus,
   ScriptAiProposalMode,
   ScriptAiProposalStatus,
+  ScriptAiRetryMode,
   ScriptAiRole,
   ScriptAiSkillSnapshot,
   ScriptAiUsageDto,
@@ -32,6 +33,10 @@ export interface ScriptAiMessage extends Omit<ScriptAiMessageDto, 'proposal'> {
   updatedAt: string
   proposal?: ScriptAiProposal
   errorKey?: string
+  retrying?: {
+    attempt: number
+    maxRetries: number
+  }
 }
 
 export interface ScriptAiConversation {

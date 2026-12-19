@@ -31,6 +31,7 @@ export interface ScriptAiEditCreateInput {
   targetBlockIds: string[]
   baseRevision: string
   messageId?: string | null
+  baseBlocks?: ScriptBlock[]
 }
 
 const MAX_STORED_EDITS = 200
@@ -56,6 +57,36 @@ function toDto(record: ScriptAiEditRecord): ScriptAiEditDto {
 
 function rowRevision(blocks: ScriptBlock[]): string {
   return scriptBlocksRevision(normalizeStoredBlocks(blocks))
+}
+
+function sameHeading(left: ScriptBlock['heading'], right: ScriptBlock['heading']): boolean {
+  if (!left || !right)
+    return left === right
+  return left.number === right.number
+    && left.shot === right.shot
+    && left.place === right.place
+    && left.time === right.time
+}
+
+function sameBlock(left: ScriptBlock, right: ScriptBlock): boolean {
+  return left.id === right.id
+    && left.type === right.type
+    && left.text === right.text
+    && (left.characterId ?? '') === (right.characterId ?? '')
+    && (left.plain ?? false) === (right.plain ?? false)
+    && sameHeading(left.heading, right.heading)
+}
+
+function canRelocateReplace(current: ScriptBlock[], input: ScriptAiEditCreateInput): boolean {
+  if (input.targetBlockIds.length === 0 || !input.baseBlocks || input.baseBlocks.length === 0)
+    return false
+  for (const id of input.targetBlockIds) {
+    const before = input.baseBlocks.find(block => block.id === id)
+    const now = current.find(block => block.id === id)
+    if (!before || !now || !sameBlock(before, now))
+      return false
+  }
+  return true
 }
 
 function requireEdit(state: { aiEdits: ScriptAiEditRecord[] }, scriptId: string, editId: string): ScriptAiEditRecord {
@@ -87,13 +118,26 @@ export async function createScriptAiEdit(
     const script = requireScript(state, scriptId)
     const scene = requireScene(script, sceneId)
     const current = normalizeStoredBlocks(scene.blocks)
-
-    if (scriptBlocksRevision(current) !== input.baseRevision)
-      throw new DomainError('SCRIPT_AI_EDIT_STALE')
-    if (!applyScriptAiProposalBlocks(current, input).ok)
-      throw new DomainError('SCRIPT_AI_EDIT_STALE')
-
+    const currentRevision = scriptBlocksRevision(current)
     const now = nowIso()
+
+    let status: 'pending' | 'stale' = 'pending'
+    let storedBaseRevision = input.baseRevision
+    if (currentRevision !== input.baseRevision) {
+      const canRelocate = input.mode === 'append' || canRelocateReplace(current, input)
+      if (canRelocate)
+        storedBaseRevision = currentRevision
+      else
+        status = 'stale'
+    }
+    if (status === 'pending' && !applyScriptAiProposalBlocks(current, {
+      mode: input.mode,
+      blocks: input.blocks,
+      targetBlockIds: input.targetBlockIds,
+    }).ok) {
+      status = 'stale'
+    }
+
     for (const record of state.aiEdits) {
       if (record.sceneId === sceneId && record.status === 'pending') {
         record.status = 'stale'
@@ -107,9 +151,9 @@ export async function createScriptAiEdit(
       scriptId,
       sceneId,
       messageId: input.messageId ?? null,
-      status: 'pending',
+      status,
       mode: input.mode,
-      baseRevision: input.baseRevision,
+      baseRevision: storedBaseRevision,
       targetBlockIds: input.mode === 'replace'
         ? [...input.targetBlockIds]
         : [],
@@ -119,7 +163,9 @@ export async function createScriptAiEdit(
       afterRevision: '',
       createdAt: now,
       updatedAt: now,
-      decidedAt: null,
+      decidedAt: status === 'stale'
+        ? now
+        : null,
     }
     state.aiEdits.push(record)
     pruneEdits(state)

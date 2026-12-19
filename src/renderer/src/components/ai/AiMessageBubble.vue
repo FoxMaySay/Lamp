@@ -18,14 +18,17 @@ import AiProposalPreview from './AiProposalPreview.vue'
 const props = withDefaults(defineProps<{
   message: ScriptAiMessage
   canRetry?: boolean
+  canContinue?: boolean
   canUndo?: boolean
 }>(), {
   canRetry: false,
+  canContinue: false,
   canUndo: false,
 })
 
 const emit = defineEmits<{
   retry: []
+  continue: []
   apply: []
   dismiss: []
   undo: []
@@ -37,6 +40,13 @@ const toast = useToast()
 const isUser = computed(() => props.message.role === 'user')
 const isWaiting = computed(() => props.message.status === 'streaming' && props.message.content.trim() === '')
 const canCopy = computed(() => !isUser.value && props.message.status !== 'streaming' && props.message.content.trim() !== '')
+const retryLabel = computed(() => props.message.content.trim() !== ''
+  ? t('script.editor.ai.regenerate')
+  : t('script.editor.ai.retry'))
+const retryCount = computed(() => props.message.usage?.retryCount ?? 0)
+const terminalNote = computed(() => props.message.status === 'aborted'
+  ? t('script.editor.ai.stopped')
+  : t('script.editor.ai.interrupted', { count: props.message.content.trim().length }))
 
 async function copy(): Promise<void> {
   try {
@@ -79,10 +89,20 @@ async function copy(): Promise<void> {
       class="rounded-xl border border-line bg-surface-2 px-3.5 py-3"
       :aria-busy="message.status === 'streaming'"
     >
-      <div v-if="isWaiting" class="flex items-center gap-1.5" role="status" :aria-label="$t('script.editor.ai.streaming')">
-        <span class="ai-dot" />
-        <span class="ai-dot" style="animation-delay: 160ms" />
-        <span class="ai-dot" style="animation-delay: 320ms" />
+      <div
+        v-if="isWaiting"
+        class="flex items-center gap-1.5 text-[12px] text-muted"
+        role="status"
+        :aria-label="$t('script.editor.ai.streaming')"
+      >
+        <template v-if="message.retrying">
+          <span>{{ $t('script.editor.ai.retrying', { attempt: message.retrying.attempt, max: message.retrying.maxRetries }) }}</span>
+        </template>
+        <template v-else>
+          <span class="ai-dot" />
+          <span class="ai-dot" style="animation-delay: 160ms" />
+          <span class="ai-dot" style="animation-delay: 320ms" />
+        </template>
       </div>
 
       <AiMarkdown
@@ -95,30 +115,24 @@ async function copy(): Promise<void> {
         v-if="message.proposal"
         :proposal="message.proposal"
         :can-undo="canUndo"
+        :can-regenerate="canRetry"
         @apply="emit('apply')"
         @dismiss="emit('dismiss')"
         @undo="emit('undo')"
+        @regenerate="emit('retry')"
       />
 
       <div
-        v-if="message.status === 'aborted'"
-        class="mt-2 flex items-center gap-2 text-[12px] text-muted"
+        v-if="message.status === 'aborted' || message.status === 'interrupted'"
+        class="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted"
       >
         <CircleStop class="size-3.5 shrink-0" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ $t('script.editor.ai.stopped') }}</span>
-        <Button v-if="canRetry" variant="ghost" size="sm" class="ml-auto h-7 px-2 text-[12px]" @click="emit('retry')">
-          {{ $t('script.editor.ai.retry') }}
+        <span>{{ terminalNote }}</span>
+        <Button v-if="canContinue" variant="ghost" size="sm" class="ml-auto h-7 px-2 text-[12px]" @click="emit('continue')">
+          {{ $t('script.editor.ai.continue') }}
         </Button>
-      </div>
-
-      <div
-        v-else-if="message.status === 'interrupted'"
-        class="mt-2 flex items-center gap-2 text-[12px] text-muted"
-      >
-        <CircleStop class="size-3.5 shrink-0" :stroke-width="1.8" aria-hidden="true" />
-        <span>{{ $t('script.editor.ai.interrupted') }}</span>
-        <Button v-if="canRetry" variant="ghost" size="sm" class="ml-auto h-7 px-2 text-[12px]" @click="emit('retry')">
-          {{ $t('script.editor.ai.retry') }}
+        <Button v-if="canRetry" variant="ghost" size="sm" :class="canContinue ? '' : 'ml-auto'" class="h-7 px-2 text-[12px]" @click="emit('retry')">
+          {{ retryLabel }}
         </Button>
       </div>
 
@@ -129,9 +143,13 @@ async function copy(): Promise<void> {
       >
         <p>{{ $t(message.errorKey ?? 'script.editor.ai.errorMessage') }}</p>
         <Button v-if="canRetry" variant="ghost" size="sm" class="mt-1 h-7 px-2 text-[12px]" @click="emit('retry')">
-          {{ $t('script.editor.ai.retry') }}
+          {{ retryLabel }}
         </Button>
       </div>
+
+      <p v-if="!isUser && retryCount > 0" class="mt-2 text-[11.5px] text-muted">
+        {{ $t('script.editor.ai.retried', { count: retryCount }) }}
+      </p>
 
       <div v-if="canCopy" class="mt-2 flex items-center">
         <button

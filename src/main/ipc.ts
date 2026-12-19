@@ -8,6 +8,8 @@
 
 import type {
   AiChatAttachResult,
+  AiChatDrainQueueResult,
+  AiChatQueueResult,
   AiChatRetryResult,
   AiChatSendResult,
   AiConfigUpdateInput,
@@ -38,6 +40,9 @@ import { getAiConfig, saveAiConfig } from './services/ai-config'
 import { applyScriptAiEdit, discardScriptAiEdit, revertScriptAiEdit } from './services/ai-edits'
 import {
   parseAiChatAttachInput,
+  parseAiChatCancelQueuedInput,
+  parseAiChatDrainQueueInput,
+  parseAiChatQueueInput,
   parseAiChatRetryInput,
   parseAiChatSendInput,
   parseAiChatStopInput,
@@ -208,9 +213,15 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
   })
 
   handle<AiChatSendResult>('ai-chat:send', payload => runner.send(parseAiChatSendInput(payload)))
+  handle<AiChatQueueResult>('ai-chat:queue', payload => runner.queue(parseAiChatQueueInput(payload)))
+  handle<null>('ai-chat:cancel-queued', async (payload) => {
+    runner.cancelQueued(parseAiChatCancelQueuedInput(payload))
+    return null
+  })
+  handle<AiChatDrainQueueResult>('ai-chat:drain-queue', payload => runner.drainQueue(parseAiChatDrainQueueInput(payload)))
   handle<AiChatAttachResult | null>('ai-chat:attach', payload => runner.attach(parseAiChatAttachInput(payload)))
-  handle<null>('ai-chat:stop', async (payload) => {
-    await runner.stop(parseAiChatStopInput(payload))
+  handle<null>('ai-chat:stop', (payload) => {
+    runner.stop(parseAiChatStopInput(payload))
     return null
   })
   handle<AiChatRetryResult>('ai-chat:retry', payload => runner.retry(parseAiChatRetryInput(payload)))

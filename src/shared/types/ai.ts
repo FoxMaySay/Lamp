@@ -52,6 +52,8 @@ export type ScriptAiProposalStatus = 'pending' | 'applied' | 'undone' | 'dismiss
 
 export type ScriptAiRunStatus = 'running' | 'done' | 'aborted' | 'error' | 'interrupted'
 
+export type ScriptAiRetryMode = 'regenerate' | 'continue'
+
 export interface ScriptAiSkillSnapshot {
   id: string
   label: string
@@ -70,6 +72,7 @@ export interface ScriptAiContextDto {
   selectionBlockIds?: string[]
   baseRevision?: string
   refs?: ScriptAiRef[]
+  continuedFrom?: string
 }
 
 export interface ScriptAiUsageDto {
@@ -77,6 +80,7 @@ export interface ScriptAiUsageDto {
   outputTokens?: number
   totalTokens?: number
   cachedTokens?: number
+  retryCount?: number
 }
 
 export interface ScriptAiProposalDto {
@@ -135,6 +139,7 @@ export interface AiChatSendResult {
 export interface AiChatAttachInput {
   runId?: string
   conversationId?: string
+  lastSeq?: number
 }
 
 export interface AiChatSnapshot {
@@ -152,11 +157,13 @@ export interface AiChatAttachResult {
   messageId: string
   snapshot: AiChatSnapshot
   running: boolean
+  replay?: AiChatEvent[]
 }
 
 export interface AiChatRetryInput {
   conversationId: string
   messageId: string
+  mode?: ScriptAiRetryMode
 }
 
 export interface AiChatRetryResult {
@@ -168,6 +175,34 @@ export interface AiChatRetryResult {
 export interface AiChatStopInput {
   runId?: string
   conversationId?: string
+}
+
+export interface AiChatQueueInput {
+  conversationId: string
+  scriptId: string
+  sceneId: string
+  text: string
+  skillRefs: ScriptAiSkillSnapshot[]
+  selectionBlockIds: string[]
+  refs?: ScriptAiRef[]
+}
+
+export interface AiChatQueueResult {
+  conversationId: string
+  userMessageId: string
+}
+
+export interface AiChatCancelQueuedInput {
+  conversationId: string
+  messageId: string
+}
+
+export interface AiChatDrainQueueInput {
+  conversationId: string
+}
+
+export interface AiChatDrainQueueResult {
+  runId: string | null
 }
 
 export interface AiChatEventBase {
@@ -183,6 +218,7 @@ export type AiChatEvent
     | AiChatEventBase & { type: 'status', status: ScriptAiMessageStatus }
     | AiChatEventBase & { type: 'usage', usage: ScriptAiUsageDto }
     | AiChatEventBase & { type: 'skill', handle: string, label?: string }
+    | AiChatEventBase & { type: 'retry', attempt: number, maxRetries: number, delayMs: number }
     | AiChatEventBase & { type: 'done' }
     | AiChatEventBase & { type: 'error', name: ApiErrorName, message: string }
 

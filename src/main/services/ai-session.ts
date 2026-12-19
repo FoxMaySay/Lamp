@@ -126,6 +126,8 @@ function parseContext(raw: string): ScriptAiContextDto | undefined {
   const refs = parseRefs(parsed.refs)
   if (refs)
     context.refs = refs
+  if (typeof parsed.continuedFrom === 'string' && parsed.continuedFrom !== '')
+    context.continuedFrom = parsed.continuedFrom
   return Object.keys(context).length > 0
     ? context
     : undefined
@@ -170,6 +172,7 @@ function parseUsage(raw: string | null): ScriptAiUsageDto | undefined {
     'outputTokens',
     'totalTokens',
     'cachedTokens',
+    'retryCount',
   ] as const) {
     if (typeof parsed[key] === 'number' && Number.isFinite(parsed[key]))
       usage[key] = parsed[key]
@@ -260,7 +263,11 @@ export class AiSessionStore {
   private readonly db: DatabaseSync
   private readonly updateContentStmt: ReturnType<DatabaseSync['prepare']>
   private readonly updateStatusStmt: ReturnType<DatabaseSync['prepare']>
+  private readonly updateUsageStmt: ReturnType<DatabaseSync['prepare']>
   private readonly resetRetryStmt: ReturnType<DatabaseSync['prepare']>
+  private readonly continueMessageStmt: ReturnType<DatabaseSync['prepare']>
+  private readonly promoteQueuedStmt: ReturnType<DatabaseSync['prepare']>
+  private readonly deleteQueuedStmt: ReturnType<DatabaseSync['prepare']>
   private readonly updateRunSeqStmt: ReturnType<DatabaseSync['prepare']>
 
   constructor(db: DatabaseSync) {
@@ -271,10 +278,27 @@ export class AiSessionStore {
     this.updateStatusStmt = db.prepare(`
       UPDATE script_ai_messages SET status = ?, error_name = ?, updated_at = ? WHERE id = ?
     `)
+    this.updateUsageStmt = db.prepare(`
+      UPDATE script_ai_messages SET usage_json = ?, updated_at = ? WHERE id = ?
+    `)
     this.resetRetryStmt = db.prepare(`
       UPDATE script_ai_messages
-      SET content = ?, status = 'streaming', error_name = NULL, updated_at = ?
+      SET content = ?, status = 'streaming', error_name = NULL, usage_json = NULL, updated_at = ?
       WHERE id = ?
+    `)
+    this.continueMessageStmt = db.prepare(`
+      UPDATE script_ai_messages
+      SET status = 'streaming', error_name = NULL, usage_json = NULL, context_json = ?, updated_at = ?
+      WHERE id = ?
+    `)
+    this.promoteQueuedStmt = db.prepare(`
+      UPDATE script_ai_messages
+      SET status = 'done', error_name = NULL, created_at = ?, updated_at = ?
+      WHERE id = ? AND status = 'queued'
+    `)
+    this.deleteQueuedStmt = db.prepare(`
+      DELETE FROM script_ai_messages
+      WHERE id = ? AND conversation_id = ? AND role = 'user' AND status = 'queued'
     `)
     this.updateRunSeqStmt = db.prepare('UPDATE script_ai_runs SET seq = ? WHERE id = ?')
   }
@@ -293,7 +317,7 @@ export class AiSessionStore {
         skills_json, usage_json, created_at, updated_at
       FROM script_ai_messages
       WHERE conversation_id = ?
-      ORDER BY created_at ASC, id ASC
+      ORDER BY CASE WHEN status = 'queued' THEN 1 ELSE 0 END ASC, created_at ASC, id ASC
     `).all(conversationId) as unknown as MessageRow[]
   }
 
@@ -485,6 +509,41 @@ export class AiSessionStore {
 
   resetMessageForRetry(id: string, content: string, now = nowIso()): void {
     this.resetRetryStmt.run(content, now, id)
+  }
+
+  updateMessageUsage(id: string, usage: ScriptAiUsageDto, now = nowIso()): void {
+    const row = this.messageRow(id)
+    const current = parseUsage(row?.usage_json ?? null) ?? {}
+    this.updateUsageStmt.run(JSON.stringify({
+      ...current,
+      ...usage,
+    }), now, id)
+  }
+
+  markMessageForContinue(id: string, context: ScriptAiContextDto, now = nowIso()): void {
+    this.continueMessageStmt.run(JSON.stringify(context), now, id)
+  }
+
+  findNextQueued(conversationId: string): ScriptAiMessageDto | null {
+    const row = this.db.prepare(`
+      SELECT id, conversation_id, role, content, status, reply_to_id, error_name, context_json,
+        skills_json, usage_json, created_at, updated_at
+      FROM script_ai_messages
+      WHERE conversation_id = ? AND role = 'user' AND status = 'queued'
+      ORDER BY created_at ASC, id ASC
+      LIMIT 1
+    `).get(conversationId) as unknown as MessageRow | undefined
+    return row
+      ? this.toMessageDto(row)
+      : null
+  }
+
+  promoteQueuedMessage(id: string, now = nowIso()): boolean {
+    return Number(this.promoteQueuedStmt.run(now, now, id).changes) > 0
+  }
+
+  deleteQueuedMessage(conversationId: string, id: string): boolean {
+    return Number(this.deleteQueuedStmt.run(id, conversationId).changes) > 0
   }
 
   insertRun(runId: string, conversationId: string, assistantMessageId: string, now = nowIso()): void {

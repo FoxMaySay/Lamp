@@ -15,12 +15,14 @@ import { useI18n } from 'vue-i18n'
 const props = defineProps<{
   proposal: ScriptAiProposal
   canUndo?: boolean
+  canRegenerate?: boolean
 }>()
 
 const emit = defineEmits<{
   apply: []
   dismiss: []
   undo: []
+  regenerate: []
 }>()
 
 const { t } = useI18n()
@@ -85,6 +87,11 @@ const statusNote = computed(() => {
         </span>
         <Button v-if="canUndo" variant="ghost" size="sm" class="ml-auto h-7 px-2.5 text-[12px]" @click="emit('undo')">
           {{ $t('script.editor.ai.proposal.undo') }}
+        </Button>
+      </template>
+      <template v-else-if="proposal.status === 'stale' && canRegenerate">
+        <Button variant="ghost" size="sm" class="ml-auto h-7 px-2.5 text-[12px]" @click="emit('regenerate')">
+          {{ $t('script.editor.ai.regenerate') }}
         </Button>
       </template>
     </div>

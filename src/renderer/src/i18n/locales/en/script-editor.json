@@ -144,11 +144,16 @@
         "composerHintStreaming": "Writing · press Enter to queue the next message",
         "queueTitle": "Queued ({count})",
         "queueRemove": "Remove queued message",
+        "queueSendNow": "Send now",
         "send": "Send",
         "stop": "Stop generating",
         "streaming": "Generating…",
         "stopped": "Generation stopped",
         "retry": "Retry",
+        "regenerate": "Regenerate",
+        "continue": "Continue",
+        "retrying": "Retrying ({attempt}/{max})…",
+        "retried": "Retried {count} time(s) automatically",
         "copy": "Copy",
         "copied": "Copied",
         "copyFailed": "Couldn't copy. Select the text by hand.",
@@ -171,7 +176,7 @@
           "undo": "Undo",
           "undone": "Undone",
           "dismissed": "Dismissed",
-          "stale": "This scene has changed. Generate again before writing.",
+          "stale": "This scene has changed, so this write is stale. Review the proposal or regenerate.",
           "wrongScene": "This suggestion was written for another scene — switch back to it to apply.",
           "selectionRequired": "Nothing was selected for this rewrite — select a few lines and ask again.",
           "applyFailed": "Couldn't write to the scene. Try again.",
@@ -250,7 +255,7 @@
             "prompt": "Check this scene's format: scene heading, character cue, dialogue and action; list problems only."
           }
         },
-        "interrupted": "Generation was interrupted. Partial content was kept.",
+        "interrupted": "Generation was interrupted. Kept {count} characters.",
         "errorBusy": "The previous reply is still generating. Wait or stop it first.",
         "errorSessionMissing": "This conversation no longer exists. Refresh the history."
       }

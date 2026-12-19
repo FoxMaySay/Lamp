@@ -67,10 +67,13 @@ function createIdleTimer(ms: number): IdleTimer {
   }
 }
 
-function upstreamError(status: number): DomainError {
+function upstreamError(status: number, retryAfterMs?: number): DomainError {
+  const details: Record<string, unknown> = { status }
+  if (retryAfterMs !== undefined)
+    details.retryAfterMs = retryAfterMs
   if (status === 429)
-    return new DomainError('AI_RATE_LIMITED', { status })
-  return new DomainError('AI_UPSTREAM_ERROR', { status })
+    return new DomainError('AI_RATE_LIMITED', details)
+  return new DomainError('AI_UPSTREAM_ERROR', details)
 }
 
 function networkError(cause: unknown): DomainError {
@@ -80,6 +83,69 @@ function networkError(cause: unknown): DomainError {
       ? cause.message
       : String(cause),
   })
+}
+
+const ERROR_BODY_LIMIT = 2048
+
+function parseRetryAfter(value: unknown, now = Date.now()): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0)
+    return Math.ceil(value * 1000)
+  if (typeof value !== 'string')
+    return undefined
+  const trimmed = value.trim()
+  if (trimmed === '')
+    return undefined
+  const seconds = Number(trimmed)
+  if (Number.isFinite(seconds) && seconds >= 0)
+    return Math.ceil(seconds * 1000)
+  const timestamp = Date.parse(trimmed)
+  if (Number.isFinite(timestamp))
+    return Math.max(0, timestamp - now)
+  return undefined
+}
+
+function retryAfterFromBody(body: string): number | undefined {
+  const parsed = parseJsonObject(body)
+  if (!parsed)
+    return undefined
+  const candidates: unknown[] = [
+    parsed.retry_after,
+    parsed.retryAfter,
+  ]
+  const nested = parsed.error
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+    const record = nested as Record<string, unknown>
+    candidates.push(record.retry_after, record.retryAfter)
+  }
+  for (const candidate of candidates) {
+    const parsedMs = parseRetryAfter(candidate)
+    if (parsedMs !== undefined)
+      return parsedMs
+  }
+  return undefined
+}
+
+async function readErrorBody(response: Response): Promise<string> {
+  const body = response.body
+  if (!body)
+    return ''
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  try {
+    while (text.length < ERROR_BODY_LIMIT) {
+      const { value, done } = await reader.read()
+      if (done)
+        break
+      text += decoder.decode(value, { stream: true })
+    }
+  }
+  catch {
+  }
+  finally {
+    await reader.cancel().catch(() => {})
+  }
+  return text.slice(0, ERROR_BODY_LIMIT)
 }
 
 async function openStream(
@@ -105,8 +171,9 @@ async function openStream(
   timer.touch()
 
   if (!response.ok) {
-    await response.body?.cancel().catch(() => {})
-    throw upstreamError(response.status)
+    const headerDelay = parseRetryAfter(response.headers.get('retry-after'))
+    const body = await readErrorBody(response)
+    throw upstreamError(response.status, headerDelay ?? retryAfterFromBody(body))
   }
   if (!response.body)
     throw new DomainError('AI_UPSTREAM_ERROR', { reason: 'empty-body' })
@@ -399,6 +466,52 @@ export async function* streamAiChat(
   finally {
     timer.clear()
   }
+}
+
+const RETRYABLE_STATUSES = new Set([
+  408,
+  409,
+  425,
+  429,
+  500,
+  502,
+  503,
+  504,
+  529,
+])
+
+export interface AiRetryAdvice {
+  retryable: boolean
+  retryAfterMs?: number
+  timeout?: boolean
+}
+
+export function aiRetryAdvice(cause: unknown): AiRetryAdvice {
+  if (!(cause instanceof DomainError))
+    return { retryable: false }
+  const retryAfterMs = typeof cause.details.retryAfterMs === 'number' && Number.isFinite(cause.details.retryAfterMs)
+    ? Math.max(0, cause.details.retryAfterMs)
+    : undefined
+  const withDelay = retryAfterMs !== undefined
+    ? { retryAfterMs }
+    : {}
+  if (cause.apiName === 'AI_TIMEOUT')
+    return { retryable: true, timeout: true, ...withDelay }
+  if (cause.apiName === 'AI_RATE_LIMITED')
+    return { retryable: true, ...withDelay }
+  if (cause.apiName !== 'AI_UPSTREAM_ERROR')
+    return { retryable: false }
+  const status = typeof cause.details.status === 'number'
+    ? cause.details.status
+    : undefined
+  const reason = typeof cause.details.reason === 'string'
+    ? cause.details.reason
+    : undefined
+  const retryable = (status !== undefined && RETRYABLE_STATUSES.has(status))
+    || reason === 'network'
+    || reason === 'stream'
+    || reason === 'empty-body'
+  return { retryable, ...withDelay }
 }
 
 interface AiVerifyRequest {

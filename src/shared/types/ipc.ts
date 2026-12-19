@@ -8,7 +8,12 @@
 import type {
   AiChatAttachInput,
   AiChatAttachResult,
+  AiChatCancelQueuedInput,
+  AiChatDrainQueueInput,
+  AiChatDrainQueueResult,
   AiChatEvent,
+  AiChatQueueInput,
+  AiChatQueueResult,
   AiChatRetryInput,
   AiChatRetryResult,
   AiChatSendInput,
@@ -152,6 +157,9 @@ export interface AiApi {
   sessions: AiSessionsApi
   chat: {
     send: (input: AiChatSendInput) => Promise<ApiResult<AiChatSendResult>>
+    queue: (input: AiChatQueueInput) => Promise<ApiResult<AiChatQueueResult>>
+    cancelQueued: (input: AiChatCancelQueuedInput) => Promise<ApiResult<null>>
+    drainQueue: (input: AiChatDrainQueueInput) => Promise<ApiResult<AiChatDrainQueueResult>>
     attach: (input: AiChatAttachInput) => Promise<ApiResult<AiChatAttachResult | null>>
     stop: (input: AiChatStopInput) => Promise<ApiResult<null>>
     retry: (input: AiChatRetryInput) => Promise<ApiResult<AiChatRetryResult>>

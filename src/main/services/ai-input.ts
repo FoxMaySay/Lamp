@@ -8,6 +8,9 @@
 
 import type {
   AiChatAttachInput,
+  AiChatCancelQueuedInput,
+  AiChatDrainQueueInput,
+  AiChatQueueInput,
   AiChatRetryInput,
   AiChatSendInput,
   AiChatStopInput,
@@ -165,12 +168,21 @@ export function parseAiChatAttachInput(payload: unknown): AiChatAttachInput {
   const conversationId = readOptionalId(record.conversationId, 'conversationId')
   if (!runId && !conversationId)
     throw new DomainError('INVALID_AI_INPUT', { field: 'runId' })
+  let lastSeq: number | undefined
+  if (record.lastSeq !== undefined && record.lastSeq !== null) {
+    if (typeof record.lastSeq !== 'number' || !Number.isInteger(record.lastSeq) || record.lastSeq < 0 || record.lastSeq > 1_000_000_000)
+      throw new DomainError('INVALID_AI_INPUT', { field: 'lastSeq' })
+    lastSeq = record.lastSeq
+  }
   return {
     ...(runId
       ? { runId }
       : {}),
     ...(conversationId
       ? { conversationId }
+      : {}),
+    ...(lastSeq !== undefined
+      ? { lastSeq }
       : {}),
   }
 }
@@ -193,9 +205,41 @@ export function parseAiChatStopInput(payload: unknown): AiChatStopInput {
 
 export function parseAiChatRetryInput(payload: unknown): AiChatRetryInput {
   const record = asRecord(payload, 'body')
+  const mode = record.mode ?? undefined
+  if (mode !== undefined && mode !== 'regenerate' && mode !== 'continue')
+    throw new DomainError('INVALID_AI_INPUT', { field: 'mode' })
   return {
     conversationId: readId(record.conversationId, 'conversationId'),
     messageId: readId(record.messageId, 'messageId'),
+    ...(mode === 'continue' || mode === 'regenerate'
+      ? { mode }
+      : {}),
+  }
+}
+
+export function parseAiChatQueueInput(payload: unknown): AiChatQueueInput {
+  const send = parseAiChatSendInput(payload)
+  const conversationId = send.conversationId
+  if (!conversationId)
+    throw new DomainError('INVALID_AI_INPUT', { field: 'conversationId' })
+  return {
+    ...send,
+    conversationId,
+  }
+}
+
+export function parseAiChatCancelQueuedInput(payload: unknown): AiChatCancelQueuedInput {
+  const record = asRecord(payload, 'body')
+  return {
+    conversationId: readId(record.conversationId, 'conversationId'),
+    messageId: readId(record.messageId, 'messageId'),
+  }
+}
+
+export function parseAiChatDrainQueueInput(payload: unknown): AiChatDrainQueueInput {
+  const record = asRecord(payload, 'body')
+  return {
+    conversationId: readId(record.conversationId, 'conversationId'),
   }
 }
 

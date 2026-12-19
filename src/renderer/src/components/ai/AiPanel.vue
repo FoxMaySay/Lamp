@@ -42,10 +42,12 @@ const {
   stop,
   retry,
   canRetry,
+  canContinue,
   applyProposal,
   undoProposal,
   dismissProposal,
   cancelQueued,
+  sendQueued,
   startConversation,
   selectConversation,
   renameConversation,
@@ -145,7 +147,34 @@ async function handleSend(payload: { text: string, skills: AiSkill[] }): Promise
 }
 
 async function handleRetry(messageId: string): Promise<void> {
-  if (!await retry(messageId)) {
+  if (!await retry(messageId, 'regenerate')) {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.errorMessage'),
+    })
+  }
+}
+
+async function handleContinue(messageId: string): Promise<void> {
+  if (!await retry(messageId, 'continue')) {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.errorMessage'),
+    })
+  }
+}
+
+async function handleSendQueued(): Promise<void> {
+  if (!await sendQueued()) {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.errorMessage'),
+    })
+  }
+}
+
+async function handleCancelQueued(messageId: string): Promise<void> {
+  if (!await cancelQueued(messageId)) {
     toast.show({
       tone: 'error',
       title: t('script.editor.ai.errorMessage'),
@@ -290,8 +319,10 @@ function handleCreateConversation(): void {
           <AiMessageBubble
             :message="item.message"
             :can-retry="canRetry(item.message)"
+            :can-continue="canContinue(item.message)"
             :can-undo="Boolean(item.message.proposal?.applyId)"
             @retry="handleRetry(item.message.id)"
+            @continue="handleContinue(item.message.id)"
             @apply="handleApply(item.message.id)"
             @dismiss="dismissProposal(item.message.id)"
             @undo="handleUndo(item.message.id)"
@@ -306,7 +337,8 @@ function handleCreateConversation(): void {
       :queued="queued"
       @send="handleSend"
       @stop="stop"
-      @remove-queued="cancelQueued"
+      @remove-queued="handleCancelQueued"
+      @send-queued="handleSendQueued"
     />
 
     <AiSkillsDialog v-model:open="skillsOpen" />

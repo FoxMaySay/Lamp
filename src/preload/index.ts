@@ -9,7 +9,9 @@
 import type { IpcRendererEvent } from 'electron'
 import type {
   AiChatAttachResult,
+  AiChatDrainQueueResult,
   AiChatEvent,
+  AiChatQueueResult,
   AiChatRetryResult,
   AiChatSendResult,
   AiConfigDto,
@@ -137,6 +139,9 @@ const api: ElectronApi = {
     },
     chat: {
       send: input => invoke<AiChatSendResult>('ai-chat:send', input),
+      queue: input => invoke<AiChatQueueResult>('ai-chat:queue', input),
+      cancelQueued: input => invoke<null>('ai-chat:cancel-queued', input),
+      drainQueue: input => invoke<AiChatDrainQueueResult>('ai-chat:drain-queue', input),
       attach: input => invoke<AiChatAttachResult | null>('ai-chat:attach', input),
       stop: input => invoke<null>('ai-chat:stop', input),
       retry: input => invoke<AiChatRetryResult>('ai-chat:retry', input),

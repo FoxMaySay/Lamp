@@ -14,6 +14,8 @@ import { createScriptBlock } from '@shared/utils/script-blocks'
 
 export const SCRIPT_AI_TOOL_NAME = 'propose_script_blocks'
 
+export const SCRIPT_AI_CONTINUE_INSTRUCTION = `从上面的最后一个字继续写，不要重复已写的内容，也不要重新开头；需要改稿时再调用 ${SCRIPT_AI_TOOL_NAME}，一次提交完整参数。`
+
 const MAX_PROPOSED_BLOCKS = SCRIPT_SCENE_BLOCK_MAX_COUNT
 
 const CONTEXT_BUDGET_CHARS = 24_000

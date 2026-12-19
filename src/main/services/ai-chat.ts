@@ -100,6 +100,7 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
       targetBlockIds,
       baseRevision,
       messageId,
+      baseBlocks: currentBlocks,
     })
 
     emit({
@@ -110,7 +111,9 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
         blocks: edit.blocks,
         targetBlockIds: edit.targetBlockIds,
         sceneId: edit.sceneId,
-        status: 'pending',
+        status: edit.status === 'stale'
+          ? 'stale'
+          : 'pending',
       },
     })
   }

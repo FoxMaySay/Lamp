@@ -28,6 +28,7 @@ const emit = defineEmits<{
   send: [payload: { text: string, skills: AiSkill[] }]
   stop: []
   removeQueued: [id: string]
+  sendQueued: []
 }>()
 
 const { skills } = useScriptAiSkills()
@@ -411,9 +412,19 @@ defineExpose({
       class="mb-2 flex flex-col gap-1"
       :aria-label="$t('script.editor.ai.queueTitle')"
     >
-      <p class="text-[11.5px] font-medium text-muted">
-        {{ $t('script.editor.ai.queueTitle', { count: props.queued.length }) }}
-      </p>
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-[11.5px] font-medium text-muted">
+          {{ $t('script.editor.ai.queueTitle', { count: props.queued.length }) }}
+        </p>
+        <button
+          v-if="!props.streaming"
+          type="button"
+          class="cursor-pointer rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-accent-soft-foreground transition-colors hover:bg-accent-soft"
+          @click="emit('sendQueued')"
+        >
+          {{ $t('script.editor.ai.queueSendNow') }}
+        </button>
+      </div>
       <div
         v-for="item in props.queued"
         :key="item.id"

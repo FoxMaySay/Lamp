@@ -9,6 +9,11 @@
 import type {
   AiChatAttachInput,
   AiChatAttachResult,
+  AiChatCancelQueuedInput,
+  AiChatDrainQueueInput,
+  AiChatDrainQueueResult,
+  AiChatQueueInput,
+  AiChatQueueResult,
   AiChatRetryInput,
   AiChatRetryResult,
   AiChatSendInput,
@@ -40,6 +45,12 @@ export function createScriptAiClient() {
     chat: {
       send: (input: AiChatSendInput): Promise<AiChatSendResult> =>
         call(window.api.ai.chat.send(input)),
+      queue: (input: AiChatQueueInput): Promise<AiChatQueueResult> =>
+        call(window.api.ai.chat.queue(input)),
+      cancelQueued: (input: AiChatCancelQueuedInput): Promise<null> =>
+        call(window.api.ai.chat.cancelQueued(input)),
+      drainQueue: (input: AiChatDrainQueueInput): Promise<AiChatDrainQueueResult> =>
+        call(window.api.ai.chat.drainQueue(input)),
       attach: (input: AiChatAttachInput): Promise<AiChatAttachResult | null> =>
         call(window.api.ai.chat.attach(input)),
       stop: (input: AiChatStopInput): Promise<null> =>
