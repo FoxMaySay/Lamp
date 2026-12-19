@@ -11,7 +11,23 @@ import { DomainError } from './errors'
 
 export function requireScript(state: StoreFile, scriptId: string): ScriptRecord {
   const script = state.scripts.find(record => record.id === scriptId)
+  if (!script || script.deletedAt !== null) {
+    throw new DomainError('SCRIPT_NOT_FOUND')
+  }
+  return script
+}
+
+export function requireScriptRecord(state: StoreFile, scriptId: string): ScriptRecord {
+  const script = state.scripts.find(record => record.id === scriptId)
   if (!script) {
+    throw new DomainError('SCRIPT_NOT_FOUND')
+  }
+  return script
+}
+
+export function requireTrashedScript(state: StoreFile, scriptId: string): ScriptRecord {
+  const script = requireScriptRecord(state, scriptId)
+  if (script.deletedAt === null) {
     throw new DomainError('SCRIPT_NOT_FOUND')
   }
   return script

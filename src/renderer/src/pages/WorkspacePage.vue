@@ -30,14 +30,14 @@ import WorkspaceSkeleton from '@renderer/components/workspace/WorkspaceSkeleton.
 import WorkspaceToolbar from '@renderer/components/workspace/WorkspaceToolbar.vue'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
-import { SCRIPT_NAME_MAX_LENGTH } from '@shared/types'
+import { SCRIPT_NAME_MAX_LENGTH, SCRIPT_TRASH_RETENTION_DAYS } from '@shared/types'
 import { useStorage } from '@vueuse/core'
-import { Archive, FileText, Plus, RefreshCw, Search, Star } from 'lucide-vue-next'
+import { Archive, FileText, Plus, RefreshCw, Search, Star, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-type EmptyKind = 'fresh' | 'search' | 'starred' | 'archived'
+type EmptyKind = 'fresh' | 'search' | 'starred' | 'archived' | 'trash'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -120,11 +120,13 @@ watch(() => route.query, () => {
 })
 
 const counts = computed<WorkspaceCounts>(() => {
-  const active = scripts.value.filter(script => script.archivedAt === null)
+  const live = scripts.value.filter(script => script.deletedAt === null)
+  const active = live.filter(script => script.archivedAt === null)
   return {
     all: active.length,
     starred: active.filter(script => script.isStarred).length,
-    archived: scripts.value.filter(script => script.archivedAt !== null).length,
+    archived: live.filter(script => script.archivedAt !== null).length,
+    trash: scripts.value.filter(script => script.deletedAt !== null).length,
   }
 })
 
@@ -134,17 +136,27 @@ const visibleScripts = computed<ScriptListDto[]>(() => {
   const collator = new Intl.Collator(locale.value, { numeric: true, sensitivity: 'base' })
   const keyword = searchQuery.value.trim().normalize('NFKC').toLowerCase()
   const filtered = scripts.value.filter((script) => {
-    if (view.value === 'archived') {
-      if (script.archivedAt === null) {
+    if (view.value === 'trash') {
+      if (script.deletedAt === null) {
         return false
       }
     }
     else {
-      if (script.archivedAt !== null) {
+      if (script.deletedAt !== null) {
         return false
       }
-      if (view.value === 'starred' && !script.isStarred) {
-        return false
+      if (view.value === 'archived') {
+        if (script.archivedAt === null) {
+          return false
+        }
+      }
+      else {
+        if (script.archivedAt !== null) {
+          return false
+        }
+        if (view.value === 'starred' && !script.isStarred) {
+          return false
+        }
       }
     }
     if (keyword && !script.name.toLowerCase().includes(keyword)) {
@@ -162,6 +174,9 @@ const visibleScripts = computed<ScriptListDto[]>(() => {
       case 'nameDesc':
         return collator.compare(b.name, a.name) || b.updatedAt.localeCompare(a.updatedAt)
       default:
+        if (view.value === 'trash' && a.deletedAt !== null && b.deletedAt !== null) {
+          return b.deletedAt.localeCompare(a.deletedAt) || b.id.localeCompare(a.id)
+        }
         return b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id)
     }
   })
@@ -177,6 +192,9 @@ const emptyKind = computed<EmptyKind>(() => {
   if (view.value === 'archived') {
     return 'archived'
   }
+  if (view.value === 'trash') {
+    return 'trash'
+  }
   return 'fresh'
 })
 
@@ -188,6 +206,8 @@ const emptyIcon = computed(() => {
       return Star
     case 'archived':
       return Archive
+    case 'trash':
+      return Trash2
     default:
       return FileText
   }
@@ -199,13 +219,14 @@ const emptyTitle = computed(() => emptyKind.value === 'fresh'
 
 const emptyDescription = computed(() => emptyKind.value === 'fresh'
   ? t('workspace.empty.description')
-  : t(`workspace.empty.${emptyKind.value}.description`))
+  : t(`workspace.empty.${emptyKind.value}.description`, { days: SCRIPT_TRASH_RETENTION_DAYS }))
 
 const createOpen = ref(false)
 const renameTarget = ref<ScriptListDto | null>(null)
 const renameError = ref('')
 const deleteTarget = ref<ScriptListDto | null>(null)
-const deleteError = ref('')
+const purgeTarget = ref<ScriptListDto | null>(null)
+const dialogError = ref('')
 const busyIds = ref<Set<string>>(new Set())
 
 function isBusy(id: string): boolean {
@@ -275,7 +296,7 @@ function closeRename(): void {
 }
 
 function openDelete(script: ScriptListDto): void {
-  deleteError.value = ''
+  dialogError.value = ''
   deleteTarget.value = script
 }
 
@@ -284,7 +305,20 @@ function closeDelete(): void {
     return
   }
   deleteTarget.value = null
-  deleteError.value = ''
+  dialogError.value = ''
+}
+
+function openPurge(script: ScriptListDto): void {
+  dialogError.value = ''
+  purgeTarget.value = script
+}
+
+function closePurge(): void {
+  if (purgeTarget.value && isBusy(purgeTarget.value.id)) {
+    return
+  }
+  purgeTarget.value = null
+  dialogError.value = ''
 }
 
 async function toggleStar(script: ScriptListDto): Promise<void> {
@@ -394,14 +428,14 @@ async function confirmDelete(): Promise<void> {
     return
   }
   setBusy(target.id, true)
-  deleteError.value = ''
+  dialogError.value = ''
   try {
-    await call(window.api.scripts.remove(target.id))
-    scripts.value = scripts.value.filter(script => script.id !== target.id)
+    const updated = await call(window.api.scripts.remove(target.id))
+    mergeScript(updated)
     deleteTarget.value = null
     toast.show({
       tone: 'success',
-      title: t('workspace.toast.deleted'),
+      title: t('workspace.toast.trashed', { days: SCRIPT_TRASH_RETENTION_DAYS }),
     })
   }
   catch (cause) {
@@ -410,11 +444,69 @@ async function confirmDelete(): Promise<void> {
       deleteTarget.value = null
       toast.show({
         tone: 'success',
-        title: t('workspace.toast.deleted'),
+        title: t('workspace.toast.trashed', { days: SCRIPT_TRASH_RETENTION_DAYS }),
       })
     }
     else {
-      deleteError.value = t('workspace.delete.error')
+      dialogError.value = t('workspace.delete.error')
+    }
+  }
+  finally {
+    setBusy(target.id, false)
+  }
+}
+
+async function restoreFromTrash(script: ScriptListDto): Promise<void> {
+  if (isBusy(script.id)) {
+    return
+  }
+  setBusy(script.id, true)
+  try {
+    const updated = await call(window.api.scripts.restore(script.id))
+    mergeScript(updated)
+    toast.show({
+      tone: 'success',
+      title: t('workspace.toast.restoredFromTrash'),
+    })
+  }
+  catch {
+    toast.show({
+      tone: 'error',
+      title: t('workspace.toast.failed'),
+    })
+  }
+  finally {
+    setBusy(script.id, false)
+  }
+}
+
+async function confirmPurge(): Promise<void> {
+  const target = purgeTarget.value
+  if (!target || isBusy(target.id)) {
+    return
+  }
+  setBusy(target.id, true)
+  dialogError.value = ''
+  try {
+    await call(window.api.scripts.purge(target.id))
+    scripts.value = scripts.value.filter(script => script.id !== target.id)
+    purgeTarget.value = null
+    toast.show({
+      tone: 'success',
+      title: t('workspace.toast.purged'),
+    })
+  }
+  catch (cause) {
+    if (cause instanceof ApiError && cause.name === 'SCRIPT_NOT_FOUND') {
+      scripts.value = scripts.value.filter(script => script.id !== target.id)
+      purgeTarget.value = null
+      toast.show({
+        tone: 'success',
+        title: t('workspace.toast.purged'),
+      })
+    }
+    else {
+      dialogError.value = t('workspace.delete.purgeError')
     }
   }
   finally {
@@ -492,6 +584,8 @@ onMounted(() => {
               @rename="openRename(script)"
               @toggle-archive="toggleArchive(script)"
               @remove="openDelete(script)"
+              @restore="restoreFromTrash(script)"
+              @purge="openPurge(script)"
             />
           </div>
 
@@ -506,6 +600,8 @@ onMounted(() => {
                 @rename="openRename(script)"
                 @toggle-archive="toggleArchive(script)"
                 @remove="openDelete(script)"
+                @restore="restoreFromTrash(script)"
+                @purge="openPurge(script)"
               />
             </ul>
           </Card>
@@ -529,7 +625,7 @@ onMounted(() => {
               {{ t('workspace.search.clear') }}
             </Button>
             <Button
-              v-else-if="emptyKind === 'starred' || emptyKind === 'archived'"
+              v-else-if="emptyKind === 'starred' || emptyKind === 'archived' || emptyKind === 'trash'"
               variant="outline"
               size="sm"
               @click="view = 'all'"
@@ -566,11 +662,22 @@ onMounted(() => {
 
     <WorkspaceDeleteDialog
       :open="deleteTarget !== null"
+      mode="trash"
       :script-name="deleteTarget?.name ?? ''"
       :loading="deleteTarget !== null && isBusy(deleteTarget.id)"
-      :error="deleteError"
+      :error="dialogError"
       @update:open="(value) => { if (!value) closeDelete() }"
       @confirm="confirmDelete"
+    />
+
+    <WorkspaceDeleteDialog
+      :open="purgeTarget !== null"
+      mode="purge"
+      :script-name="purgeTarget?.name ?? ''"
+      :loading="purgeTarget !== null && isBusy(purgeTarget.id)"
+      :error="dialogError"
+      @update:open="(value) => { if (!value) closePurge() }"
+      @confirm="confirmPurge"
     />
   </div>
 </template>

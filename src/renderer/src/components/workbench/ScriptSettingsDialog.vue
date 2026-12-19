@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * Writing settings dialog mounted on the workbench shell: appearance, live script stats and the
- * export entry. It closes itself before opening the export dialog so the two modals never stack.
+ * Writing settings dialog mounted on the workbench shell: appearance, live script stats, export and
+ * archive entries. It closes itself before opening the export dialog so the two modals never stack.
  *
- * Appearance writes the global `.dark` theme (light/dark only, never remembered per script); the
+ * Appearance writes the global `.dark` / `.eyecare` theme (never remembered per script); the
  * body character count swaps the edited scene's persisted count for its live draft count.
  */
 
@@ -15,9 +15,11 @@ import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useScriptExportPanel } from '@renderer/composables/useScriptExportPanel'
 import { useScriptLiveScene } from '@renderer/composables/useScriptLiveScene'
 import { useScriptSettingsPanel } from '@renderer/composables/useScriptSettingsPanel'
+import { useToast } from '@renderer/composables/useToast'
+import { call } from '@renderer/lib/api'
 import { usePreferredDark } from '@vueuse/core'
-import { ChevronRight, Download, Moon, Sun } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { Archive, ArchiveRestore, ChevronRight, Download, Leaf, Moon, Sun } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t, locale } = useI18n()
@@ -26,19 +28,57 @@ const prefersDark = usePreferredDark()
 const { detail, scriptId } = useScriptDetail()
 const open = useScriptSettingsPanel()
 const exportOpen = useScriptExportPanel()
+const toast = useToast()
 const live = computed(() => useScriptLiveScene(scriptId.value).value)
+const archiving = ref(false)
 
 function openExport(): void {
   open.value = false
   exportOpen.value = true
 }
 
-const isDark = computed(() => mode.value === 'dark' || (mode.value === 'auto' && prefersDark.value))
+async function toggleArchive(): Promise<void> {
+  const current = detail.value
+  if (!current || archiving.value) {
+    return
+  }
+  const nextArchived = current.archivedAt === null
+  archiving.value = true
+  try {
+    const updated = await call(window.api.scripts.update(scriptId.value, { archived: nextArchived }))
+    if (detail.value) {
+      detail.value = {
+        ...detail.value,
+        archivedAt: updated.archivedAt,
+      }
+    }
+    toast.show({
+      tone: 'success',
+      title: nextArchived
+        ? t('script.shell.archive.archived')
+        : t('script.shell.archive.restored'),
+    })
+  }
+  catch {
+    toast.show({
+      tone: 'error',
+      title: t('script.shell.archive.failed'),
+    })
+  }
+  finally {
+    archiving.value = false
+  }
+}
 
 const backgroundModel = computed({
-  get: () => (isDark.value ? 'dark' : 'light'),
+  get: () => {
+    if (mode.value === 'auto') {
+      return prefersDark.value ? 'dark' : 'light'
+    }
+    return mode.value
+  },
   set: (value: string | undefined) => {
-    if (value === 'light' || value === 'dark') {
+    if (value === 'light' || value === 'dark' || value === 'eyecare') {
       mode.value = value
     }
   },
@@ -54,6 +94,11 @@ const backgroundOptions = computed(() => [
     value: 'dark',
     label: t('script.shell.background.dark'),
     icon: Moon,
+  },
+  {
+    value: 'eyecare',
+    label: t('script.shell.background.eyecare'),
+    icon: Leaf,
   },
 ])
 
@@ -153,6 +198,30 @@ const metrics = computed(() => [
         <h3 class="text-[12.5px] font-semibold text-ink">
           {{ t('script.shell.stats.toolsTitle') }}
         </h3>
+        <button
+          type="button"
+          class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-card border border-line bg-surface px-3.5 py-3 text-left transition-colors hover:bg-fill disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="archiving"
+          @click="toggleArchive"
+        >
+          <span class="flex min-w-0 items-center gap-2.5">
+            <component
+              :is="detail?.archivedAt ? ArchiveRestore : Archive"
+              class="size-4 shrink-0 text-muted"
+              :stroke-width="1.8"
+              aria-hidden="true"
+            />
+            <span class="min-w-0">
+              <span class="block text-[13px] font-medium text-ink">
+                {{ detail?.archivedAt ? t('script.shell.archive.restore') : t('script.shell.archive.archive') }}
+              </span>
+              <span class="block text-[11.5px] text-muted">
+                {{ t('script.shell.archive.hint') }}
+              </span>
+            </span>
+          </span>
+          <ChevronRight class="size-4 shrink-0 text-muted" :stroke-width="1.8" aria-hidden="true" />
+        </button>
         <button
           type="button"
           class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-card border border-line bg-surface px-3.5 py-3 text-left transition-colors hover:bg-fill"

@@ -9,8 +9,10 @@
       "renamed": "Script name updated.",
       "archived": "Archived. You can restore it from the Archived tab.",
       "restored": "Moved out of the archive.",
-      "deleted": "Script deleted.",
-      "failed": "That didn't work. Please try again."
+      "failed": "That didn't work. Please try again.",
+      "trashed": "Moved to Trash. You can restore it within {days} days.",
+      "restoredFromTrash": "Restored from Trash.",
+      "purged": "Script permanently deleted."
     },
     "title": "Script management",
     "newScript": "New script",
@@ -25,7 +27,8 @@
       "ariaLabel": "Script groups",
       "all": "All",
       "starred": "Starred",
-      "archived": "Archived"
+      "archived": "Archived",
+      "trash": "Trash"
     },
     "sort": {
       "label": "Sort by",
@@ -58,6 +61,10 @@
       "archived": {
         "title": "Nothing archived",
         "description": "Archive scripts you're not pushing forward, and the main list stays clear."
+      },
+      "trash": {
+        "title": "Trash is empty",
+        "description": "Deleted scripts stay in Trash for {days} days before they are permanently removed."
       }
     },
     "card": {
@@ -81,12 +88,16 @@
       "error": "Couldn't rename the script. Please try again."
     },
     "delete": {
-      "title": "Delete script",
-      "description": "Deleting “{name}” also removes its scenes, characters, outline and storyboards. This can't be undone.",
-      "confirmLabel": "Type the script name to confirm",
-      "confirmPlaceholder": "Type {name}",
-      "submit": "Delete script",
-      "error": "Couldn't delete the script. Please try again."
+      "trashTitle": "Move to Trash",
+      "trashDescription": "“{name}” will be moved to Trash. You can restore it within {days} days; after {days} days it is deleted permanently.",
+      "trashSubmit": "Move to Trash",
+      "purgeTitle": "Delete script permanently",
+      "purgeDescription": "Permanently deleting “{name}” also removes its scenes, characters, outline and storyboards. This can't be undone.",
+      "purgeConfirmLabel": "Type the script name to confirm",
+      "purgeConfirmPlaceholder": "Type {name}",
+      "purgeSubmit": "Delete permanently",
+      "error": "That didn't work. Please try again.",
+      "purgeError": "Couldn't delete the script permanently. Please try again."
     },
     "kind": {
       "SHORT_DRAMA": "Short drama",
@@ -111,6 +122,13 @@
       },
       "cancel": "Cancel",
       "submit": "Create script"
+    },
+    "trash": {
+      "badge": "Trash",
+      "deletedAt": "Deleted",
+      "daysLeft": "Permanently deleted in {count} days",
+      "restore": "Restore",
+      "purge": "Delete permanently"
     }
   }
 }

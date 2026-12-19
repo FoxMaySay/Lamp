@@ -13,6 +13,7 @@ import icon from '../../resources/icon.png?asset'
 import { LocalStore } from './data/store'
 import { registerIpcHandlers } from './ipc'
 import { AiRunner } from './services/ai-runner'
+import { purgeExpiredTrash } from './services/script'
 
 const store = new LocalStore()
 
@@ -98,6 +99,12 @@ app.whenReady().then(async () => {
   })
 
   await aiRunner.init()
+  try {
+    await purgeExpiredTrash(store)
+  }
+  catch (cause) {
+    console.error('[main] 清理过期回收站失败：', cause)
+  }
   registerIpcHandlers(store, aiRunner, () => mainWindow)
   createWindow()
 

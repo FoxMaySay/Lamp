@@ -28,6 +28,7 @@ export const SCRIPT_SCENE_BLOCK_MAX_COUNT = 2_000
 export const SCRIPT_OUTLINE_MAX_LENGTH = 100_000
 export const SCRIPT_DESCRIPTION_MAX_LENGTH = 2_000
 export const SCRIPT_WATERMARK_MAX_LENGTH = 40
+export const SCRIPT_TRASH_RETENTION_DAYS = 30
 
 export const SCRIPT_BLOCK_TYPES = [
   'scene',
@@ -96,6 +97,7 @@ export interface ScriptDto {
   kind: ScriptKind
   isStarred: boolean
   archivedAt: string | null
+  deletedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -138,6 +140,7 @@ export interface ScriptDetailDto {
   id: string
   name: string
   kind: ScriptKind
+  archivedAt: string | null
   createdAt: string
   updatedAt: string
   stats: ScriptStatsDto

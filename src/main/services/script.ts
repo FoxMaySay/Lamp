@@ -14,11 +14,12 @@ import type {
   ScriptStatsDto,
   ScriptUpdateInput,
 } from '@shared/types'
-import type { LocalStore, ScriptRecord } from '../data/store'
+import type { LocalStore, ScriptRecord, StoreFile } from '../data/store'
 import { nowIso } from '@shared/utils/date'
+import { isTrashExpired } from '@shared/utils/script-trash'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
-import { requireScript, sortScenes, touchScript } from './script-access'
+import { requireScript, requireScriptRecord, requireTrashedScript, sortScenes, touchScript } from './script-access'
 import { assertScriptKind, assertScriptName } from './validation'
 
 function toScriptDto(script: ScriptRecord): ScriptDto {
@@ -28,6 +29,7 @@ function toScriptDto(script: ScriptRecord): ScriptDto {
     kind: script.kind,
     isStarred: script.isStarred,
     archivedAt: script.archivedAt,
+    deletedAt: script.deletedAt,
     createdAt: script.createdAt,
     updatedAt: script.updatedAt,
   }
@@ -59,7 +61,28 @@ function toStats(script: ScriptRecord): ScriptStatsDto {
   }
 }
 
+function removeScripts(state: StoreFile, scriptIds: Set<string>): void {
+  state.scripts = state.scripts.filter(script => !scriptIds.has(script.id))
+  state.aiEdits = state.aiEdits.filter(edit => !scriptIds.has(edit.scriptId))
+}
+
+export async function purgeExpiredTrash(store: LocalStore, now = Date.now()): Promise<void> {
+  const state = await store.read()
+  const expiredIds = new Set(
+    state.scripts
+      .filter(script => script.deletedAt !== null && isTrashExpired(script.deletedAt, now))
+      .map(script => script.id),
+  )
+  if (expiredIds.size === 0) {
+    return
+  }
+  await store.update((current) => {
+    removeScripts(current, expiredIds)
+  })
+}
+
 export async function listScripts(store: LocalStore): Promise<ScriptListDto[]> {
+  await purgeExpiredTrash(store)
   const state = await store.read()
   return [...state.scripts]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id))
@@ -77,6 +100,7 @@ export async function getScriptDetail(store: LocalStore, scriptId: string): Prom
     id: script.id,
     name: script.name,
     kind: script.kind,
+    archivedAt: script.archivedAt,
     createdAt: script.createdAt,
     updatedAt: script.updatedAt,
     stats: toStats(script),
@@ -96,6 +120,7 @@ export async function createScript(store: LocalStore, input: ScriptCreateInput):
       kind,
       isStarred: false,
       archivedAt: null,
+      deletedAt: null,
       createdAt: now,
       updatedAt: now,
       outline: null,
@@ -146,14 +171,27 @@ export async function updateScript(
   })
 }
 
-export async function deleteScript(store: LocalStore, scriptId: string): Promise<null> {
+export async function deleteScript(store: LocalStore, scriptId: string): Promise<ScriptDto> {
   return store.update((state) => {
-    const index = state.scripts.findIndex(script => script.id === scriptId)
-    if (index < 0) {
-      throw new DomainError('SCRIPT_NOT_FOUND')
-    }
-    state.scripts.splice(index, 1)
-    state.aiEdits = state.aiEdits.filter(edit => edit.scriptId !== scriptId)
+    const script = requireScript(state, scriptId)
+    script.deletedAt = nowIso()
+    script.archivedAt = null
+    return toScriptDto(script)
+  })
+}
+
+export async function restoreScript(store: LocalStore, scriptId: string): Promise<ScriptDto> {
+  return store.update((state) => {
+    const script = requireScriptRecord(state, scriptId)
+    script.deletedAt = null
+    return toScriptDto(script)
+  })
+}
+
+export async function purgeScript(store: LocalStore, scriptId: string): Promise<null> {
+  return store.update((state) => {
+    requireTrashedScript(state, scriptId)
+    removeScripts(state, new Set([scriptId]))
     return null
   })
 }

@@ -87,7 +87,9 @@ export interface ScriptsApi {
   detail: (scriptId: string) => Promise<ApiResult<ScriptDetailDto>>
   create: (input: ScriptCreateInput) => Promise<ApiResult<ScriptDto>>
   update: (scriptId: string, input: ScriptUpdateInput) => Promise<ApiResult<ScriptDto>>
-  remove: (scriptId: string) => Promise<ApiResult<null>>
+  remove: (scriptId: string) => Promise<ApiResult<ScriptDto>>
+  restore: (scriptId: string) => Promise<ApiResult<ScriptDto>>
+  purge: (scriptId: string) => Promise<ApiResult<null>>
   export: (scriptId: string, input: ScriptExportInput) => Promise<ApiResult<ScriptExportDto>>
 }
 

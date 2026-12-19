@@ -6,7 +6,8 @@
 
 import type { ScriptListDto } from '@shared/types'
 import Badge from '@renderer/components/ui/Badge.vue'
-import { FileText } from 'lucide-vue-next'
+import { trashDaysLeft } from '@shared/utils/script-trash'
+import { FileText, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -22,6 +23,8 @@ const emit = defineEmits<{
   rename: []
   toggleArchive: []
   remove: []
+  restore: []
+  purge: []
 }>()
 
 const { t, locale } = useI18n()
@@ -33,6 +36,12 @@ const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, {
 }))
 
 const updatedAt = computed(() => dateFormat.value.format(new Date(props.script.updatedAt)))
+const deletedAt = computed(() => props.script.deletedAt === null
+  ? ''
+  : dateFormat.value.format(new Date(props.script.deletedAt)))
+const trashDays = computed(() => props.script.deletedAt === null
+  ? 0
+  : trashDaysLeft(props.script.deletedAt))
 const sceneCount = computed(() => numberFormat.value.format(props.script.sceneCount))
 const charCount = computed(() => numberFormat.value.format(props.script.scriptChars))
 </script>
@@ -40,13 +49,15 @@ const charCount = computed(() => numberFormat.value.format(props.script.scriptCh
 <template>
   <li class="relative flex items-center gap-4 px-5 py-4 transition-colors hover:bg-fill/60">
     <RouterLink
+      v-if="script.deletedAt === null"
       :to="`/workbench/${script.id}`"
       class="absolute inset-0 z-0"
       :aria-label="t('workspace.card.open', { name: script.name })"
     />
 
     <div class="pointer-events-none relative z-10 grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted">
-      <FileText class="size-4" :stroke-width="1.8" />
+      <Trash2 v-if="script.deletedAt !== null" class="size-4" :stroke-width="1.8" />
+      <FileText v-else class="size-4" :stroke-width="1.8" />
     </div>
 
     <div class="pointer-events-none relative z-10 min-w-0 flex-1 space-y-1">
@@ -57,11 +68,17 @@ const charCount = computed(() => numberFormat.value.format(props.script.scriptCh
         <Badge variant="neutral">
           {{ t(`workspace.kind.${script.kind}`) }}
         </Badge>
-        <Badge v-if="script.archivedAt" variant="outline">
+        <Badge v-if="script.deletedAt !== null" variant="warning">
+          {{ t('workspace.trash.badge') }}
+        </Badge>
+        <Badge v-else-if="script.archivedAt" variant="outline">
           {{ t('workspace.card.archived') }}
         </Badge>
       </div>
-      <p class="text-[11.5px] text-muted">
+      <p v-if="script.deletedAt !== null" class="text-[11.5px] text-muted">
+        {{ t('workspace.trash.deletedAt') }} {{ deletedAt }} · {{ t('workspace.trash.daysLeft', { count: trashDays }) }}
+      </p>
+      <p v-else class="text-[11.5px] text-muted">
         {{ t('workspace.card.updatedAt') }} {{ updatedAt }}
       </p>
     </div>
@@ -79,6 +96,8 @@ const charCount = computed(() => numberFormat.value.format(props.script.scriptCh
         @rename="emit('rename')"
         @toggle-archive="emit('toggleArchive')"
         @remove="emit('remove')"
+        @restore="emit('restore')"
+        @purge="emit('purge')"
       />
     </div>
   </li>

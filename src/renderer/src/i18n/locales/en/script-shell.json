@@ -23,7 +23,6 @@
         "write": "Writing",
         "outline": "Outline",
         "storyboard": "Storyboard",
-        "shots": "Shots",
         "scenes": "Scenes"
       },
       "nameEditor": {
@@ -95,14 +94,13 @@
         "title": "Background",
         "light": "Light",
         "dark": "Dark",
+        "eyecare": "Eye care",
         "green": "Green",
         "paper": "Paper"
       },
       "deleteDialog": {
-        "title": "Delete script",
-        "message": "The outline, scenes, characters, props, and storyboards for \"{name}\" will all be deleted and can't be recovered.",
-        "fieldLabel": "Type the script name to confirm",
-        "hint": "Must match the script name exactly."
+        "title": "Move to Trash",
+        "message": "“{name}” will be moved to Trash. You can restore it within {days} days; after {days} days it is deleted permanently."
       },
       "overview": {
         "infoTitle": "Project details",
@@ -133,16 +131,17 @@
           }
         },
         "dangerTitle": "Danger zone",
-        "dangerDescription": "Deleting this script also removes its outline, scenes, characters, props, and storyboards. This can't be undone.",
+        "dangerDescription": "Deleting this script moves it to Trash. You can restore it from the workspace within {days} days; after {days} days it is deleted permanently.",
         "deleteNotFound": "This script no longer exists. Please return to the workspace.",
         "deleteRetry": "Couldn't delete the script. Please try again.",
-        "deleteToast": "Script deleted.",
+        "deleteToast": "Moved to Trash. You can restore it within {days} days.",
         "kind": {
           "SHORT_DRAMA": "Short drama",
           "SERIES": "Series",
           "SHORT_STORY": "Short story",
           "LONG_FORM": "Long-form script"
-        }
+        },
+        "deleteConfirm": "Move to Trash"
       },
       "outline": {
         "title": "Story outline",
@@ -234,6 +233,14 @@
         "toggleOn": "Show \"{name}\" in the shot picker",
         "toggleOff": "Hide \"{name}\" from the shot picker",
         "hidden": "Hidden"
+      },
+      "archive": {
+        "archive": "Archive script",
+        "restore": "Move out of archive",
+        "hint": "Archived scripts leave the main list and stay available under Archived in the workspace.",
+        "archived": "Script archived.",
+        "restored": "Script moved out of the archive.",
+        "failed": "That didn't work. Please try again."
       }
     }
   }

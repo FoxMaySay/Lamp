@@ -34,6 +34,7 @@ const viewOptions = computed(() => [
   { value: 'all', label: `${t('workspace.view.all')} ${numberFormat.value.format(props.counts.all)}` },
   { value: 'starred', label: `${t('workspace.view.starred')} ${numberFormat.value.format(props.counts.starred)}` },
   { value: 'archived', label: `${t('workspace.view.archived')} ${numberFormat.value.format(props.counts.archived)}` },
+  { value: 'trash', label: `${t('workspace.view.trash')} ${numberFormat.value.format(props.counts.trash)}` },
 ])
 
 const sortOptions = computed(() => [

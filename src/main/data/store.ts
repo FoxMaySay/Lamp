@@ -28,7 +28,7 @@ import { nowIso } from '@shared/utils/date'
 import { deriveSkillHandle, uniqueSkillHandle } from '@shared/utils/skill-handle'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
-import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS, V7_ADDED_COLUMNS } from './schema'
+import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS, V7_ADDED_COLUMNS, V8_ADDED_COLUMNS } from './schema'
 
 export interface ScriptSceneRecord {
   id: string
@@ -89,6 +89,7 @@ export interface ScriptRecord {
   kind: ScriptKind
   isStarred: boolean
   archivedAt: string | null
+  deletedAt: string | null
   createdAt: string
   updatedAt: string
   outline: ScriptOutlineRecord | null
@@ -475,6 +476,10 @@ export class LocalStore {
           for (const [table, column, definition] of V7_ADDED_COLUMNS)
             ensureColumn(db, table, column, definition)
         }
+        if (version < 8) {
+          for (const [table, column, definition] of V8_ADDED_COLUMNS)
+            ensureColumn(db, table, column, definition)
+        }
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }
       db.exec(INDEX_SQL)
@@ -496,7 +501,7 @@ function readGraph(db: DatabaseSync): StoreFile {
   const scripts = new Map<string, ScriptRecord>()
 
   const scriptRows = db.prepare(`
-    SELECT id, name, kind, is_starred, archived_at, created_at, updated_at
+    SELECT id, name, kind, is_starred, archived_at, deleted_at, created_at, updated_at
     FROM scripts
     ORDER BY created_at ASC, id ASC
   `).all()
@@ -511,6 +516,7 @@ function readGraph(db: DatabaseSync): StoreFile {
       kind,
       isStarred: integer(row, 'is_starred') === 1,
       archivedAt: nullableText(row, 'archived_at'),
+      deletedAt: nullableText(row, 'deleted_at'),
       createdAt: text(row, 'created_at'),
       updatedAt: text(row, 'updated_at'),
       outline: null,
@@ -750,13 +756,14 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
     }
 
     const insertScript = db.prepare(`
-      INSERT INTO scripts (id, name, kind, is_starred, archived_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO scripts (id, name, kind, is_starred, archived_at, deleted_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         kind = excluded.kind,
         is_starred = excluded.is_starred,
         archived_at = excluded.archived_at,
+        deleted_at = excluded.deleted_at,
         created_at = excluded.created_at,
         updated_at = excluded.updated_at
     `)
@@ -792,6 +799,7 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         script.kind,
         script.isStarred ? 1 : 0,
         script.archivedAt,
+        script.deletedAt,
         script.createdAt,
         script.updatedAt,
       )

@@ -8,7 +8,7 @@ import type { Component } from 'vue'
 import Button from '@renderer/components/ui/Button.vue'
 import IconButton from '@renderer/components/ui/IconButton.vue'
 import Menu from '@renderer/components/ui/Menu.vue'
-import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-vue-next'
+import { Archive, ArchiveRestore, MoreHorizontal, Pencil, RotateCcw, Star, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -26,6 +26,8 @@ const emit = defineEmits<{
   rename: []
   toggleArchive: []
   remove: []
+  restore: []
+  purge: []
 }>()
 
 const { t } = useI18n()
@@ -34,37 +36,58 @@ const starLabel = computed(() => (props.script.isStarred
   ? t('workspace.card.unstar')
   : t('workspace.card.star')))
 
-const menuItems = computed<WorkspaceMenuItem[]>(() => [
-  {
-    type: 'item',
-    label: t('workspace.card.rename'),
-    icon: Pencil,
-    action: () => emit('rename'),
-  },
-  {
-    type: 'item',
-    label: props.script.archivedAt
-      ? t('workspace.card.restore')
-      : t('workspace.card.archive'),
-    icon: props.script.archivedAt
-      ? ArchiveRestore
-      : Archive,
-    action: () => emit('toggleArchive'),
-  },
-  { type: 'separator' },
-  {
-    type: 'item',
-    label: t('workspace.card.delete'),
-    icon: Trash2,
-    tone: 'danger',
-    action: () => emit('remove'),
-  },
-])
+const menuItems = computed<WorkspaceMenuItem[]>(() => {
+  if (props.script.deletedAt !== null) {
+    return [
+      {
+        type: 'item',
+        label: t('workspace.trash.restore'),
+        icon: RotateCcw,
+        action: () => emit('restore'),
+      },
+      { type: 'separator' },
+      {
+        type: 'item',
+        label: t('workspace.trash.purge'),
+        icon: Trash2,
+        tone: 'danger',
+        action: () => emit('purge'),
+      },
+    ]
+  }
+  return [
+    {
+      type: 'item',
+      label: t('workspace.card.rename'),
+      icon: Pencil,
+      action: () => emit('rename'),
+    },
+    {
+      type: 'item',
+      label: props.script.archivedAt
+        ? t('workspace.card.restore')
+        : t('workspace.card.archive'),
+      icon: props.script.archivedAt
+        ? ArchiveRestore
+        : Archive,
+      action: () => emit('toggleArchive'),
+    },
+    { type: 'separator' },
+    {
+      type: 'item',
+      label: t('workspace.card.delete'),
+      icon: Trash2,
+      tone: 'danger',
+      action: () => emit('remove'),
+    },
+  ]
+})
 </script>
 
 <template>
   <div class="flex items-center gap-0.5">
     <IconButton
+      v-if="script.deletedAt === null"
       :label="starLabel"
       :pressed="script.isStarred"
       :disabled="busy"

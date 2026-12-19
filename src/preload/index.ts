@@ -84,7 +84,9 @@ const api: ElectronApi = {
     detail: scriptId => invoke<ScriptDetailDto>('scripts:detail', scriptId),
     create: input => invoke<ScriptDto>('scripts:create', input),
     update: (scriptId, input) => invoke<ScriptDto>('scripts:update', scriptId, input),
-    remove: scriptId => invoke<null>('scripts:delete', scriptId),
+    remove: scriptId => invoke<ScriptDto>('scripts:delete', scriptId),
+    restore: scriptId => invoke<ScriptDto>('scripts:restore', scriptId),
+    purge: scriptId => invoke<null>('scripts:purge', scriptId),
     export: (scriptId, input) => invoke<ScriptExportDto>('scripts:export', scriptId, input),
   },
 

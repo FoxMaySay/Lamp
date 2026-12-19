@@ -1,19 +1,16 @@
 <script setup lang="ts">
 /**
- * Typed-confirmation delete dialog for the workbench project home page.
+ * Soft-delete confirmation dialog for the workbench project home page.
  *
- * Mirrors the workspace delete dialog but uses the screenplay shell copy; the destructive button
- * unlocks only once the typed name matches the script name under the shared normalization rule.
+ * Mirrors the workspace trash confirmation: deleting moves the script to the trash where it stays
+ * recoverable for the shared retention window, so no typed-name gate is needed.
  */
 
 import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
-import Field from '@renderer/components/ui/Field.vue'
-import Input from '@renderer/components/ui/Input.vue'
 import Modal from '@renderer/components/ui/Modal.vue'
-import { normalizeScriptName } from '@shared/utils/script-name'
+import { SCRIPT_TRASH_RETENTION_DAYS } from '@shared/types'
 import { Loader2 } from 'lucide-vue-next'
-import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
@@ -30,34 +27,10 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const typedName = ref('')
-const input = ref<InstanceType<typeof Input> | null>(null)
-
-const matches = computed(() => normalizeScriptName(typedName.value) === props.scriptName)
-
-watch(
-  () => props.open,
-  async (open) => {
-    if (!open) {
-      return
-    }
-    typedName.value = ''
-    await nextTick()
-    input.value?.focus()
-  },
-)
-
 function setOpen(value: boolean): void {
   if (!props.loading) {
     emit('update:open', value)
   }
-}
-
-function submit(): void {
-  if (props.loading || !matches.value) {
-    return
-  }
-  emit('confirm')
 }
 </script>
 
@@ -65,29 +38,13 @@ function submit(): void {
   <Modal
     :open="open"
     :title="t('script.shell.deleteDialog.title')"
-    :description="t('script.shell.deleteDialog.message', { name: scriptName })"
+    :description="t('script.shell.deleteDialog.message', { name: scriptName, days: SCRIPT_TRASH_RETENTION_DAYS })"
     size="sm"
     :dismissible="!loading"
     :close="!loading"
     @update:open="setOpen"
   >
-    <div class="flex flex-col gap-3">
-      <Field
-        for-id="workbench-delete-confirm"
-        :label="t('script.shell.deleteDialog.fieldLabel')"
-        :hint="t('script.shell.deleteDialog.hint')"
-      >
-        <Input
-          id="workbench-delete-confirm"
-          ref="input"
-          v-model="typedName"
-          :disabled="loading"
-          @keydown.enter.prevent="submit"
-        />
-      </Field>
-
-      <Alert v-if="error" tone="error" inline :message="error" />
-    </div>
+    <Alert v-if="error" tone="error" inline :message="error" />
 
     <template #footer="{ close }">
       <Button variant="ghost" size="sm" :disabled="loading" @click="close">
@@ -96,11 +53,11 @@ function submit(): void {
       <Button
         variant="danger"
         size="sm"
-        :disabled="loading || !matches"
-        @click="submit"
+        :disabled="loading"
+        @click="emit('confirm')"
       >
         <Loader2 v-if="loading" class="size-3.5 animate-spin" />
-        {{ t('script.shell.common.deleteScript') }}
+        {{ t('script.shell.overview.deleteConfirm') }}
       </Button>
     </template>
   </Modal>

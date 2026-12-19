@@ -76,6 +76,8 @@ import {
   deleteScript,
   getScriptDetail,
   listScripts,
+  purgeScript,
+  restoreScript,
   updateScript,
 } from './services/script'
 import {
@@ -164,6 +166,8 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
   handle('scripts:update', (scriptId, input) =>
     updateScript(store, String(scriptId), asInput<ScriptUpdateInput>(input)))
   handle('scripts:delete', scriptId => deleteScript(store, String(scriptId)))
+  handle('scripts:restore', scriptId => restoreScript(store, String(scriptId)))
+  handle('scripts:purge', scriptId => purgeScript(store, String(scriptId)))
   handle('scripts:export', (scriptId, input) =>
     getScriptExport(store, String(scriptId), asInput<ScriptExportInput>(input)))
 

@@ -9,7 +9,7 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 7`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 8`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
 | 数据模型 | 15 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`script_ai_conversations` 归属剧本，`script_ai_messages` / `script_ai_runs` / `script_ai_compactions` 归属会话；`notes` 为独立的灵感便签；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
@@ -50,7 +50,7 @@ scripts (1)
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 启用外键约束与级联删除 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `7` | 记录 Schema 版本 |
+| `user_version` | `8` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -70,6 +70,7 @@ scripts (1)
 | `kind` | TEXT | 否 | — | `NOT NULL`，`CHECK (kind IN ('SHORT_DRAMA','SERIES','SHORT_STORY','LONG_FORM'))` | 剧本类型：短剧 / 剧集 / 短篇故事 / 长篇 |
 | `is_starred` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (is_starred IN (0, 1))` | 是否星标，0 否 / 1 是 |
 | `archived_at` | TEXT | 是 | `NULL` | — | 归档时间（ISO-8601）；`NULL` 表示未归档 |
+| `deleted_at` | TEXT | 是 | `NULL` | — | 移入回收站时间（ISO-8601）；`NULL` 表示未删除。非空剧本对常规业务不可见，进入回收站满 30 天后在应用启动或读取列表时硬删除 |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近内容变更时间（ISO-8601）；改名/场次/正文/人物/分镜/大纲变化会更新，星标/归档不更新 |
 
@@ -357,6 +358,7 @@ CREATE TABLE IF NOT EXISTS scripts (
   kind TEXT NOT NULL CHECK (kind IN ('SHORT_DRAMA', 'SERIES', 'SHORT_STORY', 'LONG_FORM')),
   is_starred INTEGER NOT NULL DEFAULT 0 CHECK (is_starred IN (0, 1)),
   archived_at TEXT,
+  deleted_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -531,9 +533,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
   ON skills(lower(handle)) WHERE handle IS NOT NULL;
 ```
 
-### 3.3 v5 / v6 / v7 迁移
+### 3.3 v5 / v6 / v7 / v8 迁移
 
-低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 7。v6 新增 `notes` 表，由 `SCHEMA_SQL` 的 `CREATE TABLE IF NOT EXISTS` 在打开时自动补建；v7 按 `V7_ADDED_COLUMNS` 为 `notes` 补齐 `pinned` 列。
+低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 8。v6 新增 `notes` 表，由 `SCHEMA_SQL` 的 `CREATE TABLE IF NOT EXISTS` 在打开时自动补建；v7 按 `V7_ADDED_COLUMNS` 为 `notes` 补齐 `pinned` 列；v8 按 `V8_ADDED_COLUMNS` 为 `scripts` 补齐 `deleted_at` 列。
 
 ## 4. 读写与持久化策略
 
@@ -556,7 +558,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 
 ### 4.3 删除级联
 
-- 删除剧本：`scripts` 删除后由外键级联删除其大纲、场次、人物、道具、分镜、AI 改稿记录以及 AI 对话、消息、运行与压缩检查点；业务层同时清理内存中的 `aiEdits`。
+- 回收站：删除剧本改为软删除，仅写入 `scripts.deleted_at`；回收站中的剧本对常规业务不可见，可还原（清空 `deleted_at`）或彻底删除。进入回收站满 30 天的剧本在应用启动与读取剧本列表时自动硬删除（`purgeExpiredTrash`）。
+- 删除剧本（彻底删除或 30 天到期自动清理）：`scripts` 删除后由外键级联删除其大纲、场次、人物、道具、分镜、AI 改稿记录以及 AI 对话、消息、运行与压缩检查点；业务层同时清理内存中的 `aiEdits`。
 - 删除场次：业务层显式删除该场次分镜与 AI 改稿记录，同时数据库 `scene_id` 外键也会级联删除对应 `script_storyboards` / `script_ai_edits` 行（双保险）。
 - 删除对话：`script_ai_conversations` 删除后由外键级联删除其消息、运行与压缩检查点，`script_ai_edits.message_id` 由 `ON DELETE SET NULL` 置空，提案记录本身保留。
 
@@ -571,7 +574,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 7） |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 8） |
 | `scripts[]` | `scripts` |
 | `scripts[].outline` | `script_outlines`（1:1，可无记录） |
 | `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |

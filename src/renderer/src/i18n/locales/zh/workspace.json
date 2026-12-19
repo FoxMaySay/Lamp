@@ -9,8 +9,10 @@
       "renamed": "剧本名称已更新。",
       "archived": "已归档，可在「归档」中找回。",
       "restored": "已移出归档。",
-      "deleted": "剧本已删除。",
-      "failed": "操作失败，请稍后重试。"
+      "failed": "操作失败，请稍后重试。",
+      "trashed": "已移入回收站，{days} 天内可随时还原。",
+      "restoredFromTrash": "已从回收站还原。",
+      "purged": "剧本已彻底删除。"
     },
     "title": "剧本管理",
     "newScript": "新建剧本",
@@ -25,7 +27,8 @@
       "ariaLabel": "剧本分组",
       "all": "全部",
       "starred": "星标",
-      "archived": "归档"
+      "archived": "归档",
+      "trash": "回收站"
     },
     "sort": {
       "label": "排序方式",
@@ -58,6 +61,10 @@
       "archived": {
         "title": "归档是空的",
         "description": "不再推进的剧本可以归档，主列表会清爽很多。"
+      },
+      "trash": {
+        "title": "回收站是空的",
+        "description": "删除的剧本会先放进回收站，{days} 天内可以还原。"
       }
     },
     "card": {
@@ -81,12 +88,16 @@
       "error": "重命名失败，请稍后重试。"
     },
     "delete": {
-      "title": "删除剧本",
-      "description": "删除《{name}》后，场次、人物、大纲与分镜会一并删除，且无法恢复。",
-      "confirmLabel": "输入剧本名称以确认",
-      "confirmPlaceholder": "键入 {name}",
-      "submit": "删除剧本",
-      "error": "删除失败，请稍后重试。"
+      "trashTitle": "移入回收站",
+      "trashDescription": "《{name}》将移入回收站，{days} 天内可随时还原；超过 {days} 天后会自动永久删除。",
+      "trashSubmit": "移入回收站",
+      "purgeTitle": "彻底删除剧本",
+      "purgeDescription": "彻底删除《{name}》后，大纲、场次、人物、道具与分镜会一并删除，且无法恢复。",
+      "purgeConfirmLabel": "输入剧本名称以确认",
+      "purgeConfirmPlaceholder": "键入 {name}",
+      "purgeSubmit": "彻底删除",
+      "error": "操作失败，请稍后重试。",
+      "purgeError": "彻底删除失败，请稍后重试。"
     },
     "kind": {
       "SHORT_DRAMA": "短剧",
@@ -111,6 +122,13 @@
       },
       "cancel": "取消",
       "submit": "创建剧本"
+    },
+    "trash": {
+      "badge": "回收站",
+      "deletedAt": "删除于",
+      "daysLeft": "{count} 天后永久删除",
+      "restore": "还原",
+      "purge": "彻底删除"
     }
   }
 }

@@ -5,11 +5,11 @@
  * instead of reaching filters with an unknown value.
  */
 
-export type WorkspaceView = 'all' | 'starred' | 'archived'
+export type WorkspaceView = 'all' | 'starred' | 'archived' | 'trash'
 export type WorkspaceSort = 'updated' | 'created' | 'nameAsc' | 'nameDesc'
 export type WorkspaceLayout = 'grid' | 'list'
 
-export const WORKSPACE_VIEWS: readonly WorkspaceView[] = ['all', 'starred', 'archived']
+export const WORKSPACE_VIEWS: readonly WorkspaceView[] = ['all', 'starred', 'archived', 'trash']
 export const WORKSPACE_SORTS: readonly WorkspaceSort[] = [
   'updated',
   'created',
@@ -25,6 +25,7 @@ export interface WorkspaceCounts {
   all: number
   starred: number
   archived: number
+  trash: number
 }
 
 export function parseWorkspaceView(value: unknown): WorkspaceView {

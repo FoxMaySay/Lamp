@@ -13,6 +13,7 @@ import WorkbenchDeleteDialog from '@renderer/components/workbench/WorkbenchDelet
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
+import { SCRIPT_TRASH_RETENTION_DAYS } from '@shared/types'
 import { ArrowRight, Clapperboard, Film, ListTree, PenLine, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -132,7 +133,7 @@ async function confirmDelete(): Promise<void> {
     deleteOpen.value = false
     toast.show({
       tone: 'success',
-      title: t('script.shell.overview.deleteToast'),
+      title: t('script.shell.overview.deleteToast', { days: SCRIPT_TRASH_RETENTION_DAYS }),
     })
     await router.push('/workspace')
   }
@@ -223,7 +224,7 @@ async function confirmDelete(): Promise<void> {
           {{ t('script.shell.overview.dangerTitle') }}
         </h2>
         <p class="mt-1 text-[12px] leading-5 text-muted">
-          {{ t('script.shell.overview.dangerDescription') }}
+          {{ t('script.shell.overview.dangerDescription', { days: SCRIPT_TRASH_RETENTION_DAYS }) }}
         </p>
       </div>
       <Button variant="danger-soft" size="sm" @click="openDelete">

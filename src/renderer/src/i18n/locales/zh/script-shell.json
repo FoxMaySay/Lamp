@@ -23,7 +23,6 @@
         "write": "剧本创作",
         "outline": "大纲",
         "storyboard": "分镜",
-        "shots": "镜头",
         "scenes": "场次"
       },
       "nameEditor": {
@@ -95,14 +94,13 @@
         "title": "背景设置",
         "light": "浅色",
         "dark": "深色",
+        "eyecare": "护眼",
         "green": "绿色",
         "paper": "纸张"
       },
       "deleteDialog": {
-        "title": "删除剧本",
-        "message": "「{name}」的大纲、场次、人物、道具与分镜会一并删除，且无法恢复。",
-        "fieldLabel": "输入剧本名称以确认",
-        "hint": "需与剧本名称完全一致。"
+        "title": "移入回收站",
+        "message": "「{name}」将移入回收站，{days} 天内可随时还原；超过 {days} 天后会自动永久删除。"
       },
       "overview": {
         "infoTitle": "项目信息",
@@ -133,16 +131,17 @@
           }
         },
         "dangerTitle": "危险操作",
-        "dangerDescription": "删除后，本剧本的大纲、场次、人物、道具与分镜会一并清除，且无法恢复。",
+        "dangerDescription": "删除后，本剧本会移入回收站，{days} 天内可在工作台还原；超过 {days} 天后自动永久删除。",
         "deleteNotFound": "剧本已不存在，请返回工作台。",
         "deleteRetry": "删除失败，请稍后重试。",
-        "deleteToast": "剧本已删除。",
+        "deleteToast": "已移入回收站，{days} 天内可随时还原。",
         "kind": {
           "SHORT_DRAMA": "短剧",
           "SERIES": "剧集",
           "SHORT_STORY": "短篇",
           "LONG_FORM": "长篇"
-        }
+        },
+        "deleteConfirm": "移入回收站"
       },
       "outline": {
         "title": "故事大纲",
@@ -234,6 +233,14 @@
         "toggleOn": "在镜头选择中显示「{name}」",
         "toggleOff": "在镜头选择中隐藏「{name}」",
         "hidden": "已隐藏"
+      },
+      "archive": {
+        "archive": "归档剧本",
+        "restore": "移出归档",
+        "hint": "归档后剧本从主列表收起，可在工作台「归档」中找到。",
+        "archived": "剧本已归档。",
+        "restored": "剧本已移出归档。",
+        "failed": "操作失败，请稍后重试。"
       }
     }
   }
