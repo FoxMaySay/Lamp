@@ -13,6 +13,7 @@ import SkillsPage from '@renderer/pages/SkillsPage.vue'
 import WorkbenchHomePage from '@renderer/pages/WorkbenchHomePage.vue'
 import WorkbenchOutlinePage from '@renderer/pages/WorkbenchOutlinePage.vue'
 import WorkbenchScenesPage from '@renderer/pages/WorkbenchScenesPage.vue'
+import WorkbenchShotsPage from '@renderer/pages/WorkbenchShotsPage.vue'
 import WorkbenchStoryboardPage from '@renderer/pages/WorkbenchStoryboardPage.vue'
 import WorkbenchWritePage from '@renderer/pages/WorkbenchWritePage.vue'
 import WorkspacePage from '@renderer/pages/WorkspacePage.vue'
@@ -81,6 +82,12 @@ export const router = createRouter({
           name: 'workbench-storyboard',
           component: WorkbenchStoryboardPage,
           meta: { titleKey: 'script.shell.sidebar.storyboard' },
+        },
+        {
+          path: 'shots',
+          name: 'workbench-shots',
+          component: WorkbenchShotsPage,
+          meta: { titleKey: 'script.shell.sidebar.shots' },
         },
         {
           path: 'scenes',

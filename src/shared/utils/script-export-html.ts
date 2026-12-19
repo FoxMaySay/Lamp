@@ -7,7 +7,8 @@
  * came from this app; the watermark is a fixed bottom element, which browsers repeat on print.
  */
 
-import type { ScriptBlock, ScriptBlockType } from '../types/script'
+import type { ScriptBlock, ScriptBlockType, ShotType } from '../types/script'
+import { shotLabel } from './shots'
 
 const BLOCK_ICON: Partial<Record<ScriptBlockType, string>> = {
   sound: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
@@ -60,6 +61,7 @@ body{margin:0;padding:24px 16px;background:#f3f3f5;color:#18181b;font-family:sys
 .chip svg{display:block}
 .row.subtitle .chip{color:#52525b}
 .row.note .chip{background:#fff2c8;color:#5c4300}
+.shot-chip{display:inline-flex;align-items:center;margin-right:.4em;padding:0 .45em;border:1px solid #ffe08a;border-radius:6px;background:#fff2c8;font-size:.78em;font-weight:600;line-height:1.7;letter-spacing:.04em;color:#5c4300;vertical-align:.05em}
 .text{flex:1;min-width:0;margin:0;color:#18181b}
 .text.slugline{font-weight:700;letter-spacing:.06em;color:#18181b;break-after:avoid}
 .text.character{font-weight:700;letter-spacing:.08em;color:#18181b;break-after:avoid}
@@ -130,7 +132,9 @@ function renderCover(options: ScriptHtmlOptions): string {
 }
 
 function renderScene(scene: ScriptHtmlScene): string {
-  const visible = scene.blocks.filter(block => block.text.trim().length > 0)
+  const visible = scene.blocks.filter(
+    block => block.text.trim().length > 0 || (block.type === 'shot' && Boolean(block.shot)),
+  )
   if (visible.length === 0) {
     return ''
   }
@@ -141,6 +145,9 @@ function renderScene(scene: ScriptHtmlScene): string {
   const rows = visible.map((block, index) => renderRow(block.type, block.text, {
     startsRun: block.type === 'dialogue' && visible[index - 1]?.type !== 'dialogue',
     endsRun: block.type === 'dialogue' && visible[index + 1]?.type !== 'dialogue',
+    shot: block.type === 'shot'
+      ? block.shot
+      : undefined,
   }))
 
   const slugline = hasHeading || !title
@@ -158,6 +165,7 @@ function renderScene(scene: ScriptHtmlScene): string {
 interface DialogueCue {
   startsRun?: boolean
   endsRun?: boolean
+  shot?: ShotType
 }
 
 function renderRow(type: ScriptBlockType, text: string, cue: DialogueCue = {}): string {
@@ -178,7 +186,10 @@ function renderRow(type: ScriptBlockType, text: string, cue: DialogueCue = {}): 
     return `<div class="${classes.join(' ')}"><h2 class="text slugline">${content}</h2></div>`
   }
 
-  return `<div class="${classes.join(' ')}">${renderMarker(type)}<p class="text ${type}">${content}</p></div>`
+  const badge = cue.shot
+    ? `<span class="shot-chip">${escapeHtml(shotLabel(cue.shot))}</span>`
+    : ''
+  return `<div class="${classes.join(' ')}">${renderMarker(type)}<p class="text ${type}">${badge}${content}</p></div>`
 }
 
 function renderMarker(type: ScriptBlockType): string {

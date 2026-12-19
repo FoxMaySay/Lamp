@@ -7,7 +7,9 @@
  */
 
 import type { ScriptBlock, ScriptBlockType, ScriptKind, ScriptSceneHeadingParts } from '../types/script'
+import { isShotType } from '../types/script'
 import { countScriptChars, normalizeScriptBody } from './script-text'
+import { shotFromLabel, shotLabel } from './shots'
 import { uuid7 } from './uuid7'
 
 export const SCRIPT_ACTION_MARK = '△'
@@ -200,6 +202,12 @@ function toParagraph(block: ScriptBlock): string {
     case 'scene':
       return `## ${text}`
     case 'shot':
+      if (block.shot) {
+        const badge = `[${shotLabel(block.shot)}]`
+        return text
+          ? `${SCRIPT_SHOT_MARK} ${badge} ${text}`
+          : `${SCRIPT_SHOT_MARK} ${badge}`
+      }
       return `${SCRIPT_SHOT_MARK} ${text}`
     case 'action':
       return `${SCRIPT_ACTION_MARK} ${text}`
@@ -220,7 +228,7 @@ function toParagraph(block: ScriptBlock): string {
 
 export function serializeScriptBlocks(blocks: ScriptBlock[]): string {
   const paragraphs = blocks
-    .filter(block => block.text.trim().length > 0)
+    .filter(block => block.text.trim().length > 0 || (block.type === 'shot' && Boolean(block.shot)))
     .map(block => ({
       type: block.type,
       text: toParagraph(block),
@@ -290,10 +298,15 @@ const RETIRED_BLOCK_TYPES: Readonly<Record<string, ScriptBlockType>> = {
 
 export function normalizeStoredBlocks(blocks: ScriptBlock[]): ScriptBlock[] {
   return blocks.map((block) => {
-    const retired = RETIRED_BLOCK_TYPES[String(block.type)]
-    return retired
-      ? { ...block, type: retired }
-      : block
+    const retired: ScriptBlockType | undefined = RETIRED_BLOCK_TYPES[String(block.type)]
+    const type: ScriptBlockType = retired ?? block.type
+    const { shot: shotValue, ...rest } = block
+    const shot = type === 'shot' && isShotType(shotValue)
+      ? shotValue
+      : undefined
+    return shot
+      ? { ...rest, type, shot }
+      : { ...rest, type }
   })
 }
 
@@ -339,10 +352,27 @@ export function parseScriptBlocks(content: string): ScriptBlock[] {
     }
 
     if (first.startsWith(SCRIPT_SHOT_MARK)) {
-      push('shot', [
+      const body = [
         stripMark(first, SCRIPT_SHOT_MARK),
         ...lines.slice(1),
-      ].join('\n').trim())
+      ].join('\n').trim()
+      const close = body.startsWith('[')
+        ? body.indexOf(']')
+        : -1
+      const shot = close > 1
+        ? shotFromLabel(body.slice(1, close))
+        : null
+      if (shot) {
+        blocks.push({
+          id: `parsed-${blocks.length}`,
+          type: 'shot',
+          text: body.slice(close + 1).trim(),
+          shot,
+        })
+      }
+      else {
+        push('shot', body)
+      }
       continue
     }
 
@@ -416,7 +446,7 @@ export function scriptBlocksRevision(blocks: ScriptBlock[]): string {
     if (block.text.trim() === '') {
       continue
     }
-    const line = `${block.id}\u0001${block.type}\u0001${block.text}\n`
+    const line = `${block.id}\u0001${block.type}\u0001${block.shot ?? ''}\u0001${block.text}\n`
     for (let index = 0; index < line.length; index += 1) {
       hash ^= line.charCodeAt(index)
       hash = Math.imul(hash, 0x01000193)

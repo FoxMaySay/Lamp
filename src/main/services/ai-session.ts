@@ -27,7 +27,7 @@ import type {
   ScriptSceneHeadingParts,
 } from '@shared/types'
 import type { DatabaseSync } from 'node:sqlite'
-import { isScriptAiRefKind } from '@shared/types'
+import { isScriptAiRefKind, isShotType } from '@shared/types'
 import { nowIso } from '@shared/utils/date'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
@@ -312,6 +312,8 @@ function parseBlocks(raw: string): ScriptBlock[] {
       block.heading = heading
     if (typeof item.plain === 'boolean')
       block.plain = item.plain
+    if (isShotType(item.shot))
+      block.shot = item.shot
     blocks.push(block)
   }
   return blocks

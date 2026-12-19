@@ -74,6 +74,7 @@ function sameBlock(left: ScriptBlock, right: ScriptBlock): boolean {
     && left.text === right.text
     && (left.characterId ?? '') === (right.characterId ?? '')
     && (left.plain ?? false) === (right.plain ?? false)
+    && (left.shot ?? '') === (right.shot ?? '')
     && sameHeading(left.heading, right.heading)
 }
 

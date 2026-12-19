@@ -7,7 +7,7 @@
  * Speaker runs draw an accent rail in the 20px gutter, and the gutter icon identifies the block type.
  */
 
-import type { ScriptBlock } from '@shared/types'
+import type { ScriptBlock, ShotType } from '@shared/types'
 import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
 import { SCRIPT_BLOCK_ICONS } from '@renderer/utils/script-block-meta'
 import { parseSceneHeading } from '@shared/utils/script-blocks'
@@ -15,6 +15,7 @@ import { X } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SceneHeading from './SceneHeading.vue'
+import ShotBadge from './ShotBadge.vue'
 
 const props = defineProps<{
   block: ScriptBlock
@@ -35,6 +36,7 @@ const emit = defineEmits<{
   'delete': [payload: { index: number, caret: number }]
   'arrow': [payload: { index: number, direction: -1 | 1 }]
   'next': [index: number]
+  'pickShot': [index: number]
   'mention': [payload: { index: number, query: string, start: number, caret: number, rect: DOMRect }]
   'suggest': [payload: { index: number, query: string, rect: DOMRect }]
   'close': [index: number]
@@ -48,6 +50,12 @@ const headingField = ref<{ focusSlot: (slot: SceneHeadingSlot, options?: { prese
 
 const structured = computed(() => props.block.type === 'scene')
 const showGutter = computed(() => props.block.plain !== true)
+const shotBadge = computed<ShotType | null>(() => {
+  if (props.block.type !== 'shot' || !props.block.shot) {
+    return null
+  }
+  return props.block.shot
+})
 
 type BlockMark = 'none' | 'blank' | 'number' | 'glyph' | 'elbow' | 'icon'
 
@@ -156,6 +164,9 @@ const placeholder = computed(() => {
   }
   if (props.block.plain === true) {
     return t('script.editor.block.placeholderPlain')
+  }
+  if (props.block.type === 'shot' && shotBadge.value) {
+    return t('script.editor.shot.textPlaceholder')
   }
   const type = props.block.type
   return `${t(`script.editor.blockTypes.${type}.label`)} · ${t(`script.editor.blockTypes.${type}.hint`)}`
@@ -421,6 +432,12 @@ function onKeydown(event: KeyboardEvent): void {
         </span>
       </span>
 
+      <ShotBadge
+        v-if="shotBadge"
+        :shot="shotBadge"
+        @pick="emit('pickShot', props.index)"
+      />
+
       <SceneHeading
         v-if="structured"
         ref="headingField"
@@ -443,7 +460,7 @@ function onKeydown(event: KeyboardEvent): void {
         autocomplete="off"
         :placeholder="placeholder"
         :aria-label="t(`script.editor.blockTypes.${props.block.type}.label`)"
-        class="w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted"
+        class="min-w-0 flex-1 resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted"
         :class="layout.field"
         @input="onInput"
         @keydown="onKeydown"

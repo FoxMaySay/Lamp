@@ -23,6 +23,7 @@
         "write": "Writing",
         "outline": "Outline",
         "storyboard": "Storyboard",
+        "shots": "Shots",
         "scenes": "Scenes"
       },
       "nameEditor": {
@@ -104,7 +105,6 @@
         "hint": "Must match the script name exactly."
       },
       "overview": {
-        "kicker": "Project home",
         "infoTitle": "Project details",
         "createdAt": "Created",
         "updatedAt": "Last updated",
@@ -145,7 +145,6 @@
         }
       },
       "outline": {
-        "kicker": "Outline",
         "title": "Story outline",
         "description": "Start with the backbone: a one-line logline, the acts, and each act's turning point. The character count feeds the outline count on the project home page.",
         "loadError": "Couldn't load the outline. Please try again.",
@@ -164,7 +163,6 @@
         "saveToast": "Outline saved."
       },
       "scenes": {
-        "kicker": "Scenes",
         "title": "Scene management",
         "description": "Scripts and storyboards are organized by scene: each scene is a card on the writing page. Expand a scene to see which characters appear and how many lines each speaks; the pencil renames it, the arrows reorder. New scenes are added from the sidebar board.",
         "fieldTitle": "Scene title",
@@ -199,7 +197,6 @@
         "openInWrite": "Open in writing page"
       },
       "storyboard": {
-        "kicker": "Storyboard",
         "title": "Storyboard script",
         "description": "Break each scene into shootable shots. Shots are grouped by scene, and the count appears in the right-hand stats.",
         "loadError": "Couldn't load storyboards. Please try again.",
@@ -228,6 +225,15 @@
         "settings": "Settings",
         "createToast": "New scene added.",
         "createError": "Couldn't create the scene. Please try again."
+      },
+      "shots": {
+        "title": "Shot library",
+        "description": "Common shots and framing schematics. Choosing the Shot format in the script editor opens a picker built from this library; turn a shot off to keep it out of the picker. All shots are shown by default.",
+        "visibleCount": "{count} / {total} shown",
+        "showAll": "Show all",
+        "toggleOn": "Show \"{name}\" in the shot picker",
+        "toggleOff": "Hide \"{name}\" from the shot picker",
+        "hidden": "Hidden"
       }
     }
   }

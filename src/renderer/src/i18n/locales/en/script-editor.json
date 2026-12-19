@@ -52,6 +52,17 @@
         "closeScene": "Close scene",
         "linkedCharacter": "Character linked"
       },
+      "shot": {
+        "change": "Change shot: {name}",
+        "textPlaceholder": "Shot number, note…"
+      },
+      "shotPicker": {
+        "title": "Choose a shot",
+        "description": "Pick a shot type to frame the start of this line as a rounded badge; keep typing to add the shot number or details.",
+        "listAriaLabel": "Shot types",
+        "empty": "No shots are visible in the shot library. Turn at least one shot on from the Shots page in the sidebar.",
+        "cancel": "Cancel"
+      },
       "characterMenu": {
         "ariaLabel": "Select character",
         "sortHint": "Characters · sorted by dialogue count",
@@ -317,6 +328,62 @@
         "errorSceneMissing": "This scene was deleted. Switch to another scene or create one, then try again.",
         "errorRequestInvalid": "This request can't be completed right now. Refresh the conversation and try again.",
         "errorQueueRemoveFailed": "Couldn't remove the queued message. Try again."
+      }
+    },
+    "shots": {
+      "items": {
+        "extreme-wide": {
+          "label": "Extreme wide",
+          "hint": "Vast space, tiny figure"
+        },
+        "wide": {
+          "label": "Wide",
+          "hint": "Setting first, full figure"
+        },
+        "full": {
+          "label": "Full",
+          "hint": "Full body with surroundings"
+        },
+        "medium": {
+          "label": "Medium",
+          "hint": "Knees or waist up, with action"
+        },
+        "medium-close": {
+          "label": "Medium close",
+          "hint": "Waist up, action and expression"
+        },
+        "close": {
+          "label": "Close",
+          "hint": "Chest up, expression first"
+        },
+        "close-up": {
+          "label": "Close-up",
+          "hint": "Face or detail fills the frame"
+        },
+        "extreme-close-up": {
+          "label": "Extreme close-up",
+          "hint": "Tiny detail such as an eye"
+        },
+        "over-shoulder": {
+          "label": "Over-the-shoulder",
+          "hint": "Past a foreground shoulder to the other"
+        },
+        "reverse": {
+          "label": "Reverse",
+          "hint": "Opposite angle of the previous shot"
+        },
+        "pov": {
+          "label": "POV",
+          "hint": "Through the character's eyes"
+        },
+        "low-angle": {
+          "label": "Low angle",
+          "hint": "Looking up, subject looks larger"
+        },
+        "high-angle": {
+          "label": "High angle",
+          "hint": "Looking down, shows positions"
+        }
       }
     }
   }

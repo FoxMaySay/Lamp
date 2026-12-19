@@ -52,6 +52,17 @@
         "closeScene": "关闭场景",
         "linkedCharacter": "已关联人物"
       },
+      "shot": {
+        "change": "更换镜头：{name}",
+        "textPlaceholder": "镜号、景别或补充说明…"
+      },
+      "shotPicker": {
+        "title": "选择镜头",
+        "description": "挑一个镜头类型，它会以圆角标签框在这一行开头，后面可以继续写镜号或景别。",
+        "listAriaLabel": "镜头类型",
+        "empty": "镜头库里没有显示中的镜头。到左侧栏的「镜头」页面打开至少一个镜头的开关。",
+        "cancel": "取消"
+      },
       "characterMenu": {
         "ariaLabel": "选择角色",
         "sortHint": "角色 · 按对话次数排序",
@@ -317,6 +328,62 @@
         "errorSceneMissing": "当前场次已被删除，请切到其他场次或新建一场后再试。",
         "errorRequestInvalid": "这条请求当前无法执行，请刷新会话后再试。",
         "errorQueueRemoveFailed": "移除排队消息失败，请重试。"
+      }
+    },
+    "shots": {
+      "items": {
+        "extreme-wide": {
+          "label": "大远景",
+          "hint": "辽阔空间，人物极小"
+        },
+        "wide": {
+          "label": "远景",
+          "hint": "环境为主，人物全身入画"
+        },
+        "full": {
+          "label": "全景",
+          "hint": "完整交代人物与周围环境"
+        },
+        "medium": {
+          "label": "中景",
+          "hint": "膝盖或腰部以上，兼顾动作"
+        },
+        "medium-close": {
+          "label": "中近景",
+          "hint": "腰部以上，动作与神情兼顾"
+        },
+        "close": {
+          "label": "近景",
+          "hint": "胸部以上，突出表情"
+        },
+        "close-up": {
+          "label": "特写",
+          "hint": "面部或局部细节充满画面"
+        },
+        "extreme-close-up": {
+          "label": "大特写",
+          "hint": "眼睛等极小局部特写"
+        },
+        "over-shoulder": {
+          "label": "过肩",
+          "hint": "越过前景人物肩膀拍对面"
+        },
+        "reverse": {
+          "label": "反打",
+          "hint": "与上一镜相反方向的视角"
+        },
+        "pov": {
+          "label": "主观",
+          "hint": "从角色视角看出去"
+        },
+        "low-angle": {
+          "label": "仰拍",
+          "hint": "从下往上拍，人物显得高大"
+        },
+        "high-angle": {
+          "label": "俯拍",
+          "hint": "从上往下拍，交代位置关系"
+        }
       }
     }
   }

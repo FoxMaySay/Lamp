@@ -45,7 +45,6 @@
       }
     },
     "settings": {
-      "kicker": "设置",
       "title": "把工作台调成顺手的形状",
       "description": "外观、语言与资料均保存在本机。",
       "detailBack": "返回设置列表",
@@ -267,7 +266,6 @@
       }
     },
     "skills": {
-      "kicker": "技能",
       "title": "写作技能库",
       "description": "为短剧写作准备的结构、人物、对白与分镜方法卡；全部保存在本机，可浏览、导入 Markdown 或自行创建。",
       "loading": "正在读取技能库…",

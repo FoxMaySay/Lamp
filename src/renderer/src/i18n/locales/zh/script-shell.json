@@ -23,6 +23,7 @@
         "write": "剧本创作",
         "outline": "大纲",
         "storyboard": "分镜",
+        "shots": "镜头",
         "scenes": "场次"
       },
       "nameEditor": {
@@ -104,7 +105,6 @@
         "hint": "需与剧本名称完全一致。"
       },
       "overview": {
-        "kicker": "项目首页",
         "infoTitle": "项目信息",
         "createdAt": "创建时间",
         "updatedAt": "最近更新",
@@ -145,7 +145,6 @@
         }
       },
       "outline": {
-        "kicker": "大纲",
         "title": "故事大纲",
         "description": "先立骨架：一句话梗概、分幕、每幕的转折。字数会计入项目首页的大纲字数。",
         "loadError": "读取大纲失败，请稍后重试。",
@@ -164,7 +163,6 @@
         "saveToast": "大纲已保存。"
       },
       "scenes": {
-        "kicker": "场次",
         "title": "场次管理",
         "description": "正文与分镜都以场次为单位组织：一条场次就是创作页里的一张卡片。点开场次查看出场人物与各自的对话次数，点铅笔改名字与地点，顺序用箭头调整；新增场次在左侧栏看板完成。",
         "fieldTitle": "场次标题",
@@ -199,7 +197,6 @@
         "openInWrite": "在创作页打开"
       },
       "storyboard": {
-        "kicker": "分镜",
         "title": "分镜脚本",
         "description": "把每场拆成可拍的镜头。镜头按场次归组，数量会计入右栏的分镜数。",
         "loadError": "读取分镜失败，请稍后重试。",
@@ -228,6 +225,15 @@
         "settings": "设置",
         "createToast": "新场景已添加。",
         "createError": "新建场次失败，请稍后重试。"
+      },
+      "shots": {
+        "title": "镜头库",
+        "description": "常见镜头与取景示意。在剧本创作里点「镜头」格式时，会弹出这里的镜头供你选择；关掉某个镜头的开关后，它就不再出现在选择弹窗里，默认全部显示。",
+        "visibleCount": "已显示 {count} / {total}",
+        "showAll": "全部显示",
+        "toggleOn": "在镜头选择中显示「{name}」",
+        "toggleOff": "在镜头选择中隐藏「{name}」",
+        "hidden": "已隐藏"
       }
     }
   }

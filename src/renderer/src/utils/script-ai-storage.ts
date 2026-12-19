@@ -7,7 +7,7 @@
  */
 
 import type { AiLegacySkillInput, ScriptAiMessageStatus, ScriptAiProposalMode, ScriptAiProposalStatus, ScriptAiRole, ScriptBlock } from '@shared/types'
-import { isScriptBlockType, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
+import { isScriptBlockType, isShotType, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
 
 const LEGACY_KEY_PREFIX = 'lamp:script-chat:v1:'
 const LEGACY_MIGRATED_PREFIX = 'lamp:script-chat:v1-migrated:'
@@ -115,6 +115,8 @@ function readBlocks(value: unknown): ScriptBlock[] {
     }
     if (typeof item.characterId === 'string' && item.characterId !== '')
       block.characterId = item.characterId
+    if (item.type === 'shot' && isShotType(item.shot))
+      block.shot = item.shot
     blocks.push(block)
     if (blocks.length >= MAX_PROPOSAL_BLOCKS)
       break

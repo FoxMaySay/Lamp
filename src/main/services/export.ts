@@ -51,7 +51,9 @@ export async function getScriptExport(
         ? scene.blocks
         : parseScriptBlocks(scene.content)) as ScriptBlock[],
     }))
-    .filter(scene => scene.blocks.some(block => block.text.trim().length > 0))
+    .filter(scene => scene.blocks.some(
+      block => block.text.trim().length > 0 || (block.type === 'shot' && Boolean(block.shot)),
+    ))
 
   if (scenes.length === 0) {
     throw new DomainError('SCRIPT_EXPORT_EMPTY')

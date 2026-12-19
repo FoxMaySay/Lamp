@@ -7,7 +7,7 @@
 import type { Component } from 'vue'
 import Button from '@renderer/components/ui/Button.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
-import { ArrowLeft, Clapperboard, Film, House, ListTree, PenLine } from 'lucide-vue-next'
+import { Aperture, ArrowLeft, Clapperboard, Film, House, ListTree, PenLine } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -52,6 +52,12 @@ const navItems = computed<NavItem[]>(() => {
       labelKey: 'script.shell.sidebar.storyboard',
       icon: Film,
       path: `${base}/storyboard`,
+    },
+    {
+      name: 'workbench-shots',
+      labelKey: 'script.shell.sidebar.shots',
+      icon: Aperture,
+      path: `${base}/shots`,
     },
     {
       name: 'workbench-scenes',

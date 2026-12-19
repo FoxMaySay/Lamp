@@ -5,7 +5,8 @@ Lamp is a local, single-user Electron workbench for short-drama scripts. There i
 ## Pages
 
 - `/workspace`: script list (search, all/starred/archived grouping, sort, grid/list view, create, rename, star, archive, delete).
-- `/workbench/:scriptId`: immersive workbench shell (left sidebar, scene board, panel resizer) with child routes: project home (`''`), writing (`write`, with the right-rail AI panel), outline (`outline`), storyboard (`storyboard`), scenes (`scenes`).
+- `/workbench/:scriptId`: immersive workbench shell (left sidebar, scene board, panel resizer) with child routes: project home (`''`), writing (`write`, with the right-rail AI panel), outline (`outline`), storyboard (`storyboard`), shots (`shots`), scenes (`scenes`).
+- Page headers: never render an eyebrow/kicker line above the page title (including on new pages); prefix the title with a short thick accent (`bg-accent`) vertical bar.
 - `/settings`: appearance, interface language, runtime facts, user data folder.
 - Export dialog opens from the workbench settings dialog: Markdown / HTML / PDF, all/current/custom scene range, and HTML/PDF watermark remembered per script.
 

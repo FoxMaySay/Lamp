@@ -45,7 +45,6 @@
       }
     },
     "settings": {
-      "kicker": "Settings",
       "title": "Shape the workbench around how you write",
       "description": "Appearance, language and profile live on this device.",
       "detailBack": "Back to settings",
@@ -267,7 +266,6 @@
       }
     },
     "skills": {
-      "kicker": "Skills",
       "title": "Writing skill library",
       "description": "Method cards for structure, character, dialogue and storyboarding in short dramas. Stored on this device; browse, import Markdown or create your own.",
       "loading": "Loading the skill library…",

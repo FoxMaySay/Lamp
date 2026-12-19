@@ -11,6 +11,7 @@ import type { ScriptTextRejection } from '@shared/utils/script-text'
 import {
   isScriptBlockType,
   isScriptKind,
+  isShotType,
   SCRIPT_BLOCK_TEXT_MAX_LENGTH,
   SCRIPT_NAME_MAX_LENGTH,
   SCRIPT_SCENE_BLOCK_MAX_COUNT,
@@ -153,6 +154,9 @@ export function assertScriptBlocks(raw: ScriptBlock[]): ScriptBlock[] {
     const characterId = typeof block.characterId === 'string' && block.characterId
       ? block.characterId
       : undefined
+    const shot = type === 'shot' && isShotType(block.shot)
+      ? block.shot
+      : undefined
 
     return {
       id,
@@ -163,6 +167,9 @@ export function assertScriptBlocks(raw: ScriptBlock[]): ScriptBlock[] {
         : {}),
       ...(heading
         ? { heading }
+        : {}),
+      ...(shot
+        ? { shot }
         : {}),
     }
   })

@@ -7,7 +7,7 @@
  * before writing the body, so a writer can start on an empty script without visiting the scenes page.
  */
 
-import type { ScriptBlock, ScriptBlockType, ScriptCharacterDto, ScriptCharacterRosterEntry } from '@shared/types'
+import type { ScriptBlock, ScriptBlockType, ScriptCharacterDto, ScriptCharacterRosterEntry, ShotType } from '@shared/types'
 import type { Ref } from 'vue'
 import { call } from '@renderer/lib/api'
 import { SCRIPT_SCENE_TITLE_MAX_LENGTH } from '@shared/types'
@@ -27,7 +27,7 @@ const SAVE_DEBOUNCE_MS = 900
 
 function blocksSignature(blocks: ScriptBlock[]): string {
   return blocks
-    .map(block => `${block.type}\u0001${block.text}\u0001${block.characterId ?? ''}`)
+    .map(block => `${block.type}\u0001${block.shot ?? ''}\u0001${block.text}\u0001${block.characterId ?? ''}`)
     .join('\u0002')
 }
 
@@ -204,13 +204,27 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
     if (!block || (block.type === type && block.plain !== true)) {
       return
     }
-    const { plain: _plain, ...rest } = block
+    const { plain: _plain, shot: _shot, ...rest } = block
     blocks.value[index] = type === 'character' || type === 'dialogue'
       ? { ...rest, type }
       : { id: rest.id, type, text: rest.text }
     if (type === 'character') {
       linkCharacters()
     }
+  }
+
+  function setShot(index: number, shot: ShotType): number {
+    const block = blocks.value[index]
+    if (!block) {
+      return index
+    }
+    blocks.value[index] = {
+      id: block.id,
+      type: 'shot',
+      text: block.text,
+      shot,
+    }
+    return index
   }
 
   function insertAfter(index: number, type: ScriptBlockType, text = ''): number {
@@ -372,6 +386,7 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
     save,
     flush,
     setType,
+    setShot,
     insertAfter,
     splitBlock,
     mergeWithPrevious,

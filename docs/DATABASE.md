@@ -171,6 +171,7 @@ scripts (1)
 | `characterId` | string | 否 | 关联的人物 ID；仅当人物属于当前剧本时保留 |
 | `heading` | object | 否 | 仅 `scene` 类型块使用，包含 `number` / `shot` / `place` / `time` 四个字符串字段 |
 | `plain` | boolean | 否 | 保留字段，按原样存取 |
+| `shot` | string | 否 | 仅 `shot` 类型块使用，镜头类型 ID（`extreme-wide`、`wide`、`full`、`medium`、`medium-close`、`close`、`close-up`、`extreme-close-up`、`over-shoulder`、`reverse`、`pov`、`low-angle`、`high-angle`）；缺省表示未选镜头类型 |
 
 单场最多 2000 个块（`SCRIPT_SCENE_BLOCK_MAX_COUNT`）。
 

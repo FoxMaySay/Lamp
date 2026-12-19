@@ -10,7 +10,7 @@
 
 import type { ScreenplaySaveStatus } from '@renderer/composables/useScreenplayEditor'
 import type { ScriptAiScope } from '@renderer/types/script-ai'
-import type { ScriptBlock, ScriptBlockType, ScriptCharacterRosterEntry, ScriptSceneDto } from '@shared/types'
+import type { ScriptBlock, ScriptBlockType, ScriptCharacterRosterEntry, ScriptSceneDto, ShotType } from '@shared/types'
 import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
 import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
@@ -36,6 +36,7 @@ import ScriptEditorBlock from './ScriptEditorBlock.vue'
 import ScriptEditorToolbar from './ScriptEditorToolbar.vue'
 import ScriptMentionMenu from './ScriptMentionMenu.vue'
 import ScriptTypeMenu from './ScriptTypeMenu.vue'
+import ShotPickerDialog from './ShotPickerDialog.vue'
 
 const props = defineProps<{
   scriptId: string
@@ -83,6 +84,7 @@ interface CharacterPickerState extends PopoverAnchor {
 const switcher = ref<SwitcherState | null>(null)
 const mention = ref<MentionState | null>(null)
 const characterPicker = ref<CharacterPickerState | null>(null)
+const shotPicker = ref<{ index: number | null, selected: ShotType | null } | null>(null)
 
 const {
   blocks,
@@ -94,6 +96,7 @@ const {
   adoptPersisted,
   flush,
   setType,
+  setShot,
   splitBlock,
   mergeWithPrevious,
   removeBlock,
@@ -518,6 +521,10 @@ function applySwitcher(index: number): void {
   if (!state || !type) {
     return
   }
+  if (type === 'shot') {
+    openShotPicker(blocks.value[state.index] ? state.index : null)
+    return
+  }
   switcher.value = null
   if (!blocks.value[state.index]) {
     focusAfterType(appendBlock(type))
@@ -525,6 +532,38 @@ function applySwitcher(index: number): void {
   }
   setType(state.index, type)
   focusAfterType(state.index)
+}
+
+function openShotPicker(index: number | null): void {
+  closeMenus()
+  const block = index === null
+    ? null
+    : blocks.value[index]
+  const selected = block && block.type === 'shot' && block.shot
+    ? block.shot
+    : null
+  shotPicker.value = {
+    index: index !== null && block
+      ? index
+      : null,
+    selected,
+  }
+}
+
+function chooseShot(shot: ShotType): void {
+  const state = shotPicker.value
+  if (!state) {
+    return
+  }
+  shotPicker.value = null
+  const existing = state.index !== null
+    ? blocks.value[state.index]
+    : undefined
+  const index = existing
+    ? state.index as number
+    : appendBlock('shot')
+  setShot(index, shot)
+  focusBlock(index, 'end')
 }
 
 function focusAfterType(index: number): void {
@@ -882,6 +921,11 @@ const switcherType = computed<ScriptBlockType | null>(() => {
 })
 
 function applyToolbarType(type: ScriptBlockType): void {
+  if (type === 'shot') {
+    const active = blocks.value[activeIndex.value]
+    openShotPicker(active ? activeIndex.value : null)
+    return
+  }
   closeMenus()
   if (blocks.value[activeIndex.value]) {
     setType(activeIndex.value, type)
@@ -964,6 +1008,7 @@ defineExpose({ flush })
               @delete="handleDelete"
               @arrow="handleArrow"
               @next="handleNext"
+              @pick-shot="openShotPicker"
               @mention="openMention"
               @suggest="openCharacterPicker"
               @close="handleClose"
@@ -1029,6 +1074,13 @@ defineExpose({ flush })
       :highlighted="characterPicker?.highlighted ?? 0"
       @choose="chooseCharacter"
       @highlight="highlightCharacter"
+    />
+
+    <ShotPickerDialog
+      :open="Boolean(shotPicker)"
+      :selected="shotPicker?.selected ?? null"
+      @update:open="(value) => { if (!value) shotPicker = null }"
+      @choose="chooseShot"
     />
   </div>
 </template>

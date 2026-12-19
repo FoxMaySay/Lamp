@@ -43,6 +43,28 @@ export const SCRIPT_BLOCK_TYPES = [
 
 export type ScriptBlockType = (typeof SCRIPT_BLOCK_TYPES)[number]
 
+export const SHOT_TYPES = [
+  'extreme-wide',
+  'wide',
+  'full',
+  'medium',
+  'medium-close',
+  'close',
+  'close-up',
+  'extreme-close-up',
+  'over-shoulder',
+  'reverse',
+  'pov',
+  'low-angle',
+  'high-angle',
+] as const
+
+export type ShotType = (typeof SHOT_TYPES)[number]
+
+export function isShotType(value: unknown): value is ShotType {
+  return typeof value === 'string' && (SHOT_TYPES as readonly string[]).includes(value)
+}
+
 export interface ScriptSceneHeadingParts {
   number: string
   shot: string
@@ -57,6 +79,7 @@ export interface ScriptBlock {
   characterId?: string
   heading?: ScriptSceneHeadingParts
   plain?: boolean
+  shot?: ShotType
 }
 
 export function isScriptBlockType(value: unknown): value is ScriptBlockType {

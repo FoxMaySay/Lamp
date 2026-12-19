@@ -42,6 +42,7 @@ import {
   AI_SESSION_ID_MAX_LENGTH,
   isScriptAiRefKind,
   isScriptBlockType,
+  isShotType,
   SCRIPT_BLOCK_TEXT_MAX_LENGTH,
   SCRIPT_SCENE_BLOCK_MAX_COUNT,
 } from '@shared/types'
@@ -318,6 +319,9 @@ function readLegacyBlocks(value: unknown): ScriptBlock[] {
       text,
       ...(typeof record.characterId === 'string' && record.characterId !== ''
         ? { characterId: record.characterId }
+        : {}),
+      ...(record.type === 'shot' && isShotType(record.shot)
+        ? { shot: record.shot }
         : {}),
     })
   }
