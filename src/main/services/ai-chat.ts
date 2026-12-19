@@ -2,15 +2,17 @@
  * One AI chat turn: read the scene from the store, stream the model reply and persist any proposal.
  *
  * The model context is built from stored scene blocks rather than renderer payload, so the proposal's
- * base revision and the text the model saw are the same by construction.
+ * base revision and the text the model saw are the same by construction. Session history comes from
+ * the main-process store; this function only streams deltas and returns a proposal through callbacks.
  */
 
 import type {
   AiConfigDto,
-  ScriptAiChatBody,
-  ScriptAiStreamEvent,
+  ScriptAiProposalDto,
+  ScriptAiSkillSnapshot,
 } from '@shared/types'
 import type { LocalStore } from '../data/store'
+import type { ScriptAiHistoryMessage } from './ai-prompt'
 import { normalizeStoredBlocks, scriptBlocksRevision } from '@shared/utils/script-blocks'
 import { streamAiChat } from './ai-client'
 import { createScriptAiEdit } from './ai-edits'
@@ -18,24 +20,32 @@ import { buildScriptAiMessages, parseAiProposalArguments, SCRIPT_AI_TOOL, SCRIPT
 import { DomainError } from './errors'
 import { requireScene, requireScript } from './script-access'
 
+export type AiChatTurnEvent
+  = | { type: 'delta', text: string }
+    | { type: 'proposal', proposal: ScriptAiProposalDto }
+
 export interface RunAiChatTurnOptions {
   store: LocalStore
   scriptId: string
-  input: ScriptAiChatBody
+  sceneId: string
+  selectionBlockIds: string[]
+  skills: ScriptAiSkillSnapshot[]
+  history: ScriptAiHistoryMessage[]
+  messageId: string
   config: AiConfigDto
   signal: AbortSignal
-  emit: (event: ScriptAiStreamEvent) => void
+  emit: (event: AiChatTurnEvent) => void
 }
 
 export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void> {
-  const { store, scriptId, input, config, signal, emit } = options
+  const { store, scriptId, sceneId, selectionBlockIds, skills, history, messageId, config, signal, emit } = options
   const state = await store.read()
   const script = requireScript(state, scriptId)
-  const scene = requireScene(script, input.sceneId)
+  const scene = requireScene(script, sceneId)
   const currentBlocks = normalizeStoredBlocks(scene.blocks)
   const characters = script.characters.map(character => ({ id: character.id, name: character.name }))
   const ownedCharacterIds = new Set(characters.map(character => character.id))
-  const selectedIds = new Set(input.selectionBlockIds.filter(id => currentBlocks.some(block => block.id === id)))
+  const selectedIds = new Set(selectionBlockIds.filter(id => currentBlocks.some(block => block.id === id)))
   const baseRevision = scriptBlocksRevision(currentBlocks)
 
   const messages = buildScriptAiMessages({
@@ -44,8 +54,8 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
     blocks: currentBlocks,
     characters,
     selectionBlockIds: [...selectedIds],
-    skills: input.skills,
-    messages: input.messages,
+    skills,
+    messages: history,
   })
 
   const toolCalls = new Map<number, { name: string, arguments: string }>()
@@ -89,6 +99,7 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
       blocks: parsed.blocks,
       targetBlockIds,
       baseRevision,
+      messageId,
     })
 
     emit({
@@ -98,9 +109,9 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
         mode: edit.mode,
         blocks: edit.blocks,
         targetBlockIds: edit.targetBlockIds,
+        sceneId: edit.sceneId,
+        status: 'pending',
       },
     })
   }
-
-  emit({ type: 'done' })
 }

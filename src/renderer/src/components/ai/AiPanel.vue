@@ -127,6 +127,20 @@ async function handleSend(payload: { text: string, skills: AiSkill[] }): Promise
       tone: 'error',
       title: t('script.editor.ai.errorNoEditor'),
     })
+    return
+  }
+  if (result.reason === 'busy') {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.errorBusy'),
+    })
+    return
+  }
+  if (result.reason === 'failed') {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.errorMessage'),
+    })
   }
 }
 
@@ -134,7 +148,7 @@ async function handleRetry(messageId: string): Promise<void> {
   if (!await retry(messageId)) {
     toast.show({
       tone: 'error',
-      title: t('script.editor.ai.errorNoEditor'),
+      title: t('script.editor.ai.errorMessage'),
     })
   }
 }
@@ -176,7 +190,7 @@ async function handleUndo(messageId: string): Promise<void> {
 }
 
 function handleCreateConversation(): void {
-  startConversation()
+  void startConversation()
   conversationsOpen.value = false
 }
 </script>

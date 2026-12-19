@@ -7,14 +7,16 @@
  */
 
 import type {
-  AiChatEvent,
-  AiChatStartResult,
+  AiChatAttachResult,
+  AiChatRetryResult,
+  AiChatSendResult,
   AiConfigUpdateInput,
   ApiResult,
   AppInfo,
   ProfileUpdateInput,
   SavePdfPayload,
   SaveTextPayload,
+  ScriptAiConversationDto,
   ScriptCharacterCreateInput,
   ScriptCreateInput,
   ScriptExportInput,
@@ -29,12 +31,19 @@ import type {
 } from '@shared/types'
 import type { BrowserWindow } from 'electron'
 import type { LocalStore } from './data/store'
+import type { AiRunner } from './services/ai-runner'
 import { app, ipcMain, shell } from 'electron'
 import { savePdf, saveText } from './files'
-import { runAiChatTurn } from './services/ai-chat'
-import { getAiConfig, resolveAiConfig, saveAiConfig } from './services/ai-config'
+import { getAiConfig, saveAiConfig } from './services/ai-config'
 import { applyScriptAiEdit, discardScriptAiEdit, revertScriptAiEdit } from './services/ai-edits'
-import { parseAiChatPayload } from './services/ai-input'
+import {
+  parseAiChatAttachInput,
+  parseAiChatRetryInput,
+  parseAiChatSendInput,
+  parseAiChatStopInput,
+  parseConversationTitle,
+  parseLegacyImportInput,
+} from './services/ai-input'
 import { createScriptCharacter, listScriptCharacterRoster, listScriptCharacters } from './services/character'
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { getScriptExport } from './services/export'
@@ -103,8 +112,7 @@ function handle<T>(channel: string, run: (...args: unknown[]) => T | Promise<T>)
   })
 }
 
-export function registerIpcHandlers(store: LocalStore, getWindow: () => BrowserWindow | null): void {
-  const aiRuns = new Map<string, AbortController>()
+export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWindow: () => BrowserWindow | null): void {
   handle<AppInfo>('app:info', () => ({
     appName: app.getName(),
     appVersion: app.getVersion(),
@@ -182,58 +190,31 @@ export function registerIpcHandlers(store: LocalStore, getWindow: () => BrowserW
 
   handle('ai-config:get', () => getAiConfig(store))
   handle('ai-config:save', input => saveAiConfig(store, asInput<AiConfigUpdateInput>(input)))
-  handle<AiChatStartResult>('ai-chat:start', async (payload) => {
-    const parsed = parseAiChatPayload(payload)
-    const stored = await getAiConfig(store)
-    const config = resolveAiConfig(stored)
-    if (!config)
-      throw new DomainError('AI_NOT_CONFIGURED')
-    await getScriptScene(store, parsed.scriptId, parsed.input.sceneId)
-
-    const controller = new AbortController()
-    aiRuns.set(parsed.runId, controller)
-    void (async () => {
-      const send = (event: AiChatEvent): void => {
-        const window = getWindow()
-        if (window && !window.isDestroyed())
-          window.webContents.send('ai-chat:event', event)
-      }
-      try {
-        await runAiChatTurn({
-          store,
-          scriptId: parsed.scriptId,
-          input: parsed.input,
-          config,
-          signal: controller.signal,
-          emit: event => send({ runId: parsed.runId, ...event }),
-        })
-      }
-      catch (cause) {
-        if (!controller.signal.aborted) {
-          const failure = toApiErrorPayload(cause)
-          send({
-            runId: parsed.runId,
-            type: 'error',
-            name: failure.name,
-            message: failure.message,
-          })
-        }
-      }
-      finally {
-        aiRuns.delete(parsed.runId)
-      }
-    })()
-    return { runId: parsed.runId }
-  })
-  handle<null>('ai-chat:abort', (runId) => {
-    const id = requiredId(runId, 'runId')
-    const controller = aiRuns.get(id)
-    if (controller) {
-      controller.abort()
-      aiRuns.delete(id)
-    }
+  handle<ScriptAiConversationDto[]>('ai-sessions:list', scriptId =>
+    runner.listConversations(requiredId(scriptId, 'scriptId')))
+  handle<ScriptAiConversationDto>('ai-sessions:get', conversationId =>
+    runner.getConversation(requiredId(conversationId, 'conversationId')))
+  handle<ScriptAiConversationDto>('ai-sessions:create', (scriptId, title) =>
+    runner.createConversation(requiredId(scriptId, 'scriptId'), parseConversationTitle(title)))
+  handle<ScriptAiConversationDto>('ai-sessions:rename', (conversationId, title) =>
+    runner.renameConversation(requiredId(conversationId, 'conversationId'), parseConversationTitle(title)))
+  handle<null>('ai-sessions:delete', async (conversationId) => {
+    await runner.deleteConversation(requiredId(conversationId, 'conversationId'))
     return null
   })
+  handle<ScriptAiConversationDto[]>('ai-sessions:import-legacy', async (payload) => {
+    const parsed = parseLegacyImportInput(payload)
+    return runner.importLegacy(parsed.scriptId, parsed.conversations)
+  })
+
+  handle<AiChatSendResult>('ai-chat:send', payload => runner.send(parseAiChatSendInput(payload)))
+  handle<AiChatAttachResult | null>('ai-chat:attach', payload => runner.attach(parseAiChatAttachInput(payload)))
+  handle<null>('ai-chat:stop', async (payload) => {
+    await runner.stop(parseAiChatStopInput(payload))
+    return null
+  })
+  handle<AiChatRetryResult>('ai-chat:retry', payload => runner.retry(parseAiChatRetryInput(payload)))
+
   handle('ai-edits:apply', (scriptId, editId) =>
     applyScriptAiEdit(store, requiredId(scriptId, 'scriptId'), requiredId(editId, 'editId')))
   handle('ai-edits:revert', (scriptId, editId) =>

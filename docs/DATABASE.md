@@ -9,9 +9,9 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 4`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 5`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
-| 数据模型 | 10 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
+| 数据模型 | 14 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`script_ai_conversations` 归属剧本，`script_ai_messages` / `script_ai_runs` / `script_ai_compactions` 归属会话；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
 ### 1.1 文件位置（跨平台）
 
@@ -33,7 +33,11 @@ scripts (1)
   ├── (0..n) script_scenes         [script_id FK → scripts.id ON DELETE CASCADE]
   │             └── (0..n) script_storyboards [scene_id FK → script_scenes.id ON DELETE CASCADE]
   ├── (0..n) script_characters     [script_id FK → scripts.id ON DELETE CASCADE]
-  └── (0..n) script_props          [script_id FK → scripts.id ON DELETE CASCADE]
+  ├── (0..n) script_props          [script_id FK → scripts.id ON DELETE CASCADE]
+  └── (0..n) script_ai_conversations [script_id FK → scripts.id ON DELETE CASCADE]
+                ├── (0..n) script_ai_messages   [conversation_id FK → script_ai_conversations.id ON DELETE CASCADE]
+                ├── (0..n) script_ai_runs       [conversation_id FK → script_ai_conversations.id ON DELETE CASCADE]
+                └── (0..n) script_ai_compactions [conversation_id FK → script_ai_conversations.id ON DELETE CASCADE]
 ```
 
 ### 1.3 连接 PRAGMA 配置
@@ -46,7 +50,7 @@ scripts (1)
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 启用外键约束与级联删除 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `4` | 记录 Schema 版本 |
+| `user_version` | `5` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -198,6 +202,12 @@ scripts (1)
 | `content_hash` | TEXT | 否 | — | `NOT NULL` | 正文 SHA-256 十六进制摘要 |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+| `handle` | TEXT | 是 | `NULL` | 唯一索引 `lower(handle)`（忽略大小写，`NULL` 不参与） | AI 对话 `/handle` 调用名，v5 新增，Phase 2 启用 |
+| `ai_exposed` | INTEGER | 否 | `0` | `CHECK (ai_exposed IN (0, 1))` | 是否暴露给 AI 技能目录，v5 新增 |
+| `ai_pinned` | INTEGER | 否 | `0` | `CHECK (ai_pinned IN (0, 1))` | 是否置顶到 AI 面板，v5 新增 |
+| `arguments_hint` | TEXT | 否 | `''` | `NOT NULL` | 参数提示，v5 新增 |
+| `invocation` | TEXT | 否 | `'both'` | `CHECK (invocation IN ('user', 'model', 'both'))` | 触发方式：用户 / 模型 / 两者，v5 新增 |
+| `scope` | TEXT | 否 | `'global'` | `NOT NULL` | 技能适用范围预留列，v5 新增 |
 
 首次打开空库时由 `CORE_SKILL_SEEDS` 写入两条核心技能，并在 `app_preferences` 记录 `store.coreSkillsSeeded = 1`。
 
@@ -222,6 +232,7 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 | `status` | TEXT | 否 | — | `NOT NULL`，`CHECK (status IN ('pending','applied','discarded','stale','reverted'))` | 处理状态 |
 | `mode` | TEXT | 否 | — | `NOT NULL`，`CHECK (mode IN ('append','replace'))` | 追加到本场结尾 / 整体替换选区 |
 | `base_revision` | TEXT | 否 | — | `NOT NULL` | 生成时的场景块修订指纹 |
+| `message_id` | TEXT | 是 | `NULL` | `REFERENCES script_ai_messages(id) ON DELETE SET NULL` | 产生该提案的助手消息 ID（v5 新增，可反查提案状态） |
 | `target_block_ids_json` | TEXT | 否 | `'[]'` | `NOT NULL` | `replace` 模式下的目标块 ID 数组 JSON |
 | `blocks_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 提案块数组 JSON，结构同 2.7 |
 | `before_blocks_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 应用前被替换的块 JSON，用于撤销 |
@@ -234,6 +245,77 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 索引：
 
 - `idx_script_ai_edits_script (script_id)`：按剧本读取提案记录；内存中仅保留最近 200 条。
+- `idx_script_ai_edits_message (message_id)`：按助手消息反查提案。
+
+### 2.12 `script_ai_conversations`（AI 对话）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 对话 ID（UUIDv7） |
+| `script_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID |
+| `title` | TEXT | 否 | `''` | `NOT NULL` | 对话标题，应用层上限 60 字符（`AI_CONVERSATION_TITLE_MAX_LENGTH`） |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近消息时间（ISO-8601） |
+
+索引：
+
+- `idx_script_ai_conversations_script (script_id, updated_at)`：按剧本读取对话并按更新时间倒序。
+
+### 2.13 `script_ai_messages`（AI 对话消息）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 消息 ID（UUIDv7） |
+| `conversation_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES script_ai_conversations(id) ON DELETE CASCADE` | 所属对话 ID |
+| `role` | TEXT | 否 | — | `NOT NULL`，`CHECK (role IN ('user', 'assistant'))` | 消息角色 |
+| `content` | TEXT | 否 | `''` | `NOT NULL` | 消息正文；流式回复按节流增量写入，终态前最后一次落盘 |
+| `status` | TEXT | 否 | — | `NOT NULL`，`CHECK (status IN ('queued', 'streaming', 'interrupted', 'done', 'aborted', 'error'))` | 消息状态；应用启动时把遗留 `streaming` 置为 `interrupted` |
+| `reply_to_id` | TEXT | 是 | `NULL` | — | 助手消息对应的用户消息 ID |
+| `error_name` | TEXT | 是 | `NULL` | — | 失败时的稳定错误名（`ApiErrorName`） |
+| `context_json` | TEXT | 否 | `'{}'` | `NOT NULL` | 本轮上下文清单：`sceneId` / `selectionBlockIds` / `baseRevision` / `refs` 等 |
+| `skills_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 本轮挂载的 skill 快照数组 |
+| `usage_json` | TEXT | 是 | `NULL` | — | token 用量（Phase 4 启用） |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+
+索引：
+
+- `idx_script_ai_messages_conversation (conversation_id, created_at, id)`：按对话顺序读取消息。
+
+### 2.14 `script_ai_runs`（AI 运行记录）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 运行 ID（UUIDv7） |
+| `conversation_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES script_ai_conversations(id) ON DELETE CASCADE` | 所属对话 ID |
+| `assistant_message_id` | TEXT | 否 | — | `NOT NULL` | 本次运行的助手消息 ID |
+| `status` | TEXT | 否 | — | `NOT NULL`，`CHECK (status IN ('running', 'done', 'aborted', 'error', 'interrupted'))` | 运行状态 |
+| `seq` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (seq >= 0)` | 事件序列号（节流落盘与终态时更新） |
+| `started_at` | TEXT | 否 | — | `NOT NULL` | 开始时间（ISO-8601） |
+| `ended_at` | TEXT | 是 | `NULL` | — | 结束时间（ISO-8601） |
+| `error_name` | TEXT | 是 | `NULL` | — | 失败时的稳定错误名 |
+
+索引：
+
+- `idx_script_ai_runs_conversation (conversation_id, started_at)`：按对话读取运行。
+- `idx_script_ai_runs_message (assistant_message_id)`：按助手消息读取最近一次运行。
+
+### 2.15 `script_ai_compactions`（上下文压缩检查点）
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 检查点 ID（UUIDv7） |
+| `conversation_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES script_ai_conversations(id) ON DELETE CASCADE` | 所属对话 ID |
+| `through_message_id` | TEXT | 否 | — | `NOT NULL` | 摘要覆盖到的最后一条消息 ID |
+| `summary` | TEXT | 否 | — | `NOT NULL` | 结构化摘要正文 |
+| `instructions` | TEXT | 否 | `''` | `NOT NULL` | `/compact` 附加指令 |
+| `tokens_before` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (tokens_before >= 0)` | 压缩前估算 token |
+| `tokens_after` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (tokens_after >= 0)` | 压缩后估算 token |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+
+索引：
+
+- `idx_script_ai_compactions_conversation (conversation_id, created_at)`：按对话读取检查点。
 
 ## 3. 枚举与取值
 
@@ -326,6 +408,58 @@ CREATE TABLE IF NOT EXISTS app_profile (
   avatar TEXT NOT NULL DEFAULT '',
   updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS script_ai_conversations (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_script_ai_conversations_script ON script_ai_conversations(script_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS script_ai_messages (
+  id TEXT PRIMARY KEY NOT NULL,
+  conversation_id TEXT NOT NULL REFERENCES script_ai_conversations(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  content TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL CHECK (status IN ('queued', 'streaming', 'interrupted', 'done', 'aborted', 'error')),
+  reply_to_id TEXT,
+  error_name TEXT,
+  context_json TEXT NOT NULL DEFAULT '{}',
+  skills_json TEXT NOT NULL DEFAULT '[]',
+  usage_json TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_script_ai_messages_conversation
+  ON script_ai_messages(conversation_id, created_at, id);
+
+CREATE TABLE IF NOT EXISTS script_ai_runs (
+  id TEXT PRIMARY KEY NOT NULL,
+  conversation_id TEXT NOT NULL REFERENCES script_ai_conversations(id) ON DELETE CASCADE,
+  assistant_message_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('running', 'done', 'aborted', 'error', 'interrupted')),
+  seq INTEGER NOT NULL DEFAULT 0 CHECK (seq >= 0),
+  started_at TEXT NOT NULL,
+  ended_at TEXT,
+  error_name TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_script_ai_runs_conversation ON script_ai_runs(conversation_id, started_at);
+CREATE INDEX IF NOT EXISTS idx_script_ai_runs_message ON script_ai_runs(assistant_message_id);
+
+CREATE TABLE IF NOT EXISTS script_ai_compactions (
+  id TEXT PRIMARY KEY NOT NULL,
+  conversation_id TEXT NOT NULL REFERENCES script_ai_conversations(id) ON DELETE CASCADE,
+  through_message_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  instructions TEXT NOT NULL DEFAULT '',
+  tokens_before INTEGER NOT NULL DEFAULT 0 CHECK (tokens_before >= 0),
+  tokens_after INTEGER NOT NULL DEFAULT 0 CHECK (tokens_after >= 0),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_script_ai_compactions_conversation
+  ON script_ai_compactions(conversation_id, created_at);
+
 CREATE TABLE IF NOT EXISTS script_ai_edits (
   id TEXT PRIMARY KEY NOT NULL,
   script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
@@ -340,9 +474,11 @@ CREATE TABLE IF NOT EXISTS script_ai_edits (
   after_revision TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  decided_at TEXT
+  decided_at TEXT,
+  message_id TEXT REFERENCES script_ai_messages(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_script_ai_edits_script ON script_ai_edits(script_id);
+CREATE INDEX IF NOT EXISTS idx_script_ai_edits_message ON script_ai_edits(message_id);
 
 CREATE TABLE IF NOT EXISTS skills (
   id TEXT PRIMARY KEY NOT NULL,
@@ -355,29 +491,46 @@ CREATE TABLE IF NOT EXISTS skills (
   is_core INTEGER NOT NULL DEFAULT 0 CHECK (is_core IN (0, 1)),
   content_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  handle TEXT,
+  ai_exposed INTEGER NOT NULL DEFAULT 0 CHECK (ai_exposed IN (0, 1)),
+  ai_pinned INTEGER NOT NULL DEFAULT 0 CHECK (ai_pinned IN (0, 1)),
+  arguments_hint TEXT NOT NULL DEFAULT '',
+  invocation TEXT NOT NULL DEFAULT 'both' CHECK (invocation IN ('user', 'model', 'both')),
+  scope TEXT NOT NULL DEFAULT 'global'
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
+  ON skills(lower(handle)) WHERE handle IS NOT NULL;
 ```
+
+### 3.3 v5 迁移
+
+低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 5。
 
 ## 4. 读写与持久化策略
 
 ### 4.1 加载
 
-- 首次访问时打开数据库、应用 Schema，然后把全部表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构，外加资料、偏好、技能与 AI 改稿记录），本次进程内复用。若 `skills` 为空且未写入种子标记，会补写核心技能。
+- 首次访问时打开数据库、应用 Schema，然后把剧本域与设置域的表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构，外加资料、偏好、技能与 AI 改稿记录），本次进程内复用。若 `skills` 为空且未写入种子标记，会补写核心技能。
+- AI 会话表（`script_ai_conversations`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`）**不进入** `StoreFile`：由 `AiSessionStore` 复用同一 `DatabaseSync` 连接按需读写，避免每次流式落盘重写整个剧本图，也避免剧本保存把会话数据清掉。
 - 场次按 `(sort_order, id)`、人物/道具按 `(created_at, id)`、分镜按 `(sort_order, id)` 顺序还原。
 - `blocks_json` 解析失败时按空数组处理，不阻断启动。
 
 ### 4.2 写入
 
 - 所有领域服务通过 `LocalStore.update(state => ...)` 在内存聚合对象上做变更，领域校验在变更前完成；校验失败不落库，并把内存恢复为调用前快照。
-- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：依次清空全部表并按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_props` / `script_storyboards`，以及 `script_ai_edits` / `app_preferences` / `app_profile` / `skills`）。
+- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：先清空图内子表与设置表，再按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_props` / `script_storyboards`，以及 `script_ai_edits` / `app_preferences` / `app_profile` / `skills`）。`scripts` 采用 `INSERT ... ON CONFLICT(id) DO UPDATE` 就地更新，并只删除不在内存中的剧本行，避免 `ON DELETE CASCADE` 误删会话表。
+- AI 会话表不参与上述图重写：`AiSessionStore` 用预编译语句对 `script_ai_messages` / `script_ai_runs` / `script_ai_conversations` 做增量 `INSERT` / `UPDATE`。流式回复按约 400ms 或每 512 字符节流写 `content`，状态变化、结束、出错、停止与 `before-quit` 时强制落盘。
+- `script_ai_edits.message_id` 的绑定与解绑（旧会话导入、重新生成、删除对话）统一走 `store.update` 更新内存 `aiEdits`，避免整图重写把旧关联写回数据库。
+- 应用启动时把数据库中仍为 `streaming` 的消息置为 `interrupted`、仍为 `running` 的运行置为 `interrupted`，保留最后一次已落盘的部分内容。
 - 任一 SQL 失败执行 `ROLLBACK`，内存恢复到变更前快照，并通过 IPC 返回 `STORE_WRITE_FAILED`（携带数据库路径与原因）。
 - 每次写入都是同步提交，不再有延迟合并队列；`before-quit` 时 `flush()` 会执行 WAL checkpoint 并关闭连接，保证退出后无未落盘数据与残留 WAL。
 
 ### 4.3 删除级联
 
-- 删除剧本：`scripts` 删除后由外键级联删除其大纲、场次、人物、道具、分镜与 AI 改稿记录；业务层同时清理内存中的 `aiEdits`。
+- 删除剧本：`scripts` 删除后由外键级联删除其大纲、场次、人物、道具、分镜、AI 改稿记录以及 AI 对话、消息、运行与压缩检查点；业务层同时清理内存中的 `aiEdits`。
 - 删除场次：业务层显式删除该场次分镜与 AI 改稿记录，同时数据库 `scene_id` 外键也会级联删除对应 `script_storyboards` / `script_ai_edits` 行（双保险）。
+- 删除对话：`script_ai_conversations` 删除后由外键级联删除其消息、运行与压缩检查点，`script_ai_edits.message_id` 由 `ON DELETE SET NULL` 置空，提案记录本身保留。
 
 ## 5. 数据库损坏与备份
 
@@ -390,7 +543,7 @@ CREATE TABLE IF NOT EXISTS skills (
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 4） |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 5） |
 | `scripts[]` | `scripts` |
 | `scripts[].outline` | `script_outlines`（1:1，可无记录） |
 | `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |
@@ -400,4 +553,5 @@ CREATE TABLE IF NOT EXISTS skills (
 | `aiEdits[]` | `script_ai_edits` |
 | `profile` | `app_profile`（单行 `id = 1`，无记录时为 `null`） |
 | `preferences` | `app_preferences`（键值对） |
-| `skills[]` | `skills` |
+| `skills[]` | `skills`（新 AI 列为 v5 预留，当前未写入） |
+| （不在 `StoreFile` 中） | `script_ai_conversations` / `script_ai_messages` / `script_ai_runs` / `script_ai_compactions`，由 `AiSessionStore` 直接读写 |

@@ -37,6 +37,8 @@ export type ApiErrorName
     | 'AI_RATE_LIMITED'
     | 'AI_TIMEOUT'
     | 'AI_UPSTREAM_ERROR'
+    | 'AI_SESSION_NOT_FOUND'
+    | 'AI_CHAT_BUSY'
     | 'SCRIPT_AI_EDIT_NOT_FOUND'
     | 'SCRIPT_AI_EDIT_DECIDED'
     | 'SCRIPT_AI_EDIT_STALE'

@@ -30,6 +30,7 @@ export interface ScriptAiEditCreateInput {
   blocks: ScriptBlock[]
   targetBlockIds: string[]
   baseRevision: string
+  messageId?: string | null
 }
 
 const MAX_STORED_EDITS = 200
@@ -42,6 +43,7 @@ function toDto(record: ScriptAiEditRecord): ScriptAiEditDto {
   return {
     id: record.id,
     sceneId: record.sceneId,
+    messageId: record.messageId,
     status: record.status,
     mode: record.mode,
     baseRevision: record.baseRevision,
@@ -104,6 +106,7 @@ export async function createScriptAiEdit(
       id: uuid7(),
       scriptId,
       sceneId,
+      messageId: input.messageId ?? null,
       status: 'pending',
       mode: input.mode,
       baseRevision: input.baseRevision,
@@ -224,5 +227,42 @@ export async function discardScriptAiEdit(
       edit.decidedAt = now
     }
     return toDto(edit)
+  })
+}
+
+export async function clearAiEditMessageLinks(store: LocalStore, messageIds: Iterable<string>): Promise<void> {
+  const ids = new Set(messageIds)
+  if (ids.size === 0)
+    return
+  const state = await store.read()
+  if (!state.aiEdits.some(edit => edit.messageId !== null && ids.has(edit.messageId)))
+    return
+  await store.update((current) => {
+    for (const edit of current.aiEdits) {
+      if (edit.messageId !== null && ids.has(edit.messageId))
+        edit.messageId = null
+    }
+  })
+}
+
+export async function linkLegacyAiEditMessages(
+  store: LocalStore,
+  scriptId: string,
+  links: ReadonlyArray<{ editId: string, messageId: string }>,
+): Promise<void> {
+  if (links.length === 0)
+    return
+  const targets = new Map(links.map(link => [link.editId, link.messageId]))
+  const state = await store.read()
+  if (!state.aiEdits.some(edit => edit.scriptId === scriptId && edit.messageId === null && targets.has(edit.id)))
+    return
+  await store.update((current) => {
+    for (const edit of current.aiEdits) {
+      if (edit.scriptId !== scriptId || edit.messageId !== null)
+        continue
+      const messageId = targets.get(edit.id)
+      if (messageId)
+        edit.messageId = messageId
+    }
   })
 }

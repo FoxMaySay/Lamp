@@ -7,7 +7,7 @@
  * and everything from the script is fenced as untrusted data.
  */
 
-import type { ScriptAiHistoryMessage, ScriptAiProposalMode, ScriptAiSkillSnapshot, ScriptBlock } from '@shared/types'
+import type { ScriptAiProposalMode, ScriptAiRole, ScriptAiSkillSnapshot, ScriptBlock } from '@shared/types'
 import type { AiChatMessage, AiToolDefinition } from './ai-client'
 import { isScriptBlockType, SCRIPT_BLOCK_TEXT_MAX_LENGTH, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
 import { createScriptBlock } from '@shared/utils/script-blocks'
@@ -96,6 +96,11 @@ export const SCRIPT_AI_TOOL: AiToolDefinition = {
 export interface ScriptAiPromptCharacter {
   id: string
   name: string
+}
+
+export interface ScriptAiHistoryMessage {
+  role: ScriptAiRole
+  content: string
 }
 
 export interface ScriptAiPromptInput {

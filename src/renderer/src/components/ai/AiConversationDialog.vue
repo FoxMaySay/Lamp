@@ -38,7 +38,7 @@ function titleOf(conversation: ScriptAiConversation): string {
   return conversation.title || t('script.editor.ai.untitledConversation')
 }
 
-function formatTime(value: number): string {
+function formatTime(value: string): string {
   const date = new Date(value)
   const pad = (part: number): string => String(part).padStart(2, '0')
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`

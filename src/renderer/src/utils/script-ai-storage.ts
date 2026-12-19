@@ -1,40 +1,71 @@
 /**
- * Chat history of one script, kept in localStorage per script.
+ * Legacy localStorage chat history (read-only backup) plus small per-script UI preferences.
  *
- * Every read goes through the same normalization: stored JSON is untrusted, so a corrupted or older
- * payload degrades to an empty store and single bad messages are dropped instead of taking the whole
- * history down. `applyId` is kept so undo still works after a reload.
+ * History now lives in the main-process SQLite store; the old `lamp:script-chat:v1:*` payload is
+ * only parsed once so it can be imported, then left untouched. Active conversation selection stays
+ * in localStorage because it is pure UI state.
  */
 
-import type {
-  ScriptAiConversation,
-  ScriptAiMessage,
-  ScriptAiMessageStatus,
-  ScriptAiProposal,
-  ScriptAiProposalStatus,
-  ScriptAiStore,
-} from '@renderer/types/script-ai'
-import type { ScriptBlock } from '@shared/types'
+import type { ScriptAiMessageStatus, ScriptAiProposalMode, ScriptAiProposalStatus, ScriptAiRole, ScriptBlock } from '@shared/types'
 import { isScriptBlockType, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
 
-const KEY_PREFIX = 'lamp:script-chat:v1:'
+const LEGACY_KEY_PREFIX = 'lamp:script-chat:v1:'
+const LEGACY_MIGRATED_PREFIX = 'lamp:script-chat:v1-migrated:'
+const ACTIVE_CONVERSATION_PREFIX = 'lamp:script-ai-active:v1:'
 const STORE_VERSION = 1
 
 const MAX_CONVERSATIONS = 20
+const MAX_MESSAGES_PER_CONVERSATION = 60
+const MAX_MESSAGE_CHARS = 8000
+const MAX_TITLE_CHARS = 60
 const MAX_PROPOSAL_BLOCKS = SCRIPT_SCENE_BLOCK_MAX_COUNT
 const MAX_BLOCK_CHARS = 2000
 
-export const MAX_MESSAGES_PER_CONVERSATION = 60
-export const MAX_MESSAGE_CHARS = 8000
-export const MAX_TITLE_CHARS = 60
+export interface LegacyAiSkillSnapshot {
+  id: string
+  label: string
+  handle: string
+  prompt: string
+}
 
-const MESSAGE_STATUSES: readonly ScriptAiMessageStatus[] = [
-  'streaming',
-  'done',
-  'error',
-  'aborted',
-]
+export interface LegacyAiProposal {
+  id: string
+  mode: ScriptAiProposalMode
+  blocks: ScriptBlock[]
+  targetBlockIds: string[]
+  sceneId: string | null
+  status: ScriptAiProposalStatus
+  applyId?: string
+}
 
+export interface LegacyAiMessage {
+  id: string
+  role: ScriptAiRole
+  content: string
+  createdAt: number
+  status: ScriptAiMessageStatus
+  replyTo?: string
+  skills?: LegacyAiSkillSnapshot[]
+  proposal?: LegacyAiProposal
+  errorKey?: string
+}
+
+export interface LegacyAiConversation {
+  id: string
+  title: string
+  sceneId: string | null
+  createdAt: number
+  updatedAt: number
+  messages: LegacyAiMessage[]
+}
+
+export interface LegacyAiStore {
+  version: 1
+  activeId: string | null
+  conversations: LegacyAiConversation[]
+}
+
+const MESSAGE_STATUSES = ['done', 'error', 'aborted'] as const
 const PROPOSAL_STATUSES: readonly ScriptAiProposalStatus[] = [
   'pending',
   'applied',
@@ -42,14 +73,6 @@ const PROPOSAL_STATUSES: readonly ScriptAiProposalStatus[] = [
   'dismissed',
   'stale',
 ]
-
-export function emptyScriptAiStore(): ScriptAiStore {
-  return { version: STORE_VERSION, activeId: null, conversations: [] }
-}
-
-function storageKey(scriptId: string): string {
-  return `${KEY_PREFIX}${scriptId}`
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -96,7 +119,7 @@ function readBlocks(value: unknown): ScriptBlock[] {
   return blocks
 }
 
-function readProposal(value: unknown, now: number): ScriptAiProposal | undefined {
+function readProposal(value: unknown, now: number): LegacyAiProposal | undefined {
   if (!isRecord(value))
     return undefined
   const status = PROPOSAL_STATUSES.find(candidate => candidate === value.status)
@@ -106,7 +129,7 @@ function readProposal(value: unknown, now: number): ScriptAiProposal | undefined
   if (blocks.length === 0)
     return undefined
 
-  const proposal: ScriptAiProposal = {
+  const proposal: LegacyAiProposal = {
     id: typeof value.id === 'string' && value.id !== ''
       ? value.id
       : `${now}`,
@@ -125,7 +148,7 @@ function readProposal(value: unknown, now: number): ScriptAiProposal | undefined
   return proposal
 }
 
-function readSkills(value: unknown): ScriptAiMessage['skills'] {
+function readSkills(value: unknown): LegacyAiSkillSnapshot[] | undefined {
   if (!Array.isArray(value))
     return undefined
   const skills = value
@@ -142,7 +165,7 @@ function readSkills(value: unknown): ScriptAiMessage['skills'] {
     : undefined
 }
 
-function readMessage(value: unknown, now: number): ScriptAiMessage | null {
+function readMessage(value: unknown, now: number): LegacyAiMessage | null {
   if (!isRecord(value))
     return null
   if (value.role !== 'user' && value.role !== 'assistant')
@@ -153,19 +176,17 @@ function readMessage(value: unknown, now: number): ScriptAiMessage | null {
   if (id === '')
     return null
 
-  const status = MESSAGE_STATUSES.find(candidate => candidate === value.status)
-  if (!status)
-    return null
+  const status = value.status === 'streaming'
+    ? 'streaming'
+    : (MESSAGE_STATUSES.find(candidate => candidate === value.status) ?? 'done')
   const content = readString(value.content, MAX_MESSAGE_CHARS)
 
-  const message: ScriptAiMessage = {
+  const message: LegacyAiMessage = {
     id,
     role: value.role,
     content,
     createdAt: readTimestamp(value.createdAt, now),
-    status: status === 'streaming'
-      ? 'aborted'
-      : status,
+    status,
   }
 
   if (typeof value.replyTo === 'string' && value.replyTo !== '')
@@ -184,11 +205,11 @@ function readMessage(value: unknown, now: number): ScriptAiMessage | null {
   return message
 }
 
-function readMessages(value: unknown, now: number): ScriptAiMessage[] {
+function readMessages(value: unknown, now: number): LegacyAiMessage[] {
   if (!Array.isArray(value))
     return []
   const seen = new Set<string>()
-  const messages: ScriptAiMessage[] = []
+  const messages: LegacyAiMessage[] = []
   for (const item of value) {
     const message = readMessage(item, now)
     if (!message || seen.has(message.id))
@@ -199,7 +220,7 @@ function readMessages(value: unknown, now: number): ScriptAiMessage[] {
   return messages.slice(-MAX_MESSAGES_PER_CONVERSATION)
 }
 
-function readConversation(value: unknown, now: number): ScriptAiConversation | null {
+function readConversation(value: unknown, now: number): LegacyAiConversation | null {
   if (!isRecord(value))
     return null
   const id = typeof value.id === 'string'
@@ -222,27 +243,10 @@ function readConversation(value: unknown, now: number): ScriptAiConversation | n
   }
 }
 
-export function capScriptAiStore(store: ScriptAiStore): ScriptAiStore {
-  const conversations = [...store.conversations]
-    .sort((left, right) => right.updatedAt - left.updatedAt)
-    .slice(0, MAX_CONVERSATIONS)
-    .map(conversation => ({
-      ...conversation,
-      messages: conversation.messages.slice(-MAX_MESSAGES_PER_CONVERSATION),
-    }))
-
-  const activeId = conversations.some(conversation => conversation.id === store.activeId)
-    ? store.activeId
-    : conversations[0]?.id ?? null
-
-  return { version: STORE_VERSION, activeId, conversations }
-}
-
-export function parseScriptAiStore(value: unknown, now = Date.now()): ScriptAiStore {
+function parseLegacyStore(value: unknown, now: number): LegacyAiStore | null {
   if (!isRecord(value) || value.version !== STORE_VERSION || !Array.isArray(value.conversations))
-    return emptyScriptAiStore()
-
-  const conversations: ScriptAiConversation[] = []
+    return null
+  const conversations: LegacyAiConversation[] = []
   const seen = new Set<string>()
   for (const item of value.conversations) {
     const conversation = readConversation(item, now)
@@ -251,40 +255,71 @@ export function parseScriptAiStore(value: unknown, now = Date.now()): ScriptAiSt
     seen.add(conversation.id)
     conversations.push(conversation)
   }
-
-  const activeId = typeof value.activeId === 'string'
+  if (conversations.length === 0)
+    return null
+  const capped = [...conversations]
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .slice(0, MAX_CONVERSATIONS)
+    .map(conversation => ({
+      ...conversation,
+      messages: conversation.messages.slice(-MAX_MESSAGES_PER_CONVERSATION),
+    }))
+  const activeId = typeof value.activeId === 'string' && capped.some(conversation => conversation.id === value.activeId)
     ? value.activeId
-    : null
-  return capScriptAiStore({ version: STORE_VERSION, activeId, conversations })
+    : capped[0]?.id ?? null
+  return { version: STORE_VERSION, activeId, conversations: capped }
 }
 
-export function readScriptAiStore(scriptId: string): ScriptAiStore {
+export function readLegacyScriptAiStore(scriptId: string): LegacyAiStore | null {
   try {
-    const raw = localStorage.getItem(storageKey(scriptId))
+    const raw = localStorage.getItem(`${LEGACY_KEY_PREFIX}${scriptId}`)
     if (!raw)
-      return emptyScriptAiStore()
-    return parseScriptAiStore(JSON.parse(raw) as unknown)
+      return null
+    return parseLegacyStore(JSON.parse(raw) as unknown, Date.now())
   }
   catch {
-    return emptyScriptAiStore()
+    return null
   }
 }
 
-export function writeScriptAiStore(scriptId: string, store: ScriptAiStore): void {
-  const key = storageKey(scriptId)
-  const payload = capScriptAiStore(store)
+export function isLegacyChatMigrated(scriptId: string): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(payload))
+    return localStorage.getItem(`${LEGACY_MIGRATED_PREFIX}${scriptId}`) === '1'
   }
   catch {
-    try {
-      localStorage.setItem(key, JSON.stringify({
-        ...payload,
-        conversations: payload.conversations.slice(0, 1),
-      }))
-    }
-    catch {
+    return false
+  }
+}
 
-    }
+export function markLegacyChatMigrated(scriptId: string): void {
+  try {
+    localStorage.setItem(`${LEGACY_MIGRATED_PREFIX}${scriptId}`, '1')
+  }
+  catch {
+
+  }
+}
+
+export function readActiveConversationId(scriptId: string): string | null {
+  try {
+    const value = localStorage.getItem(`${ACTIVE_CONVERSATION_PREFIX}${scriptId}`)
+    return value && value !== ''
+      ? value
+      : null
+  }
+  catch {
+    return null
+  }
+}
+
+export function writeActiveConversationId(scriptId: string, conversationId: string | null): void {
+  try {
+    if (conversationId)
+      localStorage.setItem(`${ACTIVE_CONVERSATION_PREFIX}${scriptId}`, conversationId)
+    else
+      localStorage.removeItem(`${ACTIVE_CONVERSATION_PREFIX}${scriptId}`)
+  }
+  catch {
+
   }
 }

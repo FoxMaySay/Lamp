@@ -25,7 +25,7 @@ import { isScriptKind } from '@shared/types'
 import { nowIso } from '@shared/utils/date'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
-import { SCHEMA_SQL, SCHEMA_VERSION } from './schema'
+import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS } from './schema'
 
 export interface ScriptSceneRecord {
   id: string
@@ -112,6 +112,7 @@ export interface ScriptAiEditRecord {
   id: string
   scriptId: string
   sceneId: string
+  messageId: string | null
   status: ScriptAiEditStatus
   mode: ScriptAiProposalMode
   baseRevision: string
@@ -218,6 +219,13 @@ function parseStringArray(raw: string): string[] {
   }
 }
 
+function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
+  const rows = db.prepare(`PRAGMA table_info(${table})`).all()
+  if (rows.some(row => text(row, 'name') === column))
+    return
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+}
+
 function backupDatabase(filePath: string): void {
   const stamp = corruptStamp()
   for (const suffix of ['', '-wal', '-shm']) {
@@ -277,6 +285,11 @@ export class LocalStore {
 
   async flush(): Promise<void> {
     this.close()
+  }
+
+  async database(): Promise<DatabaseSync> {
+    await this.read()
+    return this.requireDb()
   }
 
   async compact(): Promise<void> {
@@ -355,8 +368,13 @@ export class LocalStore {
             DELETE FROM app_preferences WHERE key LIKE 'security.%';
           `)
         }
+        if (version < 5) {
+          for (const [table, column, definition] of V5_ADDED_COLUMNS)
+            ensureColumn(db, table, column, definition)
+        }
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }
+      db.exec(INDEX_SQL)
       return db
     }
     catch (cause) {
@@ -540,7 +558,7 @@ function readGraph(db: DatabaseSync): StoreFile {
   }))
 
   const aiEditRows = db.prepare(`
-    SELECT id, script_id, scene_id, status, mode, base_revision, target_block_ids_json, blocks_json,
+    SELECT id, script_id, scene_id, message_id, status, mode, base_revision, target_block_ids_json, blocks_json,
       before_blocks_json, before_revision, after_revision, created_at, updated_at, decided_at
     FROM script_ai_edits
     ORDER BY created_at ASC, id ASC
@@ -549,6 +567,7 @@ function readGraph(db: DatabaseSync): StoreFile {
     id: text(row, 'id'),
     scriptId: text(row, 'script_id'),
     sceneId: text(row, 'scene_id'),
+    messageId: nullableText(row, 'message_id'),
     status: text(row, 'status') as ScriptAiEditStatus,
     mode: text(row, 'mode') as ScriptAiProposalMode,
     baseRevision: text(row, 'base_revision'),
@@ -584,15 +603,29 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       DELETE FROM script_characters;
       DELETE FROM script_props;
       DELETE FROM script_outlines;
-      DELETE FROM scripts;
       DELETE FROM skills;
       DELETE FROM app_profile;
       DELETE FROM app_preferences;
     `)
+    if (state.scripts.length === 0) {
+      db.exec('DELETE FROM scripts')
+    }
+    else {
+      const placeholders = state.scripts.map(() => '?').join(', ')
+      db.prepare(`DELETE FROM scripts WHERE id NOT IN (${placeholders})`)
+        .run(...state.scripts.map(script => script.id))
+    }
 
     const insertScript = db.prepare(`
       INSERT INTO scripts (id, name, kind, is_starred, archived_at, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        kind = excluded.kind,
+        is_starred = excluded.is_starred,
+        archived_at = excluded.archived_at,
+        created_at = excluded.created_at,
+        updated_at = excluded.updated_at
     `)
     const insertOutline = db.prepare(`
       INSERT INTO script_outlines (script_id, content, content_chars, updated_at)
@@ -687,16 +720,17 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
 
     const insertAiEdit = db.prepare(`
       INSERT INTO script_ai_edits (
-        id, script_id, scene_id, status, mode, base_revision, target_block_ids_json, blocks_json,
+        id, script_id, scene_id, message_id, status, mode, base_revision, target_block_ids_json, blocks_json,
         before_blocks_json, before_revision, after_revision, created_at, updated_at, decided_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     for (const edit of state.aiEdits) {
       insertAiEdit.run(
         edit.id,
         edit.scriptId,
         edit.sceneId,
+        edit.messageId,
         edit.status,
         edit.mode,
         edit.baseRevision,

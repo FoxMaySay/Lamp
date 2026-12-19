@@ -112,6 +112,17 @@ async function copy(): Promise<void> {
       </div>
 
       <div
+        v-else-if="message.status === 'interrupted'"
+        class="mt-2 flex items-center gap-2 text-[12px] text-muted"
+      >
+        <CircleStop class="size-3.5 shrink-0" :stroke-width="1.8" aria-hidden="true" />
+        <span>{{ $t('script.editor.ai.interrupted') }}</span>
+        <Button v-if="canRetry" variant="ghost" size="sm" class="ml-auto h-7 px-2 text-[12px]" @click="emit('retry')">
+          {{ $t('script.editor.ai.retry') }}
+        </Button>
+      </div>
+
+      <div
         v-else-if="message.status === 'error'"
         class="mt-2 rounded-xl border border-accent-line bg-accent-soft px-2.5 py-2 text-[13px] text-accent-soft-foreground"
         role="alert"

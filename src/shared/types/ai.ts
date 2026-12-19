@@ -1,9 +1,9 @@
 /**
- * AI domain contract shared by main, preload and renderer: provider config, chat request body,
- * stream events and edit DTOs.
+ * AI domain contract shared by main, preload and renderer: provider config, persistent session
+ * entities, chat send/attach payloads, sequenced run events and edit DTOs.
  *
- * Chat runs in the main process against a user-configured endpoint, so this file also carries the
- * IPC payload shapes for starting and aborting a run and for receiving streamed events.
+ * Main owns the conversation store; the renderer sends only the current turn and follows one run
+ * through snapshot + `seq`-ordered events.
  */
 
 import type { ApiErrorName } from './api'
@@ -23,6 +23,16 @@ export const AI_CONFIG_LIMITS = {
   modelMaxLength: 120,
 } as const
 
+export const AI_CONVERSATION_TITLE_MAX_LENGTH = 60
+export const AI_CHAT_MESSAGE_MAX_LENGTH = 8000
+export const AI_CHAT_SKILLS_MAX = 12
+export const AI_CHAT_SKILL_TEXT_MAX_LENGTH = 400
+export const AI_CHAT_SELECTION_MAX = 200
+export const AI_CHAT_REFS_MAX = 20
+export const AI_BLOCK_ID_MAX_LENGTH = 64
+export const AI_RUN_ID_MAX_LENGTH = 100
+export const AI_SESSION_ID_MAX_LENGTH = 100
+
 export interface AiConfigDto {
   provider: AiProvider
   baseUrl: string
@@ -36,46 +46,188 @@ export type ScriptAiRole = 'user' | 'assistant'
 
 export type ScriptAiProposalMode = 'append' | 'replace'
 
+export type ScriptAiMessageStatus = 'queued' | 'streaming' | 'interrupted' | 'done' | 'aborted' | 'error'
+
+export type ScriptAiProposalStatus = 'pending' | 'applied' | 'undone' | 'dismissed' | 'stale'
+
+export type ScriptAiRunStatus = 'running' | 'done' | 'aborted' | 'error' | 'interrupted'
+
 export interface ScriptAiSkillSnapshot {
   id: string
   label: string
   handle: string
   prompt: string
+  args?: string
 }
 
-export interface ScriptAiHistoryMessage {
-  role: ScriptAiRole
-  content: string
+export interface ScriptAiRef {
+  kind: string
+  id: string
 }
 
-export interface ScriptAiChatBody {
-  sceneId: string
-  messages: ScriptAiHistoryMessage[]
-  selectionBlockIds: string[]
-  skills: ScriptAiSkillSnapshot[]
+export interface ScriptAiContextDto {
+  sceneId?: string | null
+  selectionBlockIds?: string[]
+  baseRevision?: string
+  refs?: ScriptAiRef[]
 }
 
-export interface ScriptAiRequest extends ScriptAiChatBody {
-  scriptId: string
+export interface ScriptAiUsageDto {
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  cachedTokens?: number
 }
 
-export interface ScriptAiProposalDraft {
+export interface ScriptAiProposalDto {
   id: string
   mode: ScriptAiProposalMode
   blocks: ScriptBlock[]
   targetBlockIds: string[]
+  sceneId: string
+  status: ScriptAiProposalStatus
+  applyId?: string
 }
 
-export type ScriptAiStreamEvent
-  = | { type: 'delta', text: string }
-    | { type: 'proposal', proposal: ScriptAiProposalDraft }
-    | { type: 'done' }
+export interface ScriptAiMessageDto {
+  id: string
+  conversationId: string
+  role: ScriptAiRole
+  content: string
+  status: ScriptAiMessageStatus
+  replyToId?: string
+  errorName?: string
+  skills?: ScriptAiSkillSnapshot[]
+  proposal?: ScriptAiProposalDto
+  usage?: ScriptAiUsageDto
+  context?: ScriptAiContextDto
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ScriptAiConversationDto {
+  id: string
+  scriptId: string
+  title: string
+  createdAt: string
+  updatedAt: string
+  messages: ScriptAiMessageDto[]
+  activeRunId: string | null
+}
+
+export interface AiChatSendInput {
+  conversationId?: string
+  scriptId: string
+  sceneId: string
+  text: string
+  skillRefs: ScriptAiSkillSnapshot[]
+  selectionBlockIds: string[]
+  refs?: ScriptAiRef[]
+}
+
+export interface AiChatSendResult {
+  conversationId: string
+  userMessageId: string
+  assistantMessageId: string
+  runId: string
+}
+
+export interface AiChatAttachInput {
+  runId?: string
+  conversationId?: string
+}
+
+export interface AiChatSnapshot {
+  content: string
+  status: ScriptAiMessageStatus
+  seq: number
+  errorName?: string
+  proposal?: ScriptAiProposalDto
+  usage?: ScriptAiUsageDto
+}
+
+export interface AiChatAttachResult {
+  runId: string | null
+  conversationId: string
+  messageId: string
+  snapshot: AiChatSnapshot
+  running: boolean
+}
+
+export interface AiChatRetryInput {
+  conversationId: string
+  messageId: string
+}
+
+export interface AiChatRetryResult {
+  runId: string
+  conversationId: string
+  messageId: string
+}
+
+export interface AiChatStopInput {
+  runId?: string
+  conversationId?: string
+}
+
+export interface AiChatEventBase {
+  runId: string
+  conversationId: string
+  messageId: string
+  seq: number
+}
+
+export type AiChatEvent
+  = | AiChatEventBase & { type: 'delta', text: string }
+    | AiChatEventBase & { type: 'proposal', proposal: ScriptAiProposalDto }
+    | AiChatEventBase & { type: 'status', status: ScriptAiMessageStatus }
+    | AiChatEventBase & { type: 'usage', usage: ScriptAiUsageDto }
+    | AiChatEventBase & { type: 'skill', handle: string, label?: string }
+    | AiChatEventBase & { type: 'done' }
+    | AiChatEventBase & { type: 'error', name: ApiErrorName, message: string }
+
+export interface AiLegacyProposalInput {
+  id: string
+  mode: ScriptAiProposalMode
+  blocks: ScriptBlock[]
+  targetBlockIds: string[]
+  sceneId: string | null
+  status: ScriptAiProposalStatus
+  applyId?: string
+}
+
+export interface AiLegacyMessageInput {
+  id: string
+  role: ScriptAiRole
+  content: string
+  createdAt: number
+  status: ScriptAiMessageStatus
+  replyTo?: string
+  skills?: ScriptAiSkillSnapshot[]
+  proposal?: AiLegacyProposalInput
+  errorKey?: string
+}
+
+export interface AiLegacyConversationInput {
+  id: string
+  title: string
+  sceneId: string | null
+  createdAt: number
+  updatedAt: number
+  messages: AiLegacyMessageInput[]
+}
+
+export interface AiSessionsImportLegacyInput {
+  scriptId: string
+  conversations: AiLegacyConversationInput[]
+}
 
 export type ScriptAiEditStatus = 'pending' | 'applied' | 'discarded' | 'stale' | 'reverted'
 
 export interface ScriptAiEditDto {
   id: string
   sceneId: string
+  messageId: string | null
   status: ScriptAiEditStatus
   mode: ScriptAiProposalMode
   baseRevision: string
@@ -89,17 +241,3 @@ export interface ScriptAiEditResultDto {
   edit: ScriptAiEditDto
   scene: ScriptSceneDto
 }
-
-export interface AiChatStartPayload extends ScriptAiRequest {
-  runId: string
-}
-
-export interface AiChatStartResult {
-  runId: string
-}
-
-export type AiChatEvent
-  = | { runId: string, type: 'delta', text: string }
-    | { runId: string, type: 'proposal', proposal: ScriptAiProposalDraft }
-    | { runId: string, type: 'done' }
-    | { runId: string, type: 'error', name: ApiErrorName, message: string }

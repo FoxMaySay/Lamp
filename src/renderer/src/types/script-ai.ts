@@ -1,80 +1,47 @@
 /**
  * Renderer-side types of the right-rail AI chat: UI state (messages, conversations, proposals,
- * queue) on top of the shared wire contract.
+ * queue) projected from the main-process session engine.
  *
- * Request/event/edit shapes live in `@shared/types/ai` because main imports them too; this file
- * re-exports them and adds only what exists after a reply arrives.
+ * Wire DTOs live in `@shared/types/ai`; this file re-exports them and adds only renderer-local
+ * fields such as the localized error key rendered in the message bubble.
  */
 
 import type { ScriptBlock } from '@shared/types'
 import type {
-  ScriptAiEditResultDto,
-  ScriptAiProposalMode,
-  ScriptAiRequest,
-  ScriptAiRole,
+  ScriptAiMessageDto,
+  ScriptAiProposalDto,
   ScriptAiSkillSnapshot,
-  ScriptAiStreamEvent,
 } from '@shared/types/ai'
 import type { Ref } from 'vue'
 
 export type {
-  ScriptAiChatBody,
-  ScriptAiEditResultDto,
-  ScriptAiProposalDraft,
-  ScriptAiRequest,
+  AiChatEvent,
+  ScriptAiContextDto,
+  ScriptAiMessageStatus,
+  ScriptAiProposalMode,
+  ScriptAiProposalStatus,
+  ScriptAiRole,
   ScriptAiSkillSnapshot,
-  ScriptAiStreamEvent,
+  ScriptAiUsageDto,
 } from '@shared/types/ai'
 
-export type ScriptAiMessageStatus = 'streaming' | 'done' | 'error' | 'aborted'
+export type ScriptAiProposal = ScriptAiProposalDto
 
-export interface ScriptAiTransport {
-  stream: (request: ScriptAiRequest, signal: AbortSignal) => AsyncIterable<ScriptAiStreamEvent>
-}
-
-export interface ScriptAiEditsClient {
-  apply: (scriptId: string, editId: string) => Promise<ScriptAiEditResultDto>
-  revert: (scriptId: string, editId: string) => Promise<ScriptAiEditResultDto>
-  discard: (scriptId: string, editId: string) => Promise<unknown>
-}
-
-export type ScriptAiProposalStatus = 'pending' | 'applied' | 'undone' | 'dismissed' | 'stale'
-
-export interface ScriptAiProposal {
-  id: string
-  mode: ScriptAiProposalMode
-  blocks: ScriptBlock[]
-  targetBlockIds: string[]
-  sceneId: string | null
-  status: ScriptAiProposalStatus
-  applyId?: string
-}
-
-export interface ScriptAiMessage {
-  id: string
-  role: ScriptAiRole
-  content: string
-  createdAt: number
-  status: ScriptAiMessageStatus
-  replyTo?: string
-  skills?: ScriptAiSkillSnapshot[]
+export interface ScriptAiMessage extends Omit<ScriptAiMessageDto, 'proposal'> {
+  createdAt: string
+  updatedAt: string
   proposal?: ScriptAiProposal
   errorKey?: string
 }
 
 export interface ScriptAiConversation {
   id: string
+  scriptId: string
   title: string
-  sceneId: string | null
-  createdAt: number
-  updatedAt: number
+  createdAt: string
+  updatedAt: string
   messages: ScriptAiMessage[]
-}
-
-export interface ScriptAiStore {
-  version: 1
-  activeId: string | null
-  conversations: ScriptAiConversation[]
+  activeRunId: string | null
 }
 
 export interface ScriptAiSceneContext {
@@ -88,7 +55,7 @@ export interface ScriptAiQueuedMessage {
   skills: ScriptAiSkillSnapshot[]
 }
 
-export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene'
+export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene' | 'failed'
 
 export type ScriptAiApplyFailure = 'stale' | 'empty' | 'busy' | 'wrong-scene' | 'failed'
 

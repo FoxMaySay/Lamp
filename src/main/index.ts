@@ -12,11 +12,13 @@ import { app, BrowserWindow, shell } from 'electron'
 import icon from '../../resources/icon.png?asset'
 import { LocalStore } from './data/store'
 import { registerIpcHandlers } from './ipc'
+import { AiRunner } from './services/ai-runner'
 
 const store = new LocalStore()
 
 let mainWindow: BrowserWindow | null = null
 let flushing = false
+const aiRunner = new AiRunner(store, () => mainWindow)
 
 function isInternalUrl(target: string): boolean {
   if (target.startsWith('file://')) {
@@ -85,7 +87,7 @@ function createWindow(): void {
 
 app.setName('Lamp')
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   electronApp.setAppUserModelId('com.lamp.app')
   if (process.platform === 'darwin') {
     app.dock?.setIcon(icon)
@@ -95,7 +97,8 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  registerIpcHandlers(store, () => mainWindow)
+  await aiRunner.init()
+  registerIpcHandlers(store, aiRunner, () => mainWindow)
   createWindow()
 
   app.on('activate', () => {
@@ -103,6 +106,9 @@ app.whenReady().then(() => {
       createWindow()
     }
   })
+}).catch((cause) => {
+  console.error('[main] 应用启动失败：', cause)
+  app.quit()
 })
 
 app.on('window-all-closed', () => {
@@ -117,7 +123,8 @@ app.on('before-quit', (event) => {
   }
   flushing = true
   event.preventDefault()
-  void store.flush()
+  void aiRunner.shutdown()
+    .then(() => store.flush())
     .catch((cause) => {
       console.error('[main] 退出前写入本地数据失败：', cause)
     })

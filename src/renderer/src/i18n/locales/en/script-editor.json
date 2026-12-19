@@ -249,7 +249,10 @@
             "handle": "format",
             "prompt": "Check this scene's format: scene heading, character cue, dialogue and action; list problems only."
           }
-        }
+        },
+        "interrupted": "Generation was interrupted. Partial content was kept.",
+        "errorBusy": "The previous reply is still generating. Wait or stop it first.",
+        "errorSessionMissing": "This conversation no longer exists. Refresh the history."
       }
     }
   }

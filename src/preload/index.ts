@@ -8,10 +8,13 @@
 
 import type { IpcRendererEvent } from 'electron'
 import type {
+  AiChatAttachResult,
   AiChatEvent,
-  AiChatStartResult,
+  AiChatRetryResult,
+  AiChatSendResult,
   AiConfigDto,
   AiConfigUpdateInput,
+  AiSessionsImportLegacyInput,
   ApiResult,
   AppInfo,
   ElectronApi,
@@ -19,6 +22,7 @@ import type {
   SavedFile,
   SavePdfPayload,
   SaveTextPayload,
+  ScriptAiConversationDto,
   ScriptAiEditDto,
   ScriptAiEditResultDto,
   ScriptCharacterDto,
@@ -121,9 +125,21 @@ const api: ElectronApi = {
       get: () => invoke<AiConfigDto>('ai-config:get'),
       save: (input: AiConfigUpdateInput) => invoke<AiConfigDto>('ai-config:save', input),
     },
+    sessions: {
+      list: (scriptId: string) => invoke<ScriptAiConversationDto[]>('ai-sessions:list', scriptId),
+      get: (conversationId: string) => invoke<ScriptAiConversationDto>('ai-sessions:get', conversationId),
+      create: (scriptId: string, title?: string) => invoke<ScriptAiConversationDto>('ai-sessions:create', scriptId, title),
+      rename: (conversationId: string, title: string) =>
+        invoke<ScriptAiConversationDto>('ai-sessions:rename', conversationId, title),
+      remove: (conversationId: string) => invoke<null>('ai-sessions:delete', conversationId),
+      importLegacy: (input: AiSessionsImportLegacyInput) =>
+        invoke<ScriptAiConversationDto[]>('ai-sessions:import-legacy', input),
+    },
     chat: {
-      start: payload => invoke<AiChatStartResult>('ai-chat:start', payload),
-      abort: (runId: string) => invoke<null>('ai-chat:abort', runId),
+      send: input => invoke<AiChatSendResult>('ai-chat:send', input),
+      attach: input => invoke<AiChatAttachResult | null>('ai-chat:attach', input),
+      stop: input => invoke<null>('ai-chat:stop', input),
+      retry: input => invoke<AiChatRetryResult>('ai-chat:retry', input),
       onEvent: (listener: (event: AiChatEvent) => void) => {
         const handler = (_event: IpcRendererEvent, event: AiChatEvent): void => listener(event)
         ipcRenderer.on('ai-chat:event', handler)

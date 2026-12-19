@@ -1,23 +1,59 @@
 /**
- * Client for the AI edit endpoints: apply, revert and discard a proposal.
+ * Client for the main-process AI session endpoints: conversation CRUD, sending/attaching/stopping
+ * a run and proposal apply/revert/discard.
  *
- * The proposal's blocks live in the main-process store, so these calls only carry ids and write
- * endpoints answer with the scene as it now stands; the editor adopts that body verbatim.
+ * Every call goes through the typed preload bridge and unwraps ApiResult; the composable owns the
+ * renderer projection, so this file stays a thin transport wrapper.
  */
 
-import type { ScriptAiEditsClient } from '@renderer/types/script-ai'
+import type {
+  AiChatAttachInput,
+  AiChatAttachResult,
+  AiChatRetryInput,
+  AiChatRetryResult,
+  AiChatSendInput,
+  AiChatSendResult,
+  AiChatStopInput,
+  AiSessionsImportLegacyInput,
+  ScriptAiConversationDto,
+  ScriptAiEditDto,
+  ScriptAiEditResultDto,
+} from '@shared/types'
 import { call } from '@renderer/lib/api'
 
-export function createScriptAiEditsClient(): ScriptAiEditsClient {
+export function createScriptAiClient() {
   return {
-    apply(scriptId, editId) {
-      return call(window.api.ai.edits.apply(scriptId, editId))
+    sessions: {
+      list: (scriptId: string): Promise<ScriptAiConversationDto[]> =>
+        call(window.api.ai.sessions.list(scriptId)),
+      get: (conversationId: string): Promise<ScriptAiConversationDto> =>
+        call(window.api.ai.sessions.get(conversationId)),
+      create: (scriptId: string, title?: string): Promise<ScriptAiConversationDto> =>
+        call(window.api.ai.sessions.create(scriptId, title)),
+      rename: (conversationId: string, title: string): Promise<ScriptAiConversationDto> =>
+        call(window.api.ai.sessions.rename(conversationId, title)),
+      remove: (conversationId: string): Promise<null> =>
+        call(window.api.ai.sessions.remove(conversationId)),
+      importLegacy: (input: AiSessionsImportLegacyInput): Promise<ScriptAiConversationDto[]> =>
+        call(window.api.ai.sessions.importLegacy(input)),
     },
-    revert(scriptId, editId) {
-      return call(window.api.ai.edits.revert(scriptId, editId))
+    chat: {
+      send: (input: AiChatSendInput): Promise<AiChatSendResult> =>
+        call(window.api.ai.chat.send(input)),
+      attach: (input: AiChatAttachInput): Promise<AiChatAttachResult | null> =>
+        call(window.api.ai.chat.attach(input)),
+      stop: (input: AiChatStopInput): Promise<null> =>
+        call(window.api.ai.chat.stop(input)),
+      retry: (input: AiChatRetryInput): Promise<AiChatRetryResult> =>
+        call(window.api.ai.chat.retry(input)),
     },
-    async discard(scriptId, editId) {
-      await call(window.api.ai.edits.discard(scriptId, editId))
+    edits: {
+      apply: (scriptId: string, editId: string): Promise<ScriptAiEditResultDto> =>
+        call(window.api.ai.edits.apply(scriptId, editId)),
+      revert: (scriptId: string, editId: string): Promise<ScriptAiEditResultDto> =>
+        call(window.api.ai.edits.revert(scriptId, editId)),
+      discard: (scriptId: string, editId: string): Promise<ScriptAiEditDto> =>
+        call(window.api.ai.edits.discard(scriptId, editId)),
     },
   }
 }

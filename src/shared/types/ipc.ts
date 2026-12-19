@@ -5,7 +5,22 @@
  * renderer branches on `error.name` instead of parsing exception messages.
  */
 
-import type { AiChatEvent, AiChatStartPayload, AiChatStartResult, AiConfigDto, AiConfigUpdateInput, ScriptAiEditDto, ScriptAiEditResultDto } from './ai'
+import type {
+  AiChatAttachInput,
+  AiChatAttachResult,
+  AiChatEvent,
+  AiChatRetryInput,
+  AiChatRetryResult,
+  AiChatSendInput,
+  AiChatSendResult,
+  AiChatStopInput,
+  AiConfigDto,
+  AiConfigUpdateInput,
+  AiSessionsImportLegacyInput,
+  ScriptAiConversationDto,
+  ScriptAiEditDto,
+  ScriptAiEditResultDto,
+} from './ai'
 import type { ApiResult } from './api'
 import type { AppInfo } from './app'
 import type {
@@ -120,14 +135,26 @@ export interface UpdatesApi {
   check: () => Promise<ApiResult<UpdateCheckResultDto>>
 }
 
+export interface AiSessionsApi {
+  list: (scriptId: string) => Promise<ApiResult<ScriptAiConversationDto[]>>
+  get: (conversationId: string) => Promise<ApiResult<ScriptAiConversationDto>>
+  create: (scriptId: string, title?: string) => Promise<ApiResult<ScriptAiConversationDto>>
+  rename: (conversationId: string, title: string) => Promise<ApiResult<ScriptAiConversationDto>>
+  remove: (conversationId: string) => Promise<ApiResult<null>>
+  importLegacy: (input: AiSessionsImportLegacyInput) => Promise<ApiResult<ScriptAiConversationDto[]>>
+}
+
 export interface AiApi {
   config: {
     get: () => Promise<ApiResult<AiConfigDto>>
     save: (input: AiConfigUpdateInput) => Promise<ApiResult<AiConfigDto>>
   }
+  sessions: AiSessionsApi
   chat: {
-    start: (payload: AiChatStartPayload) => Promise<ApiResult<AiChatStartResult>>
-    abort: (runId: string) => Promise<ApiResult<null>>
+    send: (input: AiChatSendInput) => Promise<ApiResult<AiChatSendResult>>
+    attach: (input: AiChatAttachInput) => Promise<ApiResult<AiChatAttachResult | null>>
+    stop: (input: AiChatStopInput) => Promise<ApiResult<null>>
+    retry: (input: AiChatRetryInput) => Promise<ApiResult<AiChatRetryResult>>
     onEvent: (listener: (event: AiChatEvent) => void) => () => void
   }
   edits: {
