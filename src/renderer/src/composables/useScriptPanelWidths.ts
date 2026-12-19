@@ -8,7 +8,7 @@
 import { useStorage } from '@vueuse/core'
 import { computed } from 'vue'
 
-const STORAGE_KEY = 'inksss:script-panel-widths'
+const STORAGE_KEY = 'lamp:script-panel-widths'
 
 export const PANEL_WIDTH_LIMITS = {
   left: { fallback: 240, min: 200, max: 360 },

@@ -12,7 +12,7 @@ export const useAppearance = createGlobalState(() => {
   const mode = useColorMode<ThemePreference>({
     selector: 'html',
     attribute: 'class',
-    storageKey: 'inksss:theme',
+    storageKey: 'lamp:theme',
     modes: { light: '', dark: 'dark' },
     initialValue: 'auto',
     emitAuto: true,

@@ -1,6 +1,6 @@
 # 数据库架构
 
-> 本文描述 inksss 本地持久化层（SQLite）的存储位置、连接配置、表结构、字段属性、索引及读写策略。实现代码见 `src/main/data/schema.ts` 与 `src/main/data/store.ts`。
+> 本文描述 lamp 本地持久化层（SQLite）的存储位置、连接配置、表结构、字段属性、索引及读写策略。实现代码见 `src/main/data/schema.ts` 与 `src/main/data/store.ts`。
 
 ## 1. 总体设计
 
@@ -8,22 +8,22 @@
 | --- | --- |
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
-| 数据库文件 | `app.getPath('userData')/inksss.db` |
+| 数据库文件 | `app.getPath('userData')/lamp.db` |
 | Schema 版本 | `PRAGMA user_version = 4`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
 | 数据模型 | 10 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
 ### 1.1 文件位置（跨平台）
 
-数据库路径统一由 `app.getPath('userData')` 拼接 `inksss.db`，不使用硬编码路径分隔符；Windows 与 macOS 的差异仅由 Electron 解析：
+数据库路径统一由 `app.getPath('userData')` 拼接 `lamp.db`，不使用硬编码路径分隔符；Windows 与 macOS 的差异仅由 Electron 解析：
 
 | 系统 | 数据库文件 |
 | --- | --- |
-| macOS | `~/Library/Application Support/inksss/inksss.db` |
-| Windows | `%APPDATA%\inksss\inksss.db`（即 `C:\Users\<用户名>\AppData\Roaming\inksss\inksss.db`） |
-| Linux | `~/.config/inksss/inksss.db` |
+| macOS | `~/Library/Application Support/lamp/lamp.db` |
+| Windows | `%APPDATA%\lamp\lamp.db`（即 `C:\Users\<用户名>\AppData\Roaming\lamp\lamp.db`） |
+| Linux | `~/.config/lamp/lamp.db` |
 
-数据库运行在 WAL 模式下，运行期间同目录会出现 `inksss.db-wal`、`inksss.db-shm` 两个伴随文件，正常退出时执行 `PRAGMA wal_checkpoint(TRUNCATE)` 并关闭连接。
+数据库运行在 WAL 模式下，运行期间同目录会出现 `lamp.db-wal`、`lamp.db-shm` 两个伴随文件，正常退出时执行 `PRAGMA wal_checkpoint(TRUNCATE)` 并关闭连接。
 
 ### 1.2 实体关系
 
@@ -208,7 +208,7 @@ scripts (1)
 | `key` | TEXT | 否 | — | `PRIMARY KEY` | 键名，如 `updates.autoCheck`、`updates.lastCheckedAt` |
 | `value` | TEXT | 否 | — | `NOT NULL` | 字符串值（布尔存 `'true'` / `'false'`） |
 
-主题、界面语言、工作台视图等纯渲染层偏好仍保存在 `localStorage` 的 `inksss:` 前缀键中。
+主题、界面语言、工作台视图等纯渲染层偏好仍保存在 `localStorage` 的 `lamp:` 前缀键中。
 
 ### 2.11 `script_ai_edits`（AI 改稿提案）
 
@@ -383,8 +383,8 @@ CREATE TABLE IF NOT EXISTS skills (
 
 ### 5.1 数据库损坏
 
-- 打开数据库、执行 Schema 或校验版本失败时，记录日志，将 `inksss.db`、`inksss.db-wal`、`inksss.db-shm`（存在时）分别改名为 `*.corrupt-<时间戳>`，随后重建空库。
-- 备份数据库时应在应用关闭后复制 `inksss.db`（若存在 `-wal` 文件需一并复制，或先正常退出完成 checkpoint）。
+- 打开数据库、执行 Schema 或校验版本失败时，记录日志，将 `lamp.db`、`lamp.db-wal`、`lamp.db-shm`（存在时）分别改名为 `*.corrupt-<时间戳>`，随后重建空库。
+- 备份数据库时应在应用关闭后复制 `lamp.db`（若存在 `-wal` 文件需一并复制，或先正常退出完成 checkpoint）。
 
 ## 6. 内存聚合对象到表的映射
 

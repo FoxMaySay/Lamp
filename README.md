@@ -22,9 +22,9 @@
 
 ## 数据位置
 
-- 剧本数据：`app.getPath('userData')/inksss.db`（SQLite；macOS 为 `~/Library/Application Support/inksss/inksss.db`，Windows 为 `%APPDATA%\inksss\inksss.db`，Linux 为 `~/.config/inksss/inksss.db`）。可在「设置 → 用户数据目录」查看路径并直接打开目录。数据库结构见 [`docs/DATABASE.md`](docs/DATABASE.md)。
-- 数据库包含全部剧本（场次、正文块、大纲、人物、道具、分镜），以及本机创作者资料、写作技能库、安全策略偏好与本地审计记录；首次启动仅内置两条核心写作技能，不写入演示剧本。数据库损坏时会改名为 `inksss.db.corrupt-<时间戳>` 后重建空库。
-- 界面偏好保存在渲染进程 `localStorage` 的 `inksss:` 前缀键中：语言、工作台视图、左栏宽度、每个剧本的导出水印等。
+- 剧本数据：`app.getPath('userData')/lamp.db`（SQLite；macOS 为 `~/Library/Application Support/lamp/lamp.db`，Windows 为 `%APPDATA%\lamp\lamp.db`，Linux 为 `~/.config/lamp/lamp.db`）。可在「设置 → 用户数据目录」查看路径并直接打开目录。数据库结构见 [`docs/DATABASE.md`](docs/DATABASE.md)。
+- 数据库包含全部剧本（场次、正文块、大纲、人物、道具、分镜），以及本机创作者资料、写作技能库、安全策略偏好与本地审计记录；首次启动仅内置两条核心写作技能，不写入演示剧本。数据库损坏时会改名为 `lamp.db.corrupt-<时间戳>` 后重建空库。
+- 界面偏好保存在渲染进程 `localStorage` 的 `lamp:` 前缀键中：语言、工作台视图、左栏宽度、每个剧本的导出水印等。
 
 ## 技术栈
 

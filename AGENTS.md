@@ -1,6 +1,6 @@
 ## Project
 
-Lamp is a local, single-user Electron workbench for short-drama scripts. There is no login, account, backend, telemetry, or network request: scripts, scenes, characters, props, outlines, storyboards and exports are all read and written locally through the main process. AI chat runs locally: the main process streams from the user-configured AI endpoint (provider type, request URL, API key, model stored in local preferences); there is no backend or account. Main and renderer share types and pure functions through `src/shared`; persistence is a local SQLite database at `app.getPath('userData')/inksss.db` via `node:sqlite` (schema documented in `docs/DATABASE.md`). Use the current workspace and keep changes scoped to the request.
+Lamp is a local, single-user Electron workbench for short-drama scripts. There is no login, account, backend, telemetry, or network request: scripts, scenes, characters, props, outlines, storyboards and exports are all read and written locally through the main process. AI chat runs locally: the main process streams from the user-configured AI endpoint (provider type, request URL, API key, model stored in local preferences); there is no backend or account. Main and renderer share types and pure functions through `src/shared`; persistence is a local SQLite database at `app.getPath('userData')/lamp.db` via `node:sqlite` (schema documented in `docs/DATABASE.md`). Use the current workspace and keep changes scoped to the request.
 
 ## Pages
 
@@ -26,7 +26,7 @@ Lamp is a local, single-user Electron workbench for short-drama scripts. There i
 - Reuse `src/renderer/src/components/ui/**` before creating shared UI. Use reka-ui for dialogs, dropdowns, selects, tabs, tooltips, and switches; Lucide for icons; `cva` for component variants.
 - Put all UI copy in both Chinese and English locale bundles and access it through vue-i18n; templates must not contain Chinese literals. New pages need a router entry and `meta.titleKey`.
 - Use design tokens from `src/renderer/src/style.css`; do not hardcode colors. Keep the existing `.dark` / `useAppearance` theme mechanism and custom title-bar drag regions.
-- Keep IPC-backed state in the existing domain composables and route calls through `call()`. Persist preferences under the `inksss:` key prefix (`useStorage` or the existing localStorage utilities), including per-script export watermark `inksss:export-watermark:v1:<id>`. Components own composable lifecycle calls.
+- Keep IPC-backed state in the existing domain composables and route calls through `call()`. Persist preferences under the `lamp:` key prefix (`useStorage` or the existing localStorage utilities), including per-script export watermark `lamp:export-watermark:v1:<id>`. Components own composable lifecycle calls.
 - Register global listeners on mount and remove them on unmount.
 - Code comments are English file headers only: state the file purpose, then any non-obvious constraint. Required tooling directives are allowed.
 

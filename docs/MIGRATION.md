@@ -1,4 +1,4 @@
-# inksss 迁移实施步骤：ink 工作台/编辑器 → Electron 本地单机版
+# lamp 迁移实施步骤：ink 工作台/编辑器 → Electron 本地单机版
 
 > 本文是**分阶段、分步骤的迁移工作计划**，不是代码变更记录。
 >
@@ -6,7 +6,7 @@
 >
 > 状态：P1 已完成（门禁 G1 通过）；P2 代码落地完成（门禁 G2 静态检查通过，功能走查待运行验收）；P3 代码落地完成（门禁 G3 静态检查通过，功能走查待运行验收）；P4 代码落地完成（门禁 G4 静态检查通过，功能走查待运行验收）；P5 代码落地完成（门禁 G5 静态检查通过，功能走查待运行验收）
 > 来源：`D:\Code\ink`（Nuxt 4 + Nuxt UI + Nitro + PostgreSQL，网页端）
-> 目标：`D:\Code\inksss`（Electron 45 + electron-vite + Vue 3 + Tailwind CSS 4，桌面端）
+> 目标：`D:\Code\lamp`（Electron 45 + electron-vite + Vue 3 + Tailwind CSS 4，桌面端）
 
 ---
 
@@ -48,7 +48,7 @@
 | 写作外观 | 浅色/深色两档，写全局主题 |
 | AI | 本期不做，后续需客户端配置 API |
 | 旧演示页 | 删除「创作台」「脚本库」及示例数据；「设置」裁剪后保留 |
-| 数据 | 本地 SQLite（`userData/inksss.db`，`node:sqlite`），无账号/无网络；结构与字段见 `docs/DATABASE.md` |
+| 数据 | 本地 SQLite（`userData/lamp.db`，`node:sqlite`），无账号/无网络；结构与字段见 `docs/DATABASE.md` |
 | 包管理 | 当前 `node_modules` 与 `pnpm-lock.yaml` 是实际安装来源，用 **pnpm**；`package-lock.json` 不动 |
 
 ---
@@ -164,7 +164,7 @@ P0 基线
 ### 步骤 S3 i18n 基座与壳层文案
 
 - [x] S3.1 `src/renderer/src/i18n/index.ts`：`createI18n({ legacy:false, globalInjection:true, locale, fallbackLocale:'zh', messages })`。
-- [x] S3.2 `locale` 持久化到 `inksss:locale`；初值取 `navigator.language`（`zh-*` → `zh`）；切换后同步 `<html lang>`。
+- [x] S3.2 `locale` 持久化到 `lamp:locale`；初值取 `navigator.language`（`zh-*` → `zh`）；切换后同步 `<html lang>`。
 - [x] S3.3 语言包：
   - `app.json`（新增）：导航、顶栏、主题、语言、设置页、通用按钮/状态、toast 关闭；
   - `workspace.json`、`script-shell.json`、`script-editor.json`：复用 ink 已有中英文案，删除本期用不到的 `script.editor.ai.*` 分组。
@@ -222,10 +222,10 @@ P0 基线
 
 ### 步骤 S8 主进程本地存储
 
-- [x] S8.1 `src/main/data/store.ts`：`app.getPath('userData')/inksss-data.json`，`{ version:1, scripts: ScriptRecord[] }`。
+- [x] S8.1 `src/main/data/store.ts`：`app.getPath('userData')/lamp-data.json`，`{ version:1, scripts: ScriptRecord[] }`。
 - [x] S8.2 首次运行空仓，不灌演示数据。
 - [x] S8.3 原子写（`.tmp` → `rename`）+ 串行写队列 + 约 150ms 合并；`before-quit`/`will-quit` flush。
-- [x] S8.4 JSON 损坏：改名 `inksss-data.corrupt-<时间戳>.json` 后空仓启动，并记录日志。
+- [x] S8.4 JSON 损坏：改名 `lamp-data.corrupt-<时间戳>.json` 后空仓启动，并记录日志。
 - [x] S8.5 时间戳 ISO；改名/场次正文/人物/分镜/大纲 touch 剧本 `updatedAt`；星标/归档不 touch。
 
 **验证**：`npm run typecheck`；写入后文件结构符合附录 A。
@@ -256,7 +256,7 @@ P0 基线
 ### 步骤 S11 渲染层数据接入
 
 - [x] S11.1 `lib/api.ts`：`call<T>(result: Promise<ApiResult<T>>): Promise<T>`；失败抛 `ApiError`（带 `.data.name`，兼容 port 代码的 `name` 分支）。
-- [x] S11.2 composables：`useScriptDetail`（外壳 provide、子页 inject）、`useScriptOutline`、`useScriptLiveScene`、`useScriptSettingsPanel`、`useScriptExportPanel`、`useScriptPanelWidths`（左栏 200–360/默认 240，`inksss:script-panel-widths`）、`useScreenplayEditor`（900ms 防抖 + 串行保存 + 首存建场 + 块操作 + 人物联动，错误文案走 i18n）。
+- [x] S11.2 composables：`useScriptDetail`（外壳 provide、子页 inject）、`useScriptOutline`、`useScriptLiveScene`、`useScriptSettingsPanel`、`useScriptExportPanel`、`useScriptPanelWidths`（左栏 200–360/默认 240，`lamp:script-panel-widths`）、`useScreenplayEditor`（900ms 防抖 + 串行保存 + 首存建场 + 块操作 + 人物联动，错误文案走 i18n）。
 - [x] S11.3 utils：`script-block-meta`、`script-cue`、`toolbar-fit`、`markdown-blocks`、`script-export-watermark`。
 
 **验证**：`npm run typecheck`；可用临时调试入口读取列表/详情（不保留临时页面）。
@@ -294,7 +294,7 @@ P0 基线
 - [x] S13.1 搜索 `Input`（左侧 `Search` 图标、`/` 与 `Ctrl/Cmd+K` 聚焦、清除按钮）。
 - [x] S13.2 `SegmentedControl`：全部/星标/归档（带数量）。
 - [x] S13.3 `Select`：最近修改/最近创建/名称 A→Z/Z→A。
-- [x] S13.4 视图切换：两个 `IconButton` + `aria-pressed`（网格/列表），选择持久化 `inksss:workspace-layout`。
+- [x] S13.4 视图切换：两个 `IconButton` + `aria-pressed`（网格/列表），选择持久化 `lamp:workspace-layout`。
 
 ### 步骤 S14 列表与卡片
 
@@ -444,7 +444,7 @@ P0 基线
 
 - [x] S29.1 格式：Markdown / HTML / PDF。
 - [x] S29.2 范围：全部 / 当前集 / 自定义勾选（场景列表带第 N 集与字数）。
-- [x] S29.3 水印：`SwitchRow` + `Input`，仅 HTML/PDF；按剧本记忆 `inksss:export-watermark:v1:<id>`；Markdown 显示“不支持水印”。
+- [x] S29.3 水印：`SwitchRow` + `Input`，仅 HTML/PDF；按剧本记忆 `lamp:export-watermark:v1:<id>`；Markdown 显示“不支持水印”。
 - [x] S29.4 底部摘要与导出按钮；保存取消不提示成功、弹窗保持打开。
 
 ### 步骤 S30 导出交付
@@ -513,7 +513,7 @@ ScriptRecord {
 }
 ```
 
-- 文件位置：`app.getPath('userData')/inksss.db`（SQLite，详见 `docs/DATABASE.md`）。
+- 文件位置：`app.getPath('userData')/lamp.db`（SQLite，详见 `docs/DATABASE.md`）。
 - 首启空仓；无演示数据。
 - 剧本删除联级删除其场次/人物/大纲/分镜。
 
@@ -571,7 +571,7 @@ SCRIPT_EXPORT_EMPTY, STORE_WRITE_FAILED, EXPORT_PDF_FAILED, INTERNAL_ERROR
   - `script.editor.*`：编辑器。
 - 文案全部走 `t()`/`$t()`；模板不写中文字面量；toast 文案同样走语言包。
 - 本期不复制 `script.editor.ai.*`；后续 AI 阶段再补齐。
-- 切换语言后同步 `<html lang>`；语言持久化 `inksss:locale`。
+- 切换语言后同步 `<html lang>`；语言持久化 `lamp:locale`。
 
 ---
 

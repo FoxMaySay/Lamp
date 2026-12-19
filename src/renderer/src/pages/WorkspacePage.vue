@@ -4,7 +4,7 @@
  * optimistic card actions backed by the local IPC store.
  *
  * View, sort and keyword mirror the route query so refreshes and history navigation restore the
- * same list; the layout preference is stored separately under `inksss:workspace-layout`.
+ * same list; the layout preference is stored separately under `lamp:workspace-layout`.
  */
 
 import type { WorkspaceCounts, WorkspaceLayout, WorkspaceSort, WorkspaceView } from '@renderer/components/workspace/types'
@@ -48,7 +48,7 @@ const scripts = ref<ScriptListDto[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
-const storedLayout = useStorage<string>('inksss:workspace-layout', DEFAULT_WORKSPACE_LAYOUT)
+const storedLayout = useStorage<string>('lamp:workspace-layout', DEFAULT_WORKSPACE_LAYOUT)
 const layout = computed<WorkspaceLayout>({
   get: () => parseWorkspaceLayout(storedLayout.value),
   set: (value) => {

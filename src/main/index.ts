@@ -9,6 +9,7 @@
 import { join } from 'node:path'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { app, BrowserWindow, shell } from 'electron'
+import icon from '../../resources/icon.png?asset'
 import { LocalStore } from './data/store'
 import { registerIpcHandlers } from './ipc'
 
@@ -47,6 +48,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     backgroundColor: '#fafafa',
     title: 'Lamp',
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -81,8 +83,13 @@ function createWindow(): void {
   }
 }
 
+app.setName('Lamp')
+
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.lamp.app')
+  if (process.platform === 'darwin') {
+    app.dock?.setIcon(icon)
+  }
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

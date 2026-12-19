@@ -17,7 +17,7 @@ import type {
 import type { ScriptBlock } from '@shared/types'
 import { isScriptBlockType, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
 
-const KEY_PREFIX = 'inksss:script-chat:v1:'
+const KEY_PREFIX = 'lamp:script-chat:v1:'
 const STORE_VERSION = 1
 
 const MAX_CONVERSATIONS = 20

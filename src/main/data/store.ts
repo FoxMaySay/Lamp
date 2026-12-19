@@ -155,7 +155,7 @@ function createCoreSkillRecords(): SkillRecord[] {
   }))
 }
 
-const DB_FILE = 'inksss.db'
+const DB_FILE = 'lamp.db'
 
 function corruptStamp(): string {
   return new Date().toISOString().replace(/[:.]/gu, '-')

@@ -1,7 +1,7 @@
 /**
  * Renderer i18n: Chinese and English bundles, locale persistence and `<html lang>` sync.
  *
- * The locale lives in `inksss:locale` and is the single source of truth for both the switch controls
+ * The locale lives in `lamp:locale` and is the single source of truth for both the switch controls
  * and `<html lang>`; the first run follows the operating system language, falling back to English.
  */
 
@@ -19,7 +19,7 @@ import zhWorkspace from './locales/zh/workspace.json'
 
 export type AppLocale = 'zh' | 'en'
 
-const LOCALE_STORAGE_KEY = 'inksss:locale'
+const LOCALE_STORAGE_KEY = 'lamp:locale'
 
 function detectLocale(): AppLocale {
   return navigator.language.toLowerCase().startsWith('zh')

@@ -60,7 +60,7 @@ export async function savePdf(owner: BrowserWindow | null, payload: SavePdfPaylo
     return { canceled: true, filePath: null }
   }
 
-  const sourcePath = join(app.getPath('temp'), `inksss-export-${uuid7()}.html`)
+  const sourcePath = join(app.getPath('temp'), `lamp-export-${uuid7()}.html`)
   const window = new ElectronBrowserWindow({
     show: false,
     width: 794,

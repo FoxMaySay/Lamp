@@ -10,7 +10,7 @@ export interface ScriptWatermarkPreference {
   enabled: boolean
 }
 
-const KEY_PREFIX = 'inksss:export-watermark:v1:'
+const KEY_PREFIX = 'lamp:export-watermark:v1:'
 
 function storageKey(scriptId: string): string {
   return `${KEY_PREFIX}${scriptId}`

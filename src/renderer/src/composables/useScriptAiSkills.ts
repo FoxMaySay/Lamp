@@ -36,7 +36,7 @@ export type SaveSkillResult
   = | { ok: true, pinned?: boolean }
     | { ok: false, code: SkillValidationCode, max?: number }
 
-const STORAGE_KEY = 'inksss:ai-skills:v1'
+const STORAGE_KEY = 'lamp:ai-skills:v1'
 
 export const MAX_PINNED_SKILLS = 4
 export const MAX_SKILLS = 12
