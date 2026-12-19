@@ -25,6 +25,7 @@ import type {
   ScriptAiConversationDto,
   ScriptAiEditDto,
   ScriptAiEditResultDto,
+  ScriptAiReferenceCandidate,
 } from './ai'
 import type { ApiResult } from './api'
 import type { AppInfo, AppLocale } from './app'
@@ -159,6 +160,9 @@ export interface AiApi {
     save: (input: AiConfigUpdateInput) => Promise<ApiResult<AiConfigDto>>
   }
   sessions: AiSessionsApi
+  context: {
+    references: (scriptId: string) => Promise<ApiResult<ScriptAiReferenceCandidate[]>>
+  }
   chat: {
     send: (input: AiChatSendInput) => Promise<ApiResult<AiChatSendResult>>
     queue: (input: AiChatQueueInput) => Promise<ApiResult<AiChatQueueResult>>

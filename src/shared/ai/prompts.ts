@@ -5,7 +5,10 @@
  * so prompts can be tuned per language without touching interface strings.
  */
 
+import type { ScriptAiRefKind } from '../types/ai'
 import type { AppLocale } from '../types/app'
+import type { ScriptKind } from '../types/script'
+import type { ProfileGenre } from '../types/settings'
 import en from './locales/en.json'
 import zh from './locales/zh.json'
 
@@ -22,6 +25,28 @@ export interface DefaultAiSkillPromptCopy {
 export interface ScriptAiPromptCopy {
   system: string
   continueInstruction: string
+  kinds: Record<ScriptKind, string>
+  genres: Record<ProfileGenre, string>
+  memory: {
+    header: string
+    scriptLine: string
+    authorLine: string
+    authorGenreLine: string
+    authorSignatureLine: string
+    outlineHeader: string
+    outlineTruncated: string
+    instructionHeader: string
+  }
+  history: {
+    proposalNote: string
+    modeAppend: string
+    modeReplace: string
+    statusPending: string
+    statusApplied: string
+    statusUndone: string
+    statusDismissed: string
+    statusStale: string
+  }
   tool: {
     description: string
     mode: string
@@ -33,12 +58,27 @@ export interface ScriptAiPromptCopy {
     emptyLine: string
     emptyBody: string
     omitted: string
-    selectionHeader: string
-    scene: string
+    sceneWithNumber: string
     unnamedScene: string
     location: string
     charactersHeader: string
+    characterLine: string
+    characterWithDescription: string
+    characterDescriptionTruncated: string
+    propsHeader: string
+    propLine: string
+    storyboardsHeader: string
+    storyboardGroup: string
+    storyboardItem: string
+    scenesHeader: string
+    sceneListLine: string
+    currentSceneTag: string
     bodyHeader: string
+    summaryHeader: string
+    summaryLine: string
+    refsHeader: string
+    refLine: string
+    refKinds: Record<ScriptAiRefKind, string>
     selectionHint: string
   }
   defaultSkills: Record<ScriptAiDefaultSkillId, DefaultAiSkillPromptCopy>

@@ -1,23 +1,38 @@
 <script setup lang="ts">
 /**
- * Composer of the AI panel: typed text with inline skill chips, the `/` skill menu, queued messages,
- * and send / stop.
+ * Composer of the AI panel: typed text with inline skill and reference chips, the `/` skill menu,
+ * the `@` reference menu, queued messages, and send / stop.
  *
  * A textarea cannot hold inline atoms, so this box is contenteditable — but it is treated as a native
  * editor and never re-rendered from state: a pick inserts a `contenteditable=false` span showing only
- * `/handle`, while the instruction stays on the skill record and travels with the chip on send. Pressing
- * Enter while a reply is streaming queues the draft instead of interrupting the running turn.
+ * `/handle` or `@label`, while the skill instruction stays on the skill record and references travel
+ * as `{kind, id}` for the main process to resolve from the database. Pressing Enter while a reply
+ * streams queues the draft instead of interrupting the running turn.
  */
 
 import type { AiSkill } from '@renderer/composables/useScriptAiSkills'
 import type { ScriptAiQueuedMessage } from '@renderer/types/script-ai'
-import type { AiChatSkillRef } from '@shared/types'
+import type { AiChatSkillRef, ScriptAiRef, ScriptAiReferenceCandidate, ScriptAiRefKind } from '@shared/types'
 import { useScriptAiSkills } from '@renderer/composables/useScriptAiSkills'
-import { ArrowUp, Square, WandSparkles, X } from 'lucide-vue-next'
-import { computed, nextTick, ref, watch } from 'vue'
+import { createScriptAiClient } from '@renderer/utils/script-ai-api'
+import { isScriptAiRefKind } from '@shared/types'
+import {
+  ArrowUp,
+  AtSign,
+  Camera,
+  Clapperboard,
+  FileText,
+  Package,
+  Square,
+  UserRound,
+  WandSparkles,
+  X,
+} from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = withDefaults(defineProps<{
+  scriptId: string
   streaming?: boolean
   queued?: ScriptAiQueuedMessage[]
 }>(), {
@@ -26,7 +41,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  send: [payload: { text: string, skills: AiChatSkillRef[] }]
+  send: [payload: { text: string, skills: AiChatSkillRef[], refs: ScriptAiRef[] }]
   stop: []
   removeQueued: [id: string]
   sendQueued: []
@@ -34,6 +49,7 @@ const emit = defineEmits<{
 
 const { skills, userSkills } = useScriptAiSkills()
 const { t } = useI18n()
+const client = createScriptAiClient()
 
 const field = ref<HTMLDivElement | null>(null)
 const empty = ref(true)
@@ -44,9 +60,17 @@ const slashQuery = ref('')
 const slashIndex = ref(0)
 const menuList = ref<HTMLUListElement | null>(null)
 
+const refCandidates = ref<ScriptAiReferenceCandidate[]>([])
+const refLoadedFor = ref('')
+const refOpen = ref(false)
+const refQuery = ref('')
+const refIndex = ref(0)
+const refMenuList = ref<HTMLUListElement | null>(null)
+
 const CARET_PAD = '\u200B'
 
 const SLASH_PATTERN = /(?:^|\s)\/(\S*)$/u
+const AT_PATTERN = /(?:^|[\s\u3400-\u9fff])@(\S*)$/u
 
 const skillById = computed<Map<string, AiSkill>>(() => new Map(skills.value.map(skill => [skill.id, skill] as const)))
 
@@ -79,12 +103,71 @@ const slashMatches = computed<AiSkill[]>(() => {
   )
 })
 
+const refMatches = computed<ScriptAiReferenceCandidate[]>(() => {
+  const query = refQuery.value.trim().toLowerCase()
+  if (!query)
+    return refCandidates.value.slice(0, 12)
+  return refCandidates.value.filter((item) => {
+    const kindLabel = t(`script.editor.ai.refKinds.${item.kind}`).toLowerCase()
+    return item.label.toLowerCase().includes(query)
+      || (item.hint ?? '').toLowerCase().includes(query)
+      || kindLabel.includes(query)
+  }).slice(0, 12)
+})
+
+function kindLabel(kind: ScriptAiRefKind): string {
+  return t(`script.editor.ai.refKinds.${kind}`)
+}
+
+function kindIcon(kind: ScriptAiRefKind) {
+  switch (kind) {
+    case 'scene':
+      return Clapperboard
+    case 'character':
+      return UserRound
+    case 'prop':
+      return Package
+    case 'storyboard':
+      return Camera
+    default:
+      return FileText
+  }
+}
+
+async function ensureReferences(force = false): Promise<void> {
+  if (!force && refLoadedFor.value === props.scriptId)
+    return
+  refLoadedFor.value = props.scriptId
+  try {
+    refCandidates.value = await client.context.references(props.scriptId)
+  }
+  catch {
+    refCandidates.value = []
+    refLoadedFor.value = ''
+  }
+}
+
+onMounted(() => {
+  void ensureReferences()
+})
+
+watch(() => props.scriptId, () => {
+  refLoadedFor.value = ''
+  refCandidates.value = []
+  void ensureReferences()
+})
+
+watch(refCandidates, () => {
+  if (AT_PATTERN.test(textBeforeCaret()))
+    syncRefMenu()
+})
+
 function readText(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE)
     return (node.textContent ?? '').replace(/\u200B/gu, '')
   if (node.nodeName === 'BR')
     return '\n'
-  if (!(node instanceof HTMLElement) || node.dataset.skillId)
+  if (!(node instanceof HTMLElement) || node.dataset.skillId || node.dataset.refKey)
     return ''
   const inner = Array.from(node.childNodes, readText).join('')
   return node.tagName === 'DIV' || node.tagName === 'P'
@@ -92,36 +175,53 @@ function readText(node: Node): string {
     : inner
 }
 
-type DraftSegment = { kind: 'text', text: string } | { kind: 'skill', skill: AiSkill }
+type DraftToken
+  = | { kind: 'text', text: string }
+    | { kind: 'skill', skill: AiSkill }
+    | { kind: 'ref', ref: ScriptAiRef }
 
-function readDraft(): { text: string, skills: AiChatSkillRef[] } {
+function readDraft(): { text: string, skills: AiChatSkillRef[], refs: ScriptAiRef[] } {
   const root = field.value
   if (!root)
-    return { text: '', skills: [] }
+    return { text: '', skills: [], refs: [] }
 
-  const segments: DraftSegment[] = []
+  const tokens: DraftToken[] = []
   let buffer = ''
   const flush = (): void => {
     if (buffer !== '') {
-      segments.push({ kind: 'text', text: buffer })
+      tokens.push({ kind: 'text', text: buffer })
       buffer = ''
     }
   }
   root.childNodes.forEach((node) => {
-    const skill = node instanceof HTMLElement
-      ? skillById.value.get(node.dataset.skillId ?? '')
-      : undefined
-    if (skill) {
+    if (node instanceof HTMLElement && node.dataset.skillId) {
+      const skill = skillById.value.get(node.dataset.skillId)
+      if (skill) {
+        flush()
+        tokens.push({ kind: 'skill', skill })
+      }
+      return
+    }
+    if (node instanceof HTMLElement && node.dataset.refKind && node.dataset.refId) {
       flush()
-      segments.push({ kind: 'skill', skill })
+      if (isScriptAiRefKind(node.dataset.refKind)) {
+        tokens.push({
+          kind: 'ref',
+          ref: {
+            kind: node.dataset.refKind,
+            id: node.dataset.refId,
+          },
+        })
+      }
+      return
     }
-    else {
-      buffer += readText(node)
-    }
+    buffer += readText(node)
   })
   flush()
 
   const picked: AiChatSkillRef[] = []
+  const refs: ScriptAiRef[] = []
+  const seenRefs = new Set<string>()
   let text = ''
   let seenSkill = false
   let currentSkill: AiSkill | null = null
@@ -139,29 +239,38 @@ function readDraft(): { text: string, skills: AiChatSkillRef[] } {
     currentSkill = null
     argsBuffer = ''
   }
-  for (const segment of segments) {
-    if (segment.kind === 'skill') {
+  for (const token of tokens) {
+    if (token.kind === 'skill') {
       commitSkill()
-      currentSkill = segment.skill
+      currentSkill = token.skill
       seenSkill = true
       continue
     }
-    if (!seenSkill)
-      text += segment.text
+    if (token.kind === 'ref') {
+      const key = `${token.ref.kind}:${token.ref.id}`
+      if (!seenRefs.has(key)) {
+        seenRefs.add(key)
+        refs.push(token.ref)
+      }
+      continue
+    }
+    if (seenSkill)
+      argsBuffer += token.text
     else
-      argsBuffer += segment.text
+      text += token.text
   }
   commitSkill()
 
   return {
     text: text.trim(),
     skills: picked,
+    refs,
   }
 }
 
 function syncEmpty(): void {
   const draft = readDraft()
-  empty.value = draft.text === '' && draft.skills.length === 0
+  empty.value = draft.text === '' && draft.skills.length === 0 && draft.refs.length === 0
 }
 
 function textBeforeCaret(): string {
@@ -178,7 +287,7 @@ function textBeforeCaret(): string {
   head.selectNodeContents(root)
   head.setEnd(range.endContainer, range.endOffset)
   const fragment = head.cloneContents()
-  fragment.querySelectorAll<HTMLElement>('[data-skill-id]').forEach(chip => chip.replaceWith(document.createTextNode(' ')))
+  fragment.querySelectorAll<HTMLElement>('[data-skill-id], [data-ref-key]').forEach(chip => chip.replaceWith(document.createTextNode(' ')))
   return fragment.textContent ?? ''
 }
 
@@ -198,6 +307,15 @@ function closeSlashMenu(): void {
   slashIndex.value = 0
 }
 
+let refMenuOpen = false
+
+function closeRefMenu(): void {
+  refOpen.value = false
+  refQuery.value = ''
+  refIndex.value = 0
+  refMenuOpen = false
+}
+
 function syncSlashMenu(): void {
   const match = textBeforeCaret().match(SLASH_PATTERN)
   if (!match) {
@@ -208,6 +326,30 @@ function syncSlashMenu(): void {
   slashQuery.value = match[1] ?? ''
   slashIndex.value = 0
   slashOpen.value = slashMatches.value.length > 0
+  if (slashOpen.value)
+    closeRefMenu()
+}
+
+function syncRefMenu(): void {
+  const match = textBeforeCaret().match(AT_PATTERN)
+  if (!match) {
+    refMenuOpen = false
+    closeRefMenu()
+    return
+  }
+
+  if (!refMenuOpen) {
+    refMenuOpen = true
+    void ensureReferences(true)
+  }
+  else {
+    void ensureReferences()
+  }
+  refQuery.value = match[1] ?? ''
+  refIndex.value = 0
+  refOpen.value = refMatches.value.length > 0
+  if (refOpen.value)
+    closeSlashMenu()
 }
 
 function createChip(skill: AiSkill): HTMLSpanElement {
@@ -224,47 +366,68 @@ function createChip(skill: AiSkill): HTMLSpanElement {
   return chip
 }
 
-function appendChip(skill: AiSkill): void {
+function createRefChip(candidate: ScriptAiReferenceCandidate): HTMLSpanElement {
+  const chip = document.createElement('span')
+  chip.className = 'ai-ref-chip'
+  chip.contentEditable = 'false'
+  chip.dataset.refKey = `${candidate.kind}:${candidate.id}`
+  chip.dataset.refKind = candidate.kind
+  chip.dataset.refId = candidate.id
+  chip.dataset.refLabel = candidate.label
+  chip.textContent = `@${candidate.label}`
+  chip.title = [
+    kindLabel(candidate.kind),
+    candidate.hint,
+  ].filter(Boolean).join(' · ')
+  return chip
+}
+
+function appendNode(node: HTMLElement): void {
   const root = field.value
   if (!root)
     return
   const pad = document.createTextNode(CARET_PAD)
-  root.append(createChip(skill), pad)
+  root.append(node, pad)
   syncEmpty()
   placeCaret(pad, 1)
 }
 
-function insertChip(skill: AiSkill, replace = 0): void {
+function insertInlineNode(node: HTMLElement, replace = 0): void {
   const root = field.value
   const selection = window.getSelection()
   if (!root || !selection || selection.rangeCount === 0) {
-    appendChip(skill)
+    appendNode(node)
     return
   }
 
   const range = selection.getRangeAt(0)
   if (!root.contains(range.startContainer)) {
-    appendChip(skill)
+    appendNode(node)
     return
   }
 
   if (replace > 0) {
     if (range.startContainer.nodeType !== Node.TEXT_NODE || range.startOffset < replace) {
       closeSlashMenu()
+      closeRefMenu()
       return
     }
     range.setStart(range.startContainer, range.startOffset - replace)
   }
   range.deleteContents()
 
-  const chip = createChip(skill)
-  range.insertNode(chip)
+  range.insertNode(node)
   const pad = document.createTextNode(CARET_PAD)
-  chip.after(pad)
+  node.after(pad)
 
   closeSlashMenu()
+  closeRefMenu()
   placeCaret(pad, 1)
   syncEmpty()
+}
+
+function insertChip(skill: AiSkill, replace = 0): void {
+  insertInlineNode(createChip(skill), replace)
 }
 
 function chooseSlash(index: number): void {
@@ -273,6 +436,14 @@ function chooseSlash(index: number): void {
     return
   const query = slashQuery.value
   insertChip(skill, query.length + 1)
+}
+
+function chooseRef(index: number): void {
+  const candidate = refMatches.value[index]
+  if (!candidate)
+    return
+  const query = refQuery.value
+  insertInlineNode(createRefChip(candidate), query.length + 1)
 }
 
 function chipBeforeCaret(): HTMLElement | null {
@@ -291,13 +462,13 @@ function chipBeforeCaret(): HTMLElement | null {
     if (/[^\s\u200B]/u.test(head))
       return null
     const previous = startContainer.previousSibling
-    return previous instanceof HTMLElement && previous.dataset.skillId
+    return previous instanceof HTMLElement && (previous.dataset.skillId || previous.dataset.refKey)
       ? previous
       : null
   }
 
   const previous = startContainer.childNodes[startOffset - 1]
-  return previous instanceof HTMLElement && previous.dataset.skillId
+  return previous instanceof HTMLElement && (previous.dataset.skillId || previous.dataset.refKey)
     ? previous
     : null
 }
@@ -313,6 +484,7 @@ function removeChip(chip: HTMLElement): void {
   range.setEnd(caret.startContainer, caret.startOffset)
   range.deleteContents()
   closeSlashMenu()
+  closeRefMenu()
   syncEmpty()
 
   const host = range.startContainer
@@ -347,7 +519,7 @@ function insertLineBreak(): void {
 
 function submit(): void {
   const draft = readDraft()
-  if (draft.text === '' && draft.skills.length === 0)
+  if (draft.text === '' && draft.skills.length === 0 && draft.refs.length === 0)
     return
   emit('send', draft)
 }
@@ -356,6 +528,7 @@ function clear(): void {
   if (field.value)
     field.value.innerHTML = ''
   closeSlashMenu()
+  closeRefMenu()
   syncEmpty()
   field.value?.focus()
 }
@@ -368,6 +541,7 @@ function onCompositionEnd(): void {
   composing.value = false
   syncEmpty()
   syncSlashMenu()
+  syncRefMenu()
 }
 
 function onInput(): void {
@@ -375,6 +549,12 @@ function onInput(): void {
   if (composing.value)
     return
   syncSlashMenu()
+  syncRefMenu()
+}
+
+function onBlur(): void {
+  closeSlashMenu()
+  closeRefMenu()
 }
 
 function onPaste(event: ClipboardEvent): void {
@@ -389,6 +569,32 @@ function onPaste(event: ClipboardEvent): void {
 function onKeydown(event: KeyboardEvent): void {
   if (event.isComposing)
     return
+
+  if (refOpen.value) {
+    const total = refMatches.value.length
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      if (total > 0)
+        refIndex.value = (refIndex.value + 1) % total
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (total > 0)
+        refIndex.value = (refIndex.value - 1 + total) % total
+      return
+    }
+    if ((event.key === 'Enter' || event.key === 'Tab') && total > 0) {
+      event.preventDefault()
+      chooseRef(refIndex.value)
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeRefMenu()
+      return
+    }
+  }
 
   if (slashOpen.value) {
     const total = slashMatches.value.length
@@ -445,6 +651,13 @@ function onKeydown(event: KeyboardEvent): void {
 watch(slashIndex, async (index) => {
   await nextTick()
   const item = menuList.value?.children[index]
+  if (item instanceof HTMLElement)
+    item.scrollIntoView({ block: 'nearest' })
+})
+
+watch(refIndex, async (index) => {
+  await nextTick()
+  const item = refMenuList.value?.children[index]
   if (item instanceof HTMLElement)
     item.scrollIntoView({ block: 'nearest' })
 })
@@ -554,6 +767,66 @@ defineExpose({
         </div>
       </Transition>
 
+      <Transition
+        enter-active-class="transition duration-150 ease-out"
+        enter-from-class="translate-y-1 opacity-0"
+        leave-active-class="transition duration-100 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+      >
+        <div
+          v-if="refOpen"
+          class="absolute inset-x-0 bottom-full z-20 mb-1.5 rounded-xl border border-line bg-surface p-1.5 shadow-overlay"
+        >
+          <p class="flex items-center gap-1.5 px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wide text-muted">
+            <AtSign class="size-3" :stroke-width="1.8" aria-hidden="true" />
+            {{ $t('script.editor.ai.refMenuTitle') }}
+          </p>
+          <ul ref="refMenuList" class="max-h-64 overflow-y-auto" role="listbox" :aria-label="$t('script.editor.ai.refMenuTitle')">
+            <li v-for="(candidate, index) in refMatches" :key="`${candidate.kind}:${candidate.id}`">
+              <button
+                type="button"
+                role="option"
+                :aria-selected="index === refIndex"
+                class="flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors"
+                :class="index === refIndex ? 'bg-accent-soft' : 'hover:bg-surface-2'"
+                @mouseenter="refIndex = index"
+                @mousedown.prevent
+                @click="chooseRef(index)"
+              >
+                <component
+                  :is="kindIcon(candidate.kind)"
+                  class="mt-[0.1875rem] size-3.5 shrink-0"
+                  :class="index === refIndex ? 'text-accent-soft-foreground' : 'text-muted'"
+                  :stroke-width="1.8"
+                  aria-hidden="true"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-baseline gap-2">
+                    <span
+                      class="min-w-0 flex-1 truncate text-[13.5px] font-medium"
+                      :class="index === refIndex ? 'text-ink' : 'text-ink-soft'"
+                    >{{ candidate.label }}</span>
+                    <span
+                      class="shrink-0 text-[12px]"
+                      :class="index === refIndex ? 'text-accent-soft-foreground' : 'text-muted'"
+                    >{{ kindLabel(candidate.kind) }}</span>
+                  </span>
+                  <span
+                    v-if="candidate.hint"
+                    class="mt-0.5 block truncate text-[12px] leading-relaxed"
+                    :class="index === refIndex ? 'text-ink-soft' : 'text-muted'"
+                  >{{ candidate.hint }}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+          <p class="px-2 pt-1 pb-0.5 text-[11.5px] text-muted">
+            {{ $t('script.editor.ai.refMenuHint') }}
+          </p>
+        </div>
+      </Transition>
+
       <div class="relative">
         <p
           v-if="empty && !composing"
@@ -574,7 +847,7 @@ defineExpose({
           @paste="onPaste"
           @compositionstart="composing = true"
           @compositionend="onCompositionEnd"
-          @blur="closeSlashMenu"
+          @blur="onBlur"
         />
       </div>
 
@@ -618,6 +891,26 @@ defineExpose({
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.45;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+
+.ai-composer-field :deep(.ai-ref-chip) {
+  display: inline-flex;
+  align-items: center;
+  max-width: 12rem;
+  margin: 0 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
   vertical-align: middle;
   white-space: nowrap;
   overflow: hidden;

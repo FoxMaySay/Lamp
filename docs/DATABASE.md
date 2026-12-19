@@ -272,9 +272,9 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 | `status` | TEXT | 否 | — | `NOT NULL`，`CHECK (status IN ('queued', 'streaming', 'interrupted', 'done', 'aborted', 'error'))` | 消息状态；应用启动时把遗留 `streaming` 置为 `interrupted` |
 | `reply_to_id` | TEXT | 是 | `NULL` | — | 助手消息对应的用户消息 ID |
 | `error_name` | TEXT | 是 | `NULL` | — | 失败时的稳定错误名（`ApiErrorName`） |
-| `context_json` | TEXT | 否 | `'{}'` | `NOT NULL` | 本轮上下文清单：`sceneId` / `selectionBlockIds` / `baseRevision` / `refs` / `continuedFrom` / `calledSkills`（本轮模型经 `invoke_skill` 加载的技能） |
+| `context_json` | TEXT | 否 | `'{}'` | `NOT NULL` | 本轮上下文清单：`sceneId` / `sceneTitle` / `selectionBlockIds` / `baseRevision` / `refs`（`[{kind,id,label}]`，实际注入的 `@` 引用）/ `truncated` / `omittedBlocks` / `tokens`（`{system,memory,context,history,skills,total,window}`）/ `continuedFrom` / `calledSkills`（本轮模型经 `invoke_skill` 加载的技能） |
 | `skills_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 用户消息挂载技能的展开记录 `[{id, handle, label, args?, expanded}]`：保留技能引用、原始参数与展开后正文；发送时由主进程按 id 从 `skills` 表读取并展开模板变量 |
-| `usage_json` | TEXT | 是 | `NULL` | — | token 用量（Phase 4 启用） |
+| `usage_json` | TEXT | 是 | `NULL` | — | token 用量与重试计数：`inputTokens` / `outputTokens` / `totalTokens` / `cachedTokens` / `retryCount`（provider usage 解析与完整预算在 Phase 4 细化） |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
 

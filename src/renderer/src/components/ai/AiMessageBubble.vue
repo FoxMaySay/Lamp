@@ -12,6 +12,7 @@ import { useToast } from '@renderer/composables/useToast'
 import { ChevronDown, CircleStop, Copy, WandSparkles } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AiContextManifest from './AiContextManifest.vue'
 import AiMarkdown from './AiMarkdown.vue'
 import AiProposalPreview from './AiProposalPreview.vue'
 
@@ -45,6 +46,13 @@ const retryLabel = computed(() => props.message.content.trim() !== ''
   : t('script.editor.ai.retry'))
 const retryCount = computed(() => props.message.usage?.retryCount ?? 0)
 const calledSkills = computed(() => props.message.context?.calledSkills ?? [])
+const contextRefs = computed(() => props.message.context?.refs ?? [])
+const hasManifest = computed(() => {
+  const context = props.message.context
+  if (!context)
+    return false
+  return Boolean(context.tokens) || Boolean(context.sceneTitle) || Boolean(context.truncated)
+})
 const expandedSkillId = ref('')
 const expandedSkill = computed(() =>
   props.message.skills?.find(skill => skill.id === expandedSkillId.value) ?? null,
@@ -86,7 +94,10 @@ async function copy(): Promise<void> {
 
 <template>
   <div class="flex flex-col" :class="isUser ? 'items-end' : 'items-stretch'">
-    <div v-if="isUser && message.skills?.length" class="mb-1 flex max-w-[85%] flex-wrap justify-end gap-1">
+    <div
+      v-if="isUser && ((message.skills?.length ?? 0) > 0 || contextRefs.length > 0 || hasManifest)"
+      class="mb-1 flex max-w-[85%] flex-wrap items-center justify-end gap-1"
+    >
       <button
         v-for="skill in message.skills"
         :key="skill.id"
@@ -104,6 +115,15 @@ async function copy(): Promise<void> {
           aria-hidden="true"
         />
       </button>
+      <span
+        v-for="contextRef in contextRefs"
+        :key="`${contextRef.kind}:${contextRef.id}`"
+        class="inline-flex max-w-full items-center rounded-md border border-line-strong bg-surface-2 px-1.5 py-0.5 text-[12px] font-semibold text-ink-soft"
+        :title="contextRef.label"
+      >
+        <span class="truncate">@{{ contextRef.label || contextRef.id }}</span>
+      </span>
+      <AiContextManifest v-if="hasManifest" :context="message.context" />
     </div>
 
     <div

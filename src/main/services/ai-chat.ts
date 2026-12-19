@@ -1,32 +1,36 @@
 /**
- * One AI chat turn: read the scene from the store, run the model tool loop (skill loading plus
- * script-edit proposals) and persist any proposal.
+ * One AI chat turn: build the layered context from stored data, run the model tool loop (skill
+ * loading plus script-edit proposals) and persist any proposal.
  *
- * The model context is built from stored scene blocks rather than renderer payload, so the
- * proposal's base revision and the text the model saw are the same by construction. History comes
- * from the main-process store with mounted skills already expanded into the user message;
- * `invoke_skill` lets the model pull additional skill bodies on demand, and the loop degrades to a
- * plain no-tool request when an endpoint rejects tool definitions.
+ * The model context is assembled by `AiContextBuilder` from the database, never from renderer
+ * payload, so the proposal's base revision and the text the model saw are the same by
+ * construction. The loop degrades to a plain no-tool request when an endpoint rejects tool
+ * definitions, and forwards context manifests plus token usage to the runner through events.
  */
 
 import type { ScriptAiPromptCopy } from '@shared/ai/prompts'
 import type {
   AiConfigDto,
+  AppLocale,
+  ScriptAiContextDto,
   ScriptAiProposalDto,
+  ScriptAiProposalStatus,
+  ScriptAiRef,
   ScriptAiSkillUse,
+  ScriptAiUsageDto,
   ScriptBlock,
 } from '@shared/types'
-import type { LocalStore } from '../data/store'
+import type { LocalStore, StoreFile } from '../data/store'
 import type { AiChatMessage, AiToolCall, AiToolDefinition } from './ai-client'
-import type { ScriptAiHistoryMessage } from './ai-prompt'
+import type { ScriptAiHistoryMessage } from './ai-context'
 import type { InvokeSkillSession } from './ai-skills'
 import { fillPrompt, getScriptAiPrompts } from '@shared/ai/prompts'
 import { normalizeStoredBlocks, scriptBlocksRevision } from '@shared/utils/script-blocks'
 import { streamAiChat } from './ai-client'
+import { AiContextBuilder } from './ai-context'
 import { createScriptAiEdit } from './ai-edits'
 import {
   buildInvokeSkillTool,
-  buildScriptAiMessages,
   buildScriptAiTool,
   INVOKE_SKILL_TOOL_NAME,
   parseAiProposalArguments,
@@ -41,12 +45,15 @@ export type AiChatTurnEvent
   = | { type: 'delta', text: string }
     | { type: 'proposal', proposal: ScriptAiProposalDto }
     | { type: 'skill', handle: string, label: string }
+    | { type: 'context', context: ScriptAiContextDto }
+    | { type: 'usage', usage: ScriptAiUsageDto }
 
 export interface RunAiChatTurnOptions {
   store: LocalStore
   scriptId: string
   sceneId: string
   selectionBlockIds: string[]
+  refs: ScriptAiRef[]
   mountedSkills: ScriptAiSkillUse[]
   history: ScriptAiHistoryMessage[]
   messageId: string
@@ -64,6 +71,7 @@ interface PendingToolCall {
 interface StreamStepResult {
   text: string
   calls: AiToolCall[]
+  usage?: ScriptAiUsageDto
 }
 
 const MAX_TOOL_STEPS = 4
@@ -72,6 +80,52 @@ function isToolsUnsupported(cause: unknown): boolean {
   return cause instanceof DomainError
     && cause.apiName === 'AI_UPSTREAM_ERROR'
     && cause.details.reason === 'tools-unsupported'
+}
+
+function accumulateUsage(
+  current: ScriptAiUsageDto | undefined,
+  next: ScriptAiUsageDto | undefined,
+): ScriptAiUsageDto | undefined {
+  if (!next)
+    return current
+  const merged: ScriptAiUsageDto = { ...current }
+  for (const key of [
+    'inputTokens',
+    'outputTokens',
+    'totalTokens',
+    'cachedTokens',
+  ] as const) {
+    const value = next[key]
+    if (typeof value === 'number' && Number.isFinite(value))
+      merged[key] = (current?.[key] ?? 0) + value
+  }
+  return merged
+}
+
+function mergeUsage(
+  current: ScriptAiUsageDto | undefined,
+  next: ScriptAiUsageDto | undefined,
+): ScriptAiUsageDto | undefined {
+  if (!next)
+    return current
+  const merged: ScriptAiUsageDto = { ...current }
+  for (const key of [
+    'inputTokens',
+    'outputTokens',
+    'totalTokens',
+    'cachedTokens',
+  ] as const) {
+    const value = next[key]
+    if (typeof value === 'number' && Number.isFinite(value))
+      merged[key] = value
+  }
+  if (merged.totalTokens === undefined) {
+    const input = merged.inputTokens ?? 0
+    const output = merged.outputTokens ?? 0
+    if (input + output > 0)
+      merged.totalTokens = input + output
+  }
+  return merged
 }
 
 async function streamStep(
@@ -83,6 +137,7 @@ async function streamStep(
   emit: (event: AiChatTurnEvent) => void,
 ): Promise<StreamStepResult> {
   let text = ''
+  let usage: ScriptAiUsageDto | undefined
   const pending = new Map<number, PendingToolCall>()
   for await (const chunk of streamAiChat(config, {
     messages,
@@ -94,6 +149,10 @@ async function streamStep(
     if (chunk.type === 'text') {
       text += chunk.text
       emit({ type: 'delta', text: chunk.text })
+      continue
+    }
+    if (chunk.type === 'usage') {
+      usage = mergeUsage(usage, chunk.usage)
       continue
     }
     const call = pending.get(chunk.index) ?? { name: '', arguments: '' }
@@ -116,7 +175,13 @@ async function streamStep(
       name: call.name,
       arguments: call.arguments,
     }))
-  return { text, calls }
+  return {
+    text,
+    calls,
+    ...(usage
+      ? { usage }
+      : {}),
+  }
 }
 
 function appendToolResults(
@@ -182,6 +247,9 @@ async function submitProposal(submission: ProposalSubmission): Promise<void> {
     messageId: submission.messageId,
     baseBlocks: submission.currentBlocks,
   })
+  const status: ScriptAiProposalStatus = edit.status === 'stale'
+    ? 'stale'
+    : 'pending'
   submission.emit({
     type: 'proposal',
     proposal: {
@@ -190,9 +258,7 @@ async function submitProposal(submission: ProposalSubmission): Promise<void> {
       blocks: edit.blocks,
       targetBlockIds: edit.targetBlockIds,
       sceneId: edit.sceneId,
-      status: edit.status === 'stale'
-        ? 'stale'
-        : 'pending',
+      status,
     },
   })
 }
@@ -203,6 +269,7 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
     scriptId,
     sceneId,
     selectionBlockIds,
+    refs,
     mountedSkills,
     history,
     messageId,
@@ -210,16 +277,14 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
     signal,
     emit,
   } = options
-  const state = await store.read()
+  const state: StoreFile = await store.read()
   const script = requireScript(state, scriptId)
   const scene = requireScene(script, sceneId)
   const currentBlocks = normalizeStoredBlocks(scene.blocks)
-  const characters = script.characters.map(character => ({ id: character.id, name: character.name }))
-  const ownedCharacterIds = new Set(characters.map(character => character.id))
-  const selectedIds = new Set(selectionBlockIds.filter(id => currentBlocks.some(block => block.id === id)))
+  const ownedCharacterIds = new Set(script.characters.map(character => character.id))
   const baseRevision = scriptBlocksRevision(currentBlocks)
 
-  const locale = await getAppLocale(store)
+  const locale: AppLocale = await getAppLocale(store)
   const copy = getScriptAiPrompts(locale)
   const mountedIds = new Set(mountedSkills.map(skill => skill.id))
   const catalog = buildSkillCatalog(state.skills, mountedIds)
@@ -236,22 +301,32 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
       : []),
   ].join(', ')
 
-  const buildMessages = (useCatalog: boolean): AiChatMessage[] => buildScriptAiMessages({
-    sceneTitle: scene.title,
-    sceneLocation: scene.location,
-    blocks: currentBlocks,
-    characters,
-    selectionBlockIds: [...selectedIds],
+  const builder = new AiContextBuilder(locale, config.model)
+  const buildMessages = (useCatalog: boolean) => builder.build({
+    state,
+    scriptId,
+    sceneId,
+    selectionBlockIds,
+    refs,
+    history,
     skillCatalog: useCatalog
       ? catalog
       : [],
-    messages: history,
-  }, locale)
+  })
 
-  const messages = buildMessages(true)
+  const built = buildMessages(true)
+  emit({
+    type: 'context',
+    context: {
+      ...built.manifest,
+      baseRevision,
+    },
+  })
+  const messages = built.messages
   let toolsAvailable = true
   let degradedAttempted = false
   let step = 0
+  let totalUsage: ScriptAiUsageDto | undefined
 
   while (true) {
     step += 1
@@ -264,10 +339,23 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
         degradedAttempted = true
         toolsAvailable = false
         step = 0
-        messages.splice(0, messages.length, ...buildMessages(false))
+        const degraded = buildMessages(false)
+        messages.splice(0, messages.length, ...degraded.messages)
+        emit({
+          type: 'context',
+          context: {
+            ...degraded.manifest,
+            baseRevision,
+          },
+        })
         continue
       }
       throw cause
+    }
+    if (result.usage) {
+      totalUsage = accumulateUsage(totalUsage, result.usage)
+      if (totalUsage)
+        emit({ type: 'usage', usage: totalUsage })
     }
     if (signal.aborted)
       return
@@ -283,7 +371,7 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
         messageId,
         baseRevision,
         currentBlocks,
-        selectedIds,
+        selectedIds: new Set(selectionBlockIds.filter(id => currentBlocks.some(block => block.id === id))),
         ownedCharacterIds,
         call: proposalCall,
         emit,

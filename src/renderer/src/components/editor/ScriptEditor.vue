@@ -357,7 +357,11 @@ onMounted(() => {
   if (!aiBridge)
     return
   aiBridge.register({
-    flush,
+    flush: async () => {
+      await flush()
+      if (status.value === 'error' || dirty.value)
+        throw new Error('scene save failed')
+    },
     readAiContext: () => ({
       sceneId: sceneId.value || null,
       selectionBlockIds: selectedBlockIds(),

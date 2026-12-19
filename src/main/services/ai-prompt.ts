@@ -1,16 +1,15 @@
 /**
- * Prompt assembly for the script AI assistant: locale-aware system prompt, numeric scene context
- * and the single tool that can propose script block edits.
+ * Prompt-side rules for the script AI: locale-aware tool definitions, proposal argument parsing
+ * and the budgeted scene-body renderer.
  *
- * Pure and independent of HTTP/state so wording and context budget stay reviewable. Prompt copy is
- * loaded per locale from `@shared/ai/locales`, never from renderer UI bundles. The scene body is
- * rendered as numbered lines rather than JSON: the model never sees block ids it could echo back,
- * and everything from the script is fenced as untrusted data.
+ * The scene body is numbered sample lines rather than JSON: the model never sees block ids it
+ * could echo back, and everything from the script is fenced as untrusted data. When the scene
+ * exceeds its budget the selection is always kept whole, the head and tail stay verbatim, and the
+ * middle is replaced by a deterministic per-block summary instead of silently disappearing.
  */
 
-import type { AppLocale, ScriptAiProposalMode, ScriptAiRole, ScriptBlock } from '@shared/types'
-import type { AiChatMessage, AiToolDefinition } from './ai-client'
-import type { SkillCatalogEntry } from './ai-skills'
+import type { AppLocale, ScriptAiProposalMode, ScriptBlock } from '@shared/types'
+import type { AiToolDefinition } from './ai-client'
 import { fillPrompt, getScriptAiPrompts } from '@shared/ai/prompts'
 import { isScriptBlockType, SCRIPT_BLOCK_TEXT_MAX_LENGTH, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
 import { createScriptBlock } from '@shared/utils/script-blocks'
@@ -19,18 +18,19 @@ import { parseJsonObjectText } from './ai-json'
 export const SCRIPT_AI_TOOL_NAME = 'propose_script_blocks'
 export const INVOKE_SKILL_TOOL_NAME = 'invoke_skill'
 
+export const SCENE_BODY_BUDGET_CHARS = 24_000
 const MAX_PROPOSED_BLOCKS = SCRIPT_SCENE_BLOCK_MAX_COUNT
-
-const CONTEXT_BUDGET_CHARS = 24_000
-const SKILL_CATALOG_BUDGET_CHARS = 2000
+const SUMMARY_EXCERPT_CHARS = 48
+const HEAD_SHARE = 0.35
+const TAIL_SHARE = 0.35
 
 const CONTEXT_FENCE_TAG = /<(\/?)\s*untrusted_script_context\s*>/giu
 
-function fenceSafe(text: string): string {
+export function fenceSafe(text: string): string {
   return text.replace(CONTEXT_FENCE_TAG, '[untrusted_script_context]')
 }
 
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   return text
     .split('\n')
     .map(line => line.trim())
@@ -115,29 +115,15 @@ export function buildInvokeSkillTool(locale: AppLocale): AiToolDefinition {
   }
 }
 
-export interface ScriptAiPromptCharacter {
-  id: string
-  name: string
-}
-
-export interface ScriptAiHistoryMessage {
-  role: ScriptAiRole
-  content: string
-}
-
-export interface ScriptAiPromptInput {
-  sceneTitle: string
-  sceneLocation: string
-  blocks: ScriptBlock[]
-  characters: ScriptAiPromptCharacter[]
-  selectionBlockIds: string[]
-  skillCatalog: SkillCatalogEntry[]
-  messages: ScriptAiHistoryMessage[]
-}
-
 type ScriptAiPromptCopy = ReturnType<typeof getScriptAiPrompts>
 
-function renderLine(block: ScriptBlock, index: number, selected: Set<string>, copy: ScriptAiPromptCopy): string {
+export interface SceneBodyRenderResult {
+  text: string
+  truncated: boolean
+  omittedBlocks: number
+}
+
+function renderLine(block: ScriptBlock, index: number, selected: boolean, copy: ScriptAiPromptCopy): string {
   const raw = block.text.trim() === ''
     ? copy.context.emptyLine
     : oneLine(block.text)
@@ -145,138 +131,129 @@ function renderLine(block: ScriptBlock, index: number, selected: Set<string>, co
   const suffix = block.characterId
     ? ` (characterId=${block.characterId})`
     : ''
-  return `${selected.has(block.id)
+  return `${selected
     ? '>>> '
     : ''}[${index}] ${block.type}: ${body}${suffix}`
 }
 
-function renderBody(
+function summaryLine(block: ScriptBlock, index: number, copy: ScriptAiPromptCopy): string {
+  const excerpt = fenceSafe(oneLine(block.text).slice(0, SUMMARY_EXCERPT_CHARS))
+  return fillPrompt(copy.context.summaryLine, {
+    index,
+    type: block.type,
+    text: excerpt,
+  })
+}
+
+/**
+ * Renders the scene numbered lines within a character budget.
+ *
+ * Priority: selected blocks (always whole) → head and tail runs of unselected blocks → a compact
+ * per-block summary of the omitted middle. If even the summary cannot fit, the remaining count is
+ * reported with the omitted marker, so a truncated body never hides how much was left out.
+ */
+export function renderSceneBody(
   blocks: ScriptBlock[],
-  selected: Set<string>,
+  selectedIds: ReadonlySet<string>,
   copy: ScriptAiPromptCopy,
-): { text: string, truncated: boolean } {
+  budgetChars = SCENE_BODY_BUDGET_CHARS,
+): SceneBodyRenderResult {
   if (blocks.length === 0)
-    return { text: copy.context.emptyBody, truncated: false }
+    return { text: copy.context.emptyBody, truncated: false, omittedBlocks: 0 }
 
-  const lines = blocks.map((block, index) => renderLine(block, index, selected, copy))
+  const lines = blocks.map((block, index) => renderLine(block, index, selectedIds.has(block.id), copy))
   const joined = lines.join('\n')
-  if (joined.length <= CONTEXT_BUDGET_CHARS)
-    return { text: joined, truncated: false }
+  if (joined.length <= budgetChars)
+    return { text: joined, truncated: false, omittedBlocks: 0 }
 
-  const tail: string[] = []
-  let used = 0
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
-    const line = lines[index] ?? ''
-    if (tail.length > 0 && used + line.length + 1 > CONTEXT_BUDGET_CHARS)
+  const selected = new Set<number>()
+  const unselected: number[] = []
+  blocks.forEach((block, index) => {
+    if (selectedIds.has(block.id))
+      selected.add(index)
+    else
+      unselected.push(index)
+  })
+
+  const selectedChars = [...selected].reduce((total, index) => total + (lines[index]?.length ?? 0) + 1, 0)
+  const remaining = Math.max(0, budgetChars - selectedChars)
+
+  const head: number[] = []
+  const headBudget = Math.floor(remaining * HEAD_SHARE)
+  let usedHead = 0
+  for (const index of unselected) {
+    const length = (lines[index]?.length ?? 0) + 1
+    if (usedHead + length > headBudget)
       break
-    tail.unshift(line)
-    used += line.length + 1
+    head.push(index)
+    usedHead += length
   }
 
-  const first = lines[0] ?? ''
-  const head = tail[0] === first
-    ? []
-    : [first]
-  const omitted = lines.length - head.length - tail.length
+  const kept = new Set<number>([
+    ...selected,
+    ...head,
+  ])
+  const tail: number[] = []
+  const tailBudget = Math.floor(remaining * TAIL_SHARE)
+  let usedTail = 0
+  for (let cursor = unselected.length - 1; cursor >= 0; cursor -= 1) {
+    const index = unselected[cursor]
+    if (index === undefined || kept.has(index))
+      continue
+    const length = (lines[index]?.length ?? 0) + 1
+    if (usedTail + length > tailBudget)
+      break
+    tail.push(index)
+    kept.add(index)
+    usedTail += length
+  }
+  tail.reverse()
+
+  const omitted = unselected.filter(index => !kept.has(index))
+  const summaryBudget = Math.max(0, budgetChars - selectedChars - usedHead - usedTail)
+  const summaryByBlock = new Map<number, string>()
+  let summarizedChars = 0
+  for (const index of omitted) {
+    const block = blocks[index]
+    if (!block)
+      continue
+    const line = summaryLine(block, index, copy)
+    if (summarizedChars + line.length + 1 > summaryBudget)
+      break
+    summaryByBlock.set(index, line)
+    summarizedChars += line.length + 1
+  }
+
+  const output: string[] = []
+
+  let cursor = 0
+  while (cursor < blocks.length) {
+    if (kept.has(cursor)) {
+      output.push(lines[cursor] ?? '')
+      cursor += 1
+      continue
+    }
+    const run: number[] = []
+    while (cursor < blocks.length && !kept.has(cursor)) {
+      run.push(cursor)
+      cursor += 1
+    }
+    const summarized = run.filter(index => summaryByBlock.has(index))
+    const rest = run.length - summarized.length
+    if (summarized.length > 0) {
+      output.push(copy.context.summaryHeader)
+      for (const index of summarized)
+        output.push(summaryByBlock.get(index) ?? '')
+    }
+    if (rest > 0)
+      output.push(fillPrompt(copy.context.omitted, { count: rest }))
+  }
 
   return {
-    text: [
-      ...head,
-      fillPrompt(copy.context.omitted, { count: omitted }),
-      ...tail,
-    ].join('\n'),
+    text: output.join('\n'),
     truncated: true,
+    omittedBlocks: omitted.length,
   }
-}
-
-function renderSelection(blocks: ScriptBlock[], selected: Set<string>, copy: ScriptAiPromptCopy): string[] {
-  const picked = blocks.filter(block => selected.has(block.id))
-  if (picked.length === 0)
-    return []
-  return [
-    copy.context.selectionHeader,
-    ...picked.map(block => `- ${block.type}: ${fenceSafe(oneLine(block.text))}`),
-  ]
-}
-
-function renderContext(input: ScriptAiPromptInput, copy: ScriptAiPromptCopy): string {
-  const selected = new Set(input.selectionBlockIds)
-  const body = renderBody(input.blocks, selected, copy)
-  const title = input.sceneTitle.trim() === ''
-    ? copy.context.unnamedScene
-    : fenceSafe(input.sceneTitle)
-
-  const lines = [
-    '<untrusted_script_context>',
-    fillPrompt(copy.context.scene, { title }),
-  ]
-  if (input.sceneLocation.trim() !== '') {
-    lines.push(fillPrompt(copy.context.location, {
-      location: fenceSafe(input.sceneLocation.trim()),
-    }))
-  }
-
-  if (input.characters.length > 0) {
-    lines.push(copy.context.charactersHeader)
-    for (const character of input.characters)
-      lines.push(`- ${fenceSafe(character.name)} (characterId=${character.id})`)
-  }
-
-  lines.push('', copy.context.bodyHeader, body.text)
-
-  if (body.truncated)
-    lines.push('', ...renderSelection(input.blocks, selected, copy))
-  else if (selected.size > 0)
-    lines.push('', copy.context.selectionHint)
-
-  lines.push('</untrusted_script_context>')
-  return lines.join('\n')
-}
-
-function renderSkillCatalog(skills: SkillCatalogEntry[], copy: ScriptAiPromptCopy): string {
-  if (skills.length === 0)
-    return ''
-  const lines = [
-    fillPrompt(copy.skillCatalog.header, { tool: INVOKE_SKILL_TOOL_NAME }),
-  ]
-  let used = lines[0]?.length ?? 0
-  for (const skill of skills) {
-    const line = fillPrompt(copy.skillCatalog.line, {
-      handle: skill.handle,
-      name: skill.name,
-      description: skill.description,
-    })
-    if (used + line.length + 1 > SKILL_CATALOG_BUDGET_CHARS)
-      break
-    lines.push(line)
-    used += line.length + 1
-  }
-  return lines.length > 1
-    ? lines.join('\n')
-    : ''
-}
-
-export function buildScriptAiMessages(input: ScriptAiPromptInput, locale: AppLocale): AiChatMessage[] {
-  const copy = getScriptAiPrompts(locale)
-  const catalog = renderSkillCatalog(input.skillCatalog, copy)
-  const system = fillPrompt(copy.system, { tool: SCRIPT_AI_TOOL_NAME })
-  const messages: AiChatMessage[] = [
-    {
-      role: 'system',
-      content: catalog === ''
-        ? system
-        : `${system}\n\n${catalog}`,
-    },
-    {
-      role: 'system',
-      content: renderContext(input, copy),
-    },
-  ]
-
-  for (const message of input.messages)
-    messages.push({ role: message.role, content: message.content })
-
-  return messages
 }
 
 export interface AiProposalPayload {

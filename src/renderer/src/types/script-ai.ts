@@ -19,9 +19,13 @@ export type {
   AiChatSkillRef,
   ScriptAiCalledSkill,
   ScriptAiContextDto,
+  ScriptAiContextTokensDto,
   ScriptAiMessageStatus,
   ScriptAiProposalMode,
   ScriptAiProposalStatus,
+  ScriptAiRef,
+  ScriptAiReferenceCandidate,
+  ScriptAiRefKind,
   ScriptAiRetryMode,
   ScriptAiRole,
   ScriptAiSkillUse,
@@ -62,7 +66,7 @@ export interface ScriptAiQueuedMessage {
   skills: ScriptAiSkillUse[]
 }
 
-export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene' | 'skill-too-long' | 'skill-missing' | 'failed'
+export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene' | 'skill-too-long' | 'skill-missing' | 'flush-failed' | 'failed'
 
 export type ScriptAiApplyFailure = 'stale' | 'empty' | 'busy' | 'wrong-scene' | 'failed'
 

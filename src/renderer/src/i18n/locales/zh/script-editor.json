@@ -138,7 +138,7 @@
         "listAriaLabel": "AI 对话",
         "slashMenuTitle": "调用 skill",
         "slashMenuHint": "↑ ↓ 选择 · Enter 插入 · Esc 关闭",
-        "composerPlaceholder": "想让 AI 做什么？打 / 调用 skill",
+        "composerPlaceholder": "想让 AI 做什么？打 / 调用 skill，@ 引用场次、人物、大纲",
         "composerAriaLabel": "给 AI 的消息",
         "composerHint": "Enter 发送 · Shift + Enter 换行",
         "composerHintStreaming": "生成中 · Enter 可把消息加入队列",
@@ -258,7 +258,38 @@
         "calledSkillsLabel": "已调用技能",
         "errorSkillTooLong": "这条 skill 展开后太长了，精简正文或参数后再试。",
         "errorSkillMissing": "这条 skill 已不存在或不可调用，检查 Skills 后重试。",
-        "skillsLoadFailed": "读取 skill 列表失败，请稍后重试。"
+        "skillsLoadFailed": "读取 skill 列表失败，请稍后重试。",
+        "errorFlushFailed": "正文还没保存成功，保存后再让 AI 动笔。",
+        "refMenuTitle": "引用资料",
+        "refMenuHint": "↑ ↓ 选择 · Enter 插入 · Esc 关闭",
+        "refKinds": {
+          "scene": "场次",
+          "character": "人物",
+          "prop": "道具",
+          "storyboard": "分镜",
+          "outline": "大纲"
+        },
+        "contextManifest": {
+          "trigger": "本轮上下文",
+          "title": "本轮上下文清单",
+          "scene": "场次",
+          "unknownScene": "未记录场次",
+          "selection": "选区",
+          "selectionValue": "{count} 个块",
+          "refs": "引用",
+          "truncatedLabel": "裁剪",
+          "truncatedValue": "内容超出预算，已摘要或省略 {count} 个块",
+          "tokensTitle": "Token 估算",
+          "percent": "占窗口 {percent}%",
+          "tokens": {
+            "system": "系统提示",
+            "memory": "剧本资料",
+            "context": "本轮上下文",
+            "history": "历史对话",
+            "skills": "技能正文",
+            "total": "合计"
+          }
+        }
       }
     }
   }

@@ -7,7 +7,7 @@
  * Also owns the one-shot endpoint check used before saving an AI config.
  */
 
-import type { AiConfigDto } from '@shared/types'
+import type { AiConfigDto, ScriptAiUsageDto } from '@shared/types'
 import { DomainError } from './errors'
 
 export interface AiToolCall {
@@ -17,9 +17,9 @@ export interface AiToolCall {
 }
 
 export type AiChatMessage
-  = | { role: 'system', content: string }
-    | { role: 'user', content: string }
-    | { role: 'assistant', content: string, toolCalls?: AiToolCall[] }
+  = | { role: 'system', content: string, cacheBreakpoint?: boolean }
+    | { role: 'user', content: string, cacheBreakpoint?: boolean }
+    | { role: 'assistant', content: string, toolCalls?: AiToolCall[], cacheBreakpoint?: boolean }
     | { role: 'tool', toolCallId: string, name?: string, content: string }
 
 export interface AiToolDefinition {
@@ -34,6 +34,7 @@ export interface AiToolDefinition {
 export type AiStreamChunk
   = | { type: 'text', text: string }
     | { type: 'tool-call', index: number, id?: string, name?: string, argumentsDelta?: string }
+    | { type: 'usage', usage: ScriptAiUsageDto }
 
 export interface AiStreamRequest {
   messages: AiChatMessage[]
@@ -199,6 +200,13 @@ async function openStream(
           : {}),
       })
     }
+    if ((response.status === 400 || response.status === 422)
+      && /stream[_-]?options|include[_-]?usage/iu.test(body)) {
+      throw new DomainError('AI_UPSTREAM_ERROR', {
+        status: response.status,
+        reason: 'stream-options-unsupported',
+      })
+    }
     throw upstreamError(response.status, retryAfterMs)
   }
   if (!response.body)
@@ -275,13 +283,6 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-function extractSystemPrompt(messages: AiChatMessage[]): string {
-  return messages
-    .filter(message => message.role === 'system')
-    .map(message => message.content)
-    .join('\n\n')
-}
-
 function openAiEndpoint(baseUrl: string): string {
   const trimmed = baseUrl.replace(/\/+$/u, '')
   return trimmed.endsWith('/chat/completions')
@@ -298,11 +299,62 @@ function anthropicEndpoint(baseUrl: string): string {
   return `${trimmed}/v1/messages`
 }
 
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined
+}
+
+function parseOpenAiUsage(value: unknown): ScriptAiUsageDto | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return null
+  const record = value as Record<string, unknown>
+  const usage: ScriptAiUsageDto = {}
+  const inputTokens = finiteNumber(record.prompt_tokens)
+  const outputTokens = finiteNumber(record.completion_tokens)
+  const totalTokens = finiteNumber(record.total_tokens)
+  if (inputTokens !== undefined)
+    usage.inputTokens = inputTokens
+  if (outputTokens !== undefined)
+    usage.outputTokens = outputTokens
+  if (totalTokens !== undefined)
+    usage.totalTokens = totalTokens
+  const details = record.prompt_tokens_details
+  let cached: number | undefined
+  if (details && typeof details === 'object' && !Array.isArray(details))
+    cached = finiteNumber((details as Record<string, unknown>).cached_tokens)
+  if (cached === undefined)
+    cached = finiteNumber(record.prompt_cache_hit_tokens)
+  if (cached !== undefined)
+    usage.cachedTokens = cached
+  if (usage.totalTokens === undefined && usage.inputTokens !== undefined && usage.outputTokens !== undefined)
+    usage.totalTokens = usage.inputTokens + usage.outputTokens
+  return Object.keys(usage).length > 0
+    ? usage
+    : null
+}
+
 function toOpenAiMessages(messages: AiChatMessage[]): Record<string, unknown>[] {
-  return messages.map((message) => {
+  const result: Record<string, unknown>[] = []
+  const systemParts: string[] = []
+  const flushSystem = (): void => {
+    if (systemParts.length === 0)
+      return
+    result.push({
+      role: 'system',
+      content: systemParts.join('\n\n'),
+    })
+    systemParts.length = 0
+  }
+  for (const message of messages) {
+    if (message.role === 'system') {
+      systemParts.push(message.content)
+      continue
+    }
+    flushSystem()
     if (message.role === 'assistant') {
       if (message.toolCalls && message.toolCalls.length > 0) {
-        return {
+        result.push({
           role: 'assistant',
           content: message.content === ''
             ? null
@@ -315,19 +367,25 @@ function toOpenAiMessages(messages: AiChatMessage[]): Record<string, unknown>[] 
               arguments: call.arguments,
             },
           })),
-        }
+        })
       }
-      return { role: 'assistant', content: message.content }
+      else {
+        result.push({ role: 'assistant', content: message.content })
+      }
+      continue
     }
     if (message.role === 'tool') {
-      return {
+      result.push({
         role: 'tool',
         tool_call_id: message.toolCallId,
         content: message.content,
-      }
+      })
+      continue
     }
-    return { role: message.role, content: message.content }
-  })
+    result.push({ role: message.role, content: message.content })
+  }
+  flushSystem()
+  return result
 }
 
 interface OpenAiDelta {
@@ -348,6 +406,7 @@ async function* streamOpenAi(
     model: config.model,
     messages: toOpenAiMessages(request.messages),
     stream: true,
+    stream_options: { include_usage: true },
     max_tokens: MAX_OUTPUT_TOKENS,
     temperature: TEMPERATURE,
   }
@@ -356,15 +415,32 @@ async function* streamOpenAi(
     body.tool_choice = 'auto'
   }
 
-  const response = await openStream(openAiEndpoint(config.baseUrl), {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'authorization': `Bearer ${config.apiKey}`,
-      'accept': 'text/event-stream',
-    },
-    body: JSON.stringify(body),
-  }, request, timer)
+  const headers = {
+    'content-type': 'application/json',
+    'authorization': `Bearer ${config.apiKey}`,
+    'accept': 'text/event-stream',
+  }
+  let response: Response
+  try {
+    response = await openStream(openAiEndpoint(config.baseUrl), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    }, request, timer)
+  }
+  catch (cause) {
+    if (!(cause instanceof DomainError)
+      || cause.apiName !== 'AI_UPSTREAM_ERROR'
+      || cause.details.reason !== 'stream-options-unsupported') {
+      throw cause
+    }
+    delete body.stream_options
+    response = await openStream(openAiEndpoint(config.baseUrl), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    }, request, timer)
+  }
 
   for await (const payload of readSsePayloads(response, request, timer)) {
     if (payload === '[DONE]')
@@ -372,6 +448,9 @@ async function* streamOpenAi(
     const chunk = parseJsonObject(payload)
     if (!chunk)
       continue
+    const usage = parseOpenAiUsage(chunk.usage)
+    if (usage)
+      yield { type: 'usage', usage }
     const choices = Array.isArray(chunk.choices)
       ? chunk.choices
       : []
@@ -430,6 +509,12 @@ function parseAnthropicToolInput(raw: string): Record<string, unknown> {
   }
 }
 
+function markCacheBreakpoint(blocks: Record<string, unknown>[]): void {
+  const last = blocks[blocks.length - 1]
+  if (last)
+    last.cache_control = { type: 'ephemeral' }
+}
+
 function toAnthropicMessages(messages: AiChatMessage[]): AnthropicConversationEntry[] {
   const conversation: AnthropicConversationEntry[] = []
   function pushBlocks(role: 'user' | 'assistant', blocks: Record<string, unknown>[]): void {
@@ -451,12 +536,15 @@ function toAnthropicMessages(messages: AiChatMessage[]): AnthropicConversationEn
     if (message.role === 'system')
       continue
     if (message.role === 'user') {
-      pushBlocks('user', [
+      const blocks: Record<string, unknown>[] = [
         {
           type: 'text',
           text: message.content,
         },
-      ])
+      ]
+      if (message.cacheBreakpoint)
+        markCacheBreakpoint(blocks)
+      pushBlocks('user', blocks)
       continue
     }
     if (message.role === 'assistant') {
@@ -471,6 +559,8 @@ function toAnthropicMessages(messages: AiChatMessage[]): AnthropicConversationEn
           input: parseAnthropicToolInput(call.arguments),
         })
       }
+      if (message.cacheBreakpoint)
+        markCacheBreakpoint(blocks)
       pushBlocks('assistant', blocks)
       continue
     }
@@ -487,12 +577,30 @@ function toAnthropicMessages(messages: AiChatMessage[]): AnthropicConversationEn
   return conversation
 }
 
+function buildAnthropicSystem(messages: AiChatMessage[]): Record<string, unknown>[] {
+  const blocks: Record<string, unknown>[] = []
+  for (const message of messages) {
+    if (message.role !== 'system' || message.content === '')
+      continue
+    blocks.push({
+      type: 'text',
+      text: message.content,
+      ...(message.cacheBreakpoint
+        ? {
+            cache_control: { type: 'ephemeral' },
+          }
+        : {}),
+    })
+  }
+  return blocks
+}
+
 async function* streamAnthropic(
   config: AiConfigDto,
   request: AiStreamRequest,
   timer: IdleTimer,
 ): AsyncGenerator<AiStreamChunk> {
-  const system = extractSystemPrompt(request.messages)
+  const system = buildAnthropicSystem(request.messages)
   const conversation = toAnthropicMessages(request.messages)
 
   const body: Record<string, unknown> = {
@@ -502,7 +610,7 @@ async function* streamAnthropic(
     temperature: TEMPERATURE,
     messages: conversation,
   }
-  if (system)
+  if (system.length > 0)
     body.system = system
   if (request.tools && request.tools.length > 0) {
     body.tools = request.tools.map(tool => ({
@@ -523,6 +631,35 @@ async function* streamAnthropic(
     body: JSON.stringify(body),
   }, request, timer)
 
+  const usage: ScriptAiUsageDto = {}
+  const applyUsage = (value: unknown): boolean => {
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      return false
+    const record = value as Record<string, unknown>
+    let changed = false
+    const input = finiteNumber(record.input_tokens)
+    if (input !== undefined) {
+      usage.inputTokens = input
+      changed = true
+    }
+    const output = finiteNumber(record.output_tokens)
+    if (output !== undefined) {
+      usage.outputTokens = output
+      changed = true
+    }
+    const cached = finiteNumber(record.cache_read_input_tokens)
+    if (cached !== undefined) {
+      usage.cachedTokens = cached
+      changed = true
+    }
+    if (changed) {
+      const total = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) + (usage.cachedTokens ?? 0)
+      if (total > 0)
+        usage.totalTokens = total
+    }
+    return changed
+  }
+
   for await (const payload of readSsePayloads(response, request, timer)) {
     const data = parseJsonObject(payload)
     if (!data)
@@ -530,6 +667,27 @@ async function* streamAnthropic(
     const type = data.type
     if (type === 'error')
       throw new DomainError('AI_UPSTREAM_ERROR', { reason: 'stream-error' })
+
+    if (type === 'message_start') {
+      const message = data.message
+      if (message && typeof message === 'object' && !Array.isArray(message)
+        && applyUsage((message as Record<string, unknown>).usage)) {
+        yield {
+          type: 'usage',
+          usage: { ...usage },
+        }
+      }
+      continue
+    }
+    if (type === 'message_delta') {
+      if (applyUsage(data.usage)) {
+        yield {
+          type: 'usage',
+          usage: { ...usage },
+        }
+      }
+      continue
+    }
 
     if (type === 'content_block_start') {
       const block = data.content_block

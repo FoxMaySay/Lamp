@@ -138,7 +138,7 @@
         "listAriaLabel": "AI conversation",
         "slashMenuTitle": "Call a skill",
         "slashMenuHint": "↑ ↓ to choose · Enter to insert · Esc to close",
-        "composerPlaceholder": "What should AI do? Type / to call a skill",
+        "composerPlaceholder": "What should AI do? Type / to call a skill, @ to reference scenes, characters or the outline",
         "composerAriaLabel": "Message to AI",
         "composerHint": "Enter to send · Shift + Enter for a new line",
         "composerHintStreaming": "Writing · press Enter to queue the next message",
@@ -258,7 +258,38 @@
         "calledSkillsLabel": "Skills used",
         "errorSkillTooLong": "This skill expanded beyond the limit — trim its body or arguments and try again.",
         "errorSkillMissing": "That skill no longer exists or can't be called. Check Skills and try again.",
-        "skillsLoadFailed": "Couldn't load the skill list. Try again later."
+        "skillsLoadFailed": "Couldn't load the skill list. Try again later.",
+        "errorFlushFailed": "The scene hasn't saved yet — save it, then let AI write.",
+        "refMenuTitle": "Reference material",
+        "refMenuHint": "↑ ↓ to choose · Enter to insert · Esc to close",
+        "refKinds": {
+          "scene": "Scene",
+          "character": "Character",
+          "prop": "Prop",
+          "storyboard": "Storyboard",
+          "outline": "Outline"
+        },
+        "contextManifest": {
+          "trigger": "Turn context",
+          "title": "Turn context manifest",
+          "scene": "Scene",
+          "unknownScene": "No scene recorded",
+          "selection": "Selection",
+          "selectionValue": "{count} block(s)",
+          "refs": "Refs",
+          "truncatedLabel": "Trimmed",
+          "truncatedValue": "Over budget; {count} block(s) summarized or omitted",
+          "tokensTitle": "Token estimate",
+          "percent": "{percent}% of window",
+          "tokens": {
+            "system": "System prompt",
+            "memory": "Script memory",
+            "context": "Turn context",
+            "history": "History",
+            "skills": "Skill bodies",
+            "total": "Total"
+          }
+        }
       }
     }
   }

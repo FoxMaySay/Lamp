@@ -39,6 +39,7 @@ import {
   AI_CONVERSATION_TITLE_MAX_LENGTH,
   AI_RUN_ID_MAX_LENGTH,
   AI_SESSION_ID_MAX_LENGTH,
+  isScriptAiRefKind,
   isScriptBlockType,
   SCRIPT_BLOCK_TEXT_MAX_LENGTH,
   SCRIPT_SCENE_BLOCK_MAX_COUNT,
@@ -168,8 +169,10 @@ function readRefs(value: unknown): ScriptAiRef[] {
     throw new DomainError('AI_INPUT_TOO_LONG', { field: 'refs', max: AI_CHAT_REFS_MAX })
   return value.map((item) => {
     const record = asRecord(item, 'refs')
+    if (!isScriptAiRefKind(record.kind))
+      throw new DomainError('INVALID_AI_INPUT', { field: 'refs.kind' })
     return {
-      kind: readText(record.kind, 'refs.kind', 32),
+      kind: record.kind,
       id: readId(record.id, 'refs.id', 100),
     }
   })
@@ -178,8 +181,9 @@ function readRefs(value: unknown): ScriptAiRef[] {
 export function parseAiChatSendInput(payload: unknown): AiChatSendInput {
   const record = asRecord(payload, 'body')
   const skillRefs = readSkills(record.skillRefs)
+  const refs = readRefs(record.refs)
   const text = readText(record.text, 'text', AI_CHAT_MESSAGE_MAX_LENGTH, true)
-  if (text.trim() === '' && skillRefs.length === 0)
+  if (text.trim() === '' && skillRefs.length === 0 && refs.length === 0)
     throw new DomainError('INVALID_AI_INPUT', { field: 'text' })
   const conversationId = readOptionalId(record.conversationId, 'conversationId')
   return {
@@ -191,7 +195,7 @@ export function parseAiChatSendInput(payload: unknown): AiChatSendInput {
     text: text.trim(),
     skillRefs,
     selectionBlockIds: readSelection(record.selectionBlockIds),
-    refs: readRefs(record.refs),
+    refs,
   }
 }
 

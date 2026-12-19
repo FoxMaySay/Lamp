@@ -10,7 +10,7 @@
 
 import type { AiSkill } from '@renderer/composables/useScriptAiSkills'
 import type { ScriptAiBridge } from '@renderer/types/script-ai'
-import type { AiChatSkillRef } from '@shared/types'
+import type { AiChatSkillRef, ScriptAiRef } from '@shared/types'
 import AiComposer from '@renderer/components/ai/AiComposer.vue'
 import AiConversationDialog from '@renderer/components/ai/AiConversationDialog.vue'
 import AiMessageBubble from '@renderer/components/ai/AiMessageBubble.vue'
@@ -120,7 +120,7 @@ watch(() => activeConversation.value?.id, async () => {
   scrollToLatest()
 })
 
-async function handleSend(payload: { text: string, skills: AiChatSkillRef[] }): Promise<void> {
+async function handleSend(payload: { text: string, skills: AiChatSkillRef[], refs: ScriptAiRef[] }): Promise<void> {
   const result = await send(payload)
   if (result.ok) {
     composer.value?.clear()
@@ -159,6 +159,13 @@ async function handleSend(payload: { text: string, skills: AiChatSkillRef[] }): 
     toast.show({
       tone: 'error',
       title: t('script.editor.ai.errorSkillMissing'),
+    })
+    return
+  }
+  if (result.reason === 'flush-failed') {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.errorFlushFailed'),
     })
     return
   }
@@ -357,6 +364,7 @@ function handleCreateConversation(): void {
 
     <AiComposer
       ref="composer"
+      :script-id="props.scriptId"
       :streaming="streaming"
       :queued="queued"
       @send="handleSend"

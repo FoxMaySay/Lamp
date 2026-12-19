@@ -23,6 +23,7 @@ import type {
   ScriptAiConversationDto,
   ScriptAiEditDto,
   ScriptAiEditResultDto,
+  ScriptAiReferenceCandidate,
 } from '@shared/types'
 import { call } from '@renderer/lib/api'
 
@@ -41,6 +42,10 @@ export function createScriptAiClient() {
         call(window.api.ai.sessions.remove(conversationId)),
       importLegacy: (input: AiSessionsImportLegacyInput): Promise<ScriptAiConversationDto[]> =>
         call(window.api.ai.sessions.importLegacy(input)),
+    },
+    context: {
+      references: (scriptId: string): Promise<ScriptAiReferenceCandidate[]> =>
+        call(window.api.ai.context.references(scriptId)),
     },
     chat: {
       send: (input: AiChatSendInput): Promise<AiChatSendResult> =>

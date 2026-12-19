@@ -10,6 +10,7 @@ import type {
   AiLegacyConversationInput,
   ScriptAiCalledSkill,
   ScriptAiContextDto,
+  ScriptAiContextTokensDto,
   ScriptAiConversationDto,
   ScriptAiEditStatus,
   ScriptAiMessageDto,
@@ -25,6 +26,7 @@ import type {
   ScriptSceneHeadingParts,
 } from '@shared/types'
 import type { DatabaseSync } from 'node:sqlite'
+import { isScriptAiRefKind } from '@shared/types'
 import { nowIso } from '@shared/utils/date'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
@@ -104,12 +106,50 @@ function parseRefs(value: unknown): ScriptAiRef[] | undefined {
     return undefined
   const refs: ScriptAiRef[] = []
   for (const item of value) {
-    if (!isRecord(item) || typeof item.kind !== 'string' || typeof item.id !== 'string')
+    if (!isRecord(item) || !isScriptAiRefKind(item.kind) || typeof item.id !== 'string')
       continue
-    refs.push({ kind: item.kind, id: item.id })
+    refs.push({
+      kind: item.kind,
+      id: item.id,
+      ...(typeof item.label === 'string' && item.label !== ''
+        ? { label: item.label }
+        : {}),
+    })
   }
   return refs.length > 0
     ? refs
+    : undefined
+}
+
+function parseTokens(value: unknown): ScriptAiContextTokensDto | undefined {
+  if (!isRecord(value))
+    return undefined
+  const tokens: ScriptAiContextTokensDto = {
+    system: 0,
+    memory: 0,
+    context: 0,
+    history: 0,
+    skills: 0,
+    total: 0,
+    window: 0,
+  }
+  let found = false
+  for (const key of [
+    'system',
+    'memory',
+    'context',
+    'history',
+    'skills',
+    'total',
+    'window',
+  ] as const) {
+    if (typeof value[key] === 'number' && Number.isFinite(value[key])) {
+      tokens[key] = value[key]
+      found = true
+    }
+  }
+  return found
+    ? tokens
     : undefined
 }
 
@@ -120,6 +160,8 @@ function parseContext(raw: string): ScriptAiContextDto | undefined {
   const context: ScriptAiContextDto = {}
   if (typeof parsed.sceneId === 'string' || parsed.sceneId === null)
     context.sceneId = parsed.sceneId
+  if (typeof parsed.sceneTitle === 'string' && parsed.sceneTitle !== '')
+    context.sceneTitle = parsed.sceneTitle
   if (Array.isArray(parsed.selectionBlockIds))
     context.selectionBlockIds = parsed.selectionBlockIds.filter((item): item is string => typeof item === 'string')
   if (typeof parsed.baseRevision === 'string')
@@ -127,6 +169,13 @@ function parseContext(raw: string): ScriptAiContextDto | undefined {
   const refs = parseRefs(parsed.refs)
   if (refs)
     context.refs = refs
+  if (parsed.truncated === true)
+    context.truncated = true
+  if (typeof parsed.omittedBlocks === 'number' && Number.isFinite(parsed.omittedBlocks) && parsed.omittedBlocks > 0)
+    context.omittedBlocks = parsed.omittedBlocks
+  const tokens = parseTokens(parsed.tokens)
+  if (tokens)
+    context.tokens = tokens
   if (typeof parsed.continuedFrom === 'string' && parsed.continuedFrom !== '')
     context.continuedFrom = parsed.continuedFrom
   if (Array.isArray(parsed.calledSkills)) {

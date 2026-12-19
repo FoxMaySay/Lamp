@@ -19,6 +19,7 @@ import type {
   SavePdfPayload,
   SaveTextPayload,
   ScriptAiConversationDto,
+  ScriptAiReferenceCandidate,
   ScriptCharacterCreateInput,
   ScriptCreateInput,
   ScriptExportInput,
@@ -38,6 +39,7 @@ import type { AiRunner } from './services/ai-runner'
 import { app, ipcMain, shell } from 'electron'
 import { savePdf, saveText } from './files'
 import { getAiConfig, saveAiConfig } from './services/ai-config'
+import { listAiReferences } from './services/ai-context'
 import { applyScriptAiEdit, discardScriptAiEdit, revertScriptAiEdit } from './services/ai-edits'
 import {
   parseAiChatAttachInput,
@@ -226,6 +228,8 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
     return runner.importLegacy(parsed.scriptId, parsed.conversations)
   })
 
+  handle<ScriptAiReferenceCandidate[]>('ai-context:references', scriptId =>
+    listAiReferences(store, requiredId(scriptId, 'scriptId')))
   handle<AiChatSendResult>('ai-chat:send', payload => runner.send(parseAiChatSendInput(payload)))
   handle<AiChatQueueResult>('ai-chat:queue', payload => runner.queue(parseAiChatQueueInput(payload)))
   handle<null>('ai-chat:cancel-queued', async (payload) => {

@@ -72,16 +72,52 @@ export interface ScriptAiCalledSkill {
   label: string
 }
 
+export const AI_REF_KINDS = [
+  'scene',
+  'character',
+  'prop',
+  'storyboard',
+  'outline',
+] as const
+
+export type ScriptAiRefKind = (typeof AI_REF_KINDS)[number]
+
+export function isScriptAiRefKind(value: unknown): value is ScriptAiRefKind {
+  return typeof value === 'string' && (AI_REF_KINDS as readonly string[]).includes(value)
+}
+
 export interface ScriptAiRef {
-  kind: string
+  kind: ScriptAiRefKind
   id: string
+  label?: string
+}
+
+export interface ScriptAiReferenceCandidate {
+  kind: ScriptAiRefKind
+  id: string
+  label: string
+  hint?: string
+}
+
+export interface ScriptAiContextTokensDto {
+  system: number
+  memory: number
+  context: number
+  history: number
+  skills: number
+  total: number
+  window: number
 }
 
 export interface ScriptAiContextDto {
   sceneId?: string | null
+  sceneTitle?: string
   selectionBlockIds?: string[]
   baseRevision?: string
   refs?: ScriptAiRef[]
+  truncated?: boolean
+  omittedBlocks?: number
+  tokens?: ScriptAiContextTokensDto
   continuedFrom?: string
   calledSkills?: ScriptAiCalledSkill[]
 }
@@ -160,6 +196,7 @@ export interface AiChatSnapshot {
   errorName?: string
   proposal?: ScriptAiProposalDto
   usage?: ScriptAiUsageDto
+  context?: ScriptAiContextDto
   calledSkills?: ScriptAiCalledSkill[]
 }
 

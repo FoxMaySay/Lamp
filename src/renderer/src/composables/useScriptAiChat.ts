@@ -26,6 +26,7 @@ import type {
   ScriptAiConversationDto,
   ScriptAiMessageDto,
   ScriptAiProposalDto,
+  ScriptAiRef,
 } from '@shared/types'
 import { scriptAiErrorKeyByName, scriptAiErrorName, subscribeAiChatEvents } from '@renderer/utils/ai-chat-transport'
 import { createScriptAiClient } from '@renderer/utils/script-ai-api'
@@ -114,6 +115,8 @@ function applySnapshotFields(message: ScriptAiMessage, snapshot: AiChatSnapshot)
   message.errorKey = snapshot.errorName
     ? scriptAiErrorKeyByName(snapshot.errorName)
     : undefined
+  if (snapshot.context)
+    message.context = { ...snapshot.context }
   if (snapshot.calledSkills && snapshot.calledSkills.length > 0) {
     message.context = {
       ...(message.context ?? {}),
@@ -449,6 +452,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
   async function startTurnFromSnapshots(
     text: string,
     skills: AiChatSkillRef[],
+    refs: ScriptAiRef[],
     context: { sceneId: string, selectionBlockIds: string[] },
   ): Promise<ScriptAiSendResult> {
     sending.value = true
@@ -462,7 +466,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
         text,
         skillRefs: skills,
         selectionBlockIds: [...context.selectionBlockIds],
-        refs: [],
+        refs,
       })
       if (activeId.value !== result.conversationId) {
         activeId.value = result.conversationId
@@ -483,7 +487,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     }
   }
 
-  async function send(payload: { text: string, skills: AiChatSkillRef[] }): Promise<ScriptAiSendResult> {
+  async function send(payload: { text: string, skills: AiChatSkillRef[], refs: ScriptAiRef[] }): Promise<ScriptAiSendResult> {
     const text = payload.text.trim()
     const skills = payload.skills.map(skill => ({
       id: skill.id,
@@ -491,9 +495,16 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
         ? { args: skill.args }
         : {}),
     }))
-    if (text === '' && skills.length === 0)
+    const refs = payload.refs.map(ref => ({ kind: ref.kind, id: ref.id }))
+    if (text === '' && skills.length === 0 && refs.length === 0)
       return { ok: false, reason: 'empty' }
 
+    try {
+      await bridge.flush()
+    }
+    catch {
+      return { ok: false, reason: 'flush-failed' }
+    }
     const context = bridge.readContext()
     if (!context)
       return { ok: false, reason: 'no-editor' }
@@ -512,7 +523,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
           text,
           skillRefs: skills,
           selectionBlockIds: [...context.selectionBlockIds],
-          refs: [],
+          refs,
         })
         await refreshConversation(conversation.id)
         return { ok: true, queued: true }
@@ -525,7 +536,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       }
     }
 
-    return startTurnFromSnapshots(text, skills, { sceneId: context.sceneId, selectionBlockIds: context.selectionBlockIds })
+    return startTurnFromSnapshots(text, skills, refs, { sceneId: context.sceneId, selectionBlockIds: context.selectionBlockIds })
   }
 
   async function cancelQueued(messageId: string): Promise<boolean> {
@@ -548,6 +559,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       return false
     sending.value = true
     try {
+      await bridge.flush()
       const result = await client.chat.drainQueue({ conversationId: conversation.id })
       await refreshConversation(conversation.id)
       if (result.runId)

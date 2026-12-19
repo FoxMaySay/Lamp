@@ -28,6 +28,7 @@ import type {
   ScriptAiConversationDto,
   ScriptAiEditDto,
   ScriptAiEditResultDto,
+  ScriptAiReferenceCandidate,
   ScriptCharacterDto,
   ScriptCharacterRosterEntry,
   ScriptDetailDto,
@@ -143,6 +144,9 @@ const api: ElectronApi = {
       remove: (conversationId: string) => invoke<null>('ai-sessions:delete', conversationId),
       importLegacy: (input: AiSessionsImportLegacyInput) =>
         invoke<ScriptAiConversationDto[]>('ai-sessions:import-legacy', input),
+    },
+    context: {
+      references: (scriptId: string) => invoke<ScriptAiReferenceCandidate[]>('ai-context:references', scriptId),
     },
     chat: {
       send: input => invoke<AiChatSendResult>('ai-chat:send', input),
