@@ -138,7 +138,7 @@
         "listAriaLabel": "AI conversation",
         "slashMenuTitle": "Call a skill",
         "slashMenuHint": "↑ ↓ to choose · Enter to insert · Esc to close",
-        "composerPlaceholder": "What should AI do? Type / to call a skill, @ to reference scenes, characters or the outline",
+        "composerPlaceholder": "What should AI do? Type / to call a skill, {'@'} to reference scenes, characters or the outline",
         "composerAriaLabel": "Message to AI",
         "composerHint": "Enter to send · Shift + Enter for a new line",
         "composerHintStreaming": "Writing · press Enter to queue the next message",
@@ -159,12 +159,12 @@
         "copyFailed": "Couldn't copy. Select the text by hand.",
         "errorMessage": "Generation was interrupted. Try again.",
         "errorNoEditor": "The editor isn't ready yet. Try again in a moment.",
-        "errorNoScene": "This scene hasn't saved yet — save it, then let AI write.",
-        "errorNotConfigured": "The AI endpoint isn't configured yet. Set the provider, request URL, model and key in Settings.",
-        "errorRateLimited": "Too many requests. Try again in a minute.",
+        "errorNoScene": "This scene hasn't been saved yet — write and save it first, then let AI write.",
+        "errorNotConfigured": "The AI endpoint isn't configured yet. Go to Settings → AI endpoint and fill in the provider, request URL, model and API key.",
+        "errorRateLimited": "Too many requests or quota exceeded. Try again later.",
         "errorTimeout": "Generation timed out. Try again.",
         "errorUpstream": "The AI service is unavailable right now. Check the endpoint settings and try again.",
-        "errorTooLong": "The input is too long and compaction could not fit it — trim the text and try again.",
+        "errorTooLong": "The input is too long. Shorten it and try again.",
         "errorContextOverflow": "The context exceeds the model window even after compaction — trim this scene or start a new conversation.",
         "errorCompactionFailed": "Couldn't compact the context. The conversation history is untouched; try again later.",
         "compacting": "Compacting context…",
@@ -180,7 +180,6 @@
         },
         "usage": {
           "title": "Current context usage and cache hit rate",
-          "label": "Context",
           "percent": "{percent}%",
           "tokens": "{used} / {window}",
           "cache": "cache {percent}%"
@@ -202,7 +201,9 @@
           "applyFailed": "Couldn't write to the scene. Try again.",
           "appliedToast": "Written to the scene. You can undo it.",
           "undoToast": "That write was undone.",
-          "undoFailed": "The scene has newer edits, so this write can't be undone."
+          "undoFailed": "The scene has newer edits, so this write can't be undone.",
+          "undoError": "Couldn't undo the write. Try again in a moment.",
+          "wrongSceneUndo": "This suggestion was written for another scene — switch back to it to undo."
         },
         "skillsDialog": {
           "listTitle": "Skills",
@@ -270,11 +271,13 @@
           "exposedHint": "When on, this skill appears in the model catalog and the model can load its body with invoke_skill when needed.",
           "exposedUserHint": "Author-only skills stay out of the model catalog and are never loaded by the model.",
           "exposedModelHint": "Model-only skills must be exposed: the catalog lists only handle, name and description, and the body loads on demand.",
-          "coreLocked": "Core skills ship with the app, so their body and name can't be edited; adjust invocation, argument hint and AI exposure here."
+          "coreLocked": "Core skills ship with the app, so their body and name can't be edited; adjust invocation, argument hint and AI exposure here.",
+          "pinFailed": "Couldn't update pinning. Try again in a moment.",
+          "deleteFailed": "Couldn't delete. Try again in a moment."
         },
         "interrupted": "Generation was interrupted. Kept {count} characters.",
-        "errorBusy": "The previous reply is still generating. Wait or stop it first.",
-        "errorSessionMissing": "This conversation no longer exists. Refresh the history.",
+        "errorBusy": "This conversation is generating or compacting. Wait or stop it first.",
+        "errorSessionMissing": "This conversation or message no longer exists. Refresh the history.",
         "calledSkillsLabel": "Skills used",
         "errorSkillTooLong": "This skill expanded beyond the limit — trim its body or arguments and try again.",
         "errorSkillMissing": "That skill no longer exists or can't be called. Check Skills and try again.",
@@ -309,7 +312,11 @@
             "skills": "Skill bodies",
             "total": "Total"
           }
-        }
+        },
+        "configureAi": "Configure AI endpoint",
+        "errorSceneMissing": "This scene was deleted. Switch to another scene or create one, then try again.",
+        "errorRequestInvalid": "This request can't be completed right now. Refresh the conversation and try again.",
+        "errorQueueRemoveFailed": "Couldn't remove the queued message. Try again."
       }
     }
   }

@@ -74,6 +74,14 @@ export interface ScriptOutlineRecord {
   updatedAt: string
 }
 
+export interface NoteRecord {
+  id: string
+  content: string
+  height: number
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ScriptRecord {
   id: string
   name: string
@@ -142,6 +150,7 @@ export interface StoreFile {
   preferences: Record<string, string>
   skills: SkillRecord[]
   aiEdits: ScriptAiEditRecord[]
+  notes: NoteRecord[]
 }
 
 export function sha256Hex(value: string): string {
@@ -685,6 +694,18 @@ function readGraph(db: DatabaseSync): StoreFile {
     decidedAt: nullableText(row, 'decided_at'),
   }))
 
+  const notes: NoteRecord[] = db.prepare(`
+    SELECT id, content, height, created_at, updated_at
+    FROM notes
+    ORDER BY created_at DESC, id DESC
+  `).all().map(row => ({
+    id: text(row, 'id'),
+    content: text(row, 'content'),
+    height: integer(row, 'height'),
+    createdAt: text(row, 'created_at'),
+    updatedAt: text(row, 'updated_at'),
+  }))
+
   return {
     version: 1,
     scripts: [
@@ -694,6 +715,7 @@ function readGraph(db: DatabaseSync): StoreFile {
     preferences,
     skills,
     aiEdits,
+    notes,
   }
 }
 
@@ -710,6 +732,7 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       DELETE FROM skills;
       DELETE FROM app_profile;
       DELETE FROM app_preferences;
+      DELETE FROM notes;
     `)
     if (state.scripts.length === 0) {
       db.exec('DELETE FROM scripts')
@@ -892,6 +915,19 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         skill.scope,
         skill.createdAt,
         skill.updatedAt,
+      )
+    }
+    const insertNote = db.prepare(`
+      INSERT INTO notes (id, content, height, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+    `)
+    for (const note of state.notes) {
+      insertNote.run(
+        note.id,
+        note.content,
+        note.height,
+        note.createdAt,
+        note.updatedAt,
       )
     }
     db.exec('COMMIT')

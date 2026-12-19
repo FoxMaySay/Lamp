@@ -9,14 +9,16 @@
  */
 
 import type { AiSkill } from '@renderer/composables/useScriptAiSkills'
-import type { ScriptAiBridge, ScriptAiCompaction } from '@renderer/types/script-ai'
+import type { ScriptAiBridge, ScriptAiCompaction, ScriptAiSendFailure } from '@renderer/types/script-ai'
 import type { AiChatSkillRef, ScriptAiRef } from '@shared/types'
 import AiCompactionDivider from '@renderer/components/ai/AiCompactionDivider.vue'
 import AiComposer from '@renderer/components/ai/AiComposer.vue'
 import AiConversationDialog from '@renderer/components/ai/AiConversationDialog.vue'
 import AiMessageBubble from '@renderer/components/ai/AiMessageBubble.vue'
 import AiSkillsDialog from '@renderer/components/ai/AiSkillsDialog.vue'
+import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
+import { useAiConfig } from '@renderer/composables/useAiConfig'
 import { useScriptAiChat } from '@renderer/composables/useScriptAiChat'
 import { useScriptAiSkills } from '@renderer/composables/useScriptAiSkills'
 import { useToast } from '@renderer/composables/useToast'
@@ -24,6 +26,7 @@ import { formatCompactTokens } from '@renderer/lib/format'
 import { History, Loader2, Plus, Sparkles, WandSparkles } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
 const props = defineProps<{
   scriptId: string
@@ -31,8 +34,10 @@ const props = defineProps<{
 }>()
 
 const { pinnedSkills, refresh: refreshSkills } = useScriptAiSkills()
+const { config: aiConfig, loading: aiConfigLoading, loadFailed: aiConfigLoadFailed, load: loadAiConfig } = useAiConfig()
 const { t } = useI18n()
 const toast = useToast()
+const router = useRouter()
 
 onMounted(() => {
   void refreshSkills().catch(() => {
@@ -41,6 +46,14 @@ onMounted(() => {
       title: t('script.editor.ai.skillsLoadFailed'),
     })
   })
+  void loadAiConfig()
+})
+
+const aiNotConfigured = computed(() => {
+  const current = aiConfig.value
+  if (!current || aiConfigLoading.value || aiConfigLoadFailed.value)
+    return false
+  return !current.baseUrl.trim() || !current.apiKey.trim() || !current.model.trim()
 })
 
 const {
@@ -124,6 +137,8 @@ const contextUsage = computed(() => {
   }
 })
 
+const hasUsageRow = computed(() => Boolean(contextUsage.value && messages.value.length > 0))
+
 const tailSignature = computed(() => {
   const last = messages.value.at(-1)
   return [
@@ -160,6 +175,38 @@ watch(() => activeConversation.value?.id, async () => {
   scrollToLatest()
 })
 
+const SEND_FAILURE_KEYS: Record<ScriptAiSendFailure, string> = {
+  'empty': 'script.editor.ai.errorMessage',
+  'busy': 'script.editor.ai.errorBusy',
+  'no-editor': 'script.editor.ai.errorNoEditor',
+  'no-scene': 'script.editor.ai.errorNoScene',
+  'scene-missing': 'script.editor.ai.errorSceneMissing',
+  'not-configured': 'script.editor.ai.errorNotConfigured',
+  'too-long': 'script.editor.ai.errorTooLong',
+  'session-missing': 'script.editor.ai.errorSessionMissing',
+  'invalid': 'script.editor.ai.errorRequestInvalid',
+  'skill-too-long': 'script.editor.ai.errorSkillTooLong',
+  'skill-missing': 'script.editor.ai.errorSkillMissing',
+  'flush-failed': 'script.editor.ai.errorFlushFailed',
+  'failed': 'script.editor.ai.errorMessage',
+}
+
+function showSendFailure(reason: ScriptAiSendFailure): void {
+  if (reason === 'not-configured')
+    void loadAiConfig()
+  toast.show({
+    tone: 'error',
+    title: t(SEND_FAILURE_KEYS[reason]),
+  })
+}
+
+function goConfigureAi(): void {
+  void router.push({
+    name: 'settings',
+    query: { section: 'ai' },
+  })
+}
+
 async function handleCompact(instructions: string): Promise<void> {
   const result = await compact(instructions)
   if (result.ok) {
@@ -172,11 +219,22 @@ async function handleCompact(instructions: string): Promise<void> {
     })
     return
   }
+  if (result.reason === 'not-configured')
+    void loadAiConfig()
+  if (result.reason === 'empty') {
+    toast.show({
+      tone: 'info',
+      title: t('script.editor.ai.compactNothing'),
+    })
+    return
+  }
   toast.show({
     tone: 'error',
     title: result.reason === 'busy'
       ? t('script.editor.ai.compactBusy')
-      : t('script.editor.ai.compactFailed'),
+      : result.reason === 'not-configured'
+        ? t('script.editor.ai.errorNotConfigured')
+        : t('script.editor.ai.compactFailed'),
   })
 }
 
@@ -193,88 +251,32 @@ async function handleSend(payload: { text: string, skills: AiChatSkillRef[], ref
     stickToBottom = true
     return
   }
-  if (result.reason === 'no-scene') {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorNoScene'),
-    })
-    return
-  }
-  if (result.reason === 'no-editor') {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorNoEditor'),
-    })
-    return
-  }
-  if (result.reason === 'busy') {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorBusy'),
-    })
-    return
-  }
-  if (result.reason === 'skill-too-long') {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorSkillTooLong'),
-    })
-    return
-  }
-  if (result.reason === 'skill-missing') {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorSkillMissing'),
-    })
-    return
-  }
-  if (result.reason === 'flush-failed') {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorFlushFailed'),
-    })
-    return
-  }
-  if (result.reason === 'failed') {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorMessage'),
-    })
-  }
+  showSendFailure(result.reason)
 }
 
 async function handleRetry(messageId: string): Promise<void> {
-  if (!await retry(messageId, 'regenerate')) {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorMessage'),
-    })
-  }
+  const result = await retry(messageId, 'regenerate')
+  if (!result.ok)
+    showSendFailure(result.reason)
 }
 
 async function handleContinue(messageId: string): Promise<void> {
-  if (!await retry(messageId, 'continue')) {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorMessage'),
-    })
-  }
+  const result = await retry(messageId, 'continue')
+  if (!result.ok)
+    showSendFailure(result.reason)
 }
 
 async function handleSendQueued(): Promise<void> {
-  if (!await sendQueued()) {
-    toast.show({
-      tone: 'error',
-      title: t('script.editor.ai.errorMessage'),
-    })
-  }
+  const result = await sendQueued()
+  if (!result.ok)
+    showSendFailure(result.reason)
 }
 
 async function handleCancelQueued(messageId: string): Promise<void> {
   if (!await cancelQueued(messageId)) {
     toast.show({
       tone: 'error',
-      title: t('script.editor.ai.errorMessage'),
+      title: t('script.editor.ai.errorQueueRemoveFailed'),
     })
   }
 }
@@ -288,7 +290,7 @@ async function handleApply(messageId: string): Promise<void> {
     })
     return
   }
-  if (outcome.reason === 'stale' || outcome.reason === 'busy')
+  if (outcome.reason === 'stale' || outcome.reason === 'busy' || outcome.reason === 'empty')
     return
   if (outcome.reason === 'wrong-scene') {
     toast.show({
@@ -304,15 +306,29 @@ async function handleApply(messageId: string): Promise<void> {
 }
 
 async function handleUndo(messageId: string): Promise<void> {
-  toast.show(await undoProposal(messageId)
-    ? {
-        tone: 'success',
-        title: t('script.editor.ai.proposal.undoToast'),
-      }
-    : {
-        tone: 'error',
-        title: t('script.editor.ai.proposal.undoFailed'),
-      })
+  const outcome = await undoProposal(messageId)
+  if (outcome.ok) {
+    toast.show({
+      tone: 'success',
+      title: t('script.editor.ai.proposal.undoToast'),
+    })
+    return
+  }
+  if (outcome.reason === 'busy' || outcome.reason === 'empty')
+    return
+  if (outcome.reason === 'wrong-scene') {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.proposal.wrongSceneUndo'),
+    })
+    return
+  }
+  toast.show({
+    tone: 'error',
+    title: outcome.reason === 'stale'
+      ? t('script.editor.ai.proposal.undoFailed')
+      : t('script.editor.ai.proposal.undoError'),
+  })
 }
 
 function handleCreateConversation(): void {
@@ -441,11 +457,10 @@ function handleCreateConversation(): void {
     </div>
 
     <div
-      v-if="contextUsage && messages.length > 0"
-      class="flex shrink-0 items-center gap-2 border-t border-line px-4 py-1.5 text-[11.5px] text-muted"
+      v-if="hasUsageRow && contextUsage"
+      class="flex shrink-0 items-center gap-2 border-t border-line px-4 pt-1.5 pb-0 text-[11.5px] text-muted"
       :title="$t('script.editor.ai.usage.title')"
     >
-      <span class="shrink-0">{{ $t('script.editor.ai.usage.label') }}</span>
       <span class="h-1 min-w-16 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
         <span
           class="block h-full rounded-full transition-[width] duration-300"
@@ -464,11 +479,24 @@ function handleCreateConversation(): void {
       </span>
     </div>
 
+    <Alert
+      v-if="aiNotConfigured"
+      tone="warning"
+      inline
+      class="mx-4 mb-2 shrink-0"
+      :message="$t('script.editor.ai.errorNotConfigured')"
+    >
+      <Button variant="ghost" size="sm" class="mt-1 h-7 px-2 text-[12px]" @click="goConfigureAi">
+        {{ $t('script.editor.ai.configureAi') }}
+      </Button>
+    </Alert>
+
     <AiComposer
       ref="composer"
       :script-id="props.scriptId"
       :streaming="streaming"
       :queued="queued"
+      :seamless="hasUsageRow"
       @send="handleSend"
       @stop="stop"
       @remove-queued="handleCancelQueued"

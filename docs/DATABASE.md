@@ -9,9 +9,9 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 5`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 6`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
-| 数据模型 | 14 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`script_ai_conversations` 归属剧本，`script_ai_messages` / `script_ai_runs` / `script_ai_compactions` 归属会话；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
+| 数据模型 | 15 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`script_ai_conversations` 归属剧本，`script_ai_messages` / `script_ai_runs` / `script_ai_compactions` 归属会话；`notes` 为独立的灵感便签；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
 ### 1.1 文件位置（跨平台）
 
@@ -50,7 +50,7 @@ scripts (1)
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 启用外键约束与级联删除 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `5` | 记录 Schema 版本 |
+| `user_version` | `6` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -321,6 +321,20 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 
 说明：同一对话可有多条检查点，按 `created_at` 升序取最新一条作为当前生效检查点；再次压缩为增量更新，请求中带上上一份摘要与检查点之后的新消息。原始消息不删除，仅在被摘要覆盖后不再发给模型；渲染层按 `through_message_id` 在对应消息后插入可展开的压缩分隔线。`summary` 或 `instructions` 为空字符串以外的特殊语义由应用层处理（`/compact` 的附加要求存入 `instructions`）。检查点生效后，被摘要范围内作者挂载的技能正文与模型加载过的技能句柄会在构建上下文时按单技能/总量预算重新注入。
 
+### 2.16 `notes`（灵感便签）
+
+独立于剧本的便签表，按 `created_at` 倒序读取（最新在前）。
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 便签 ID（UUIDv7） |
+| `content` | TEXT | 否 | `''` | `NOT NULL` | 便签原文，可为空（Markdown 或纯文本），应用层上限 10000 字符（`NOTE_CONTENT_MAX_LENGTH`） |
+| `height` | INTEGER | 否 | `200` | `NOT NULL`，`CHECK (height > 0)` | 卡片高度（像素），应用层限制在 120–720（`NOTE_HEIGHT_MIN` / `NOTE_HEIGHT_MAX`） |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+
+索引：主键 `id`。列数偏好（2/3/4 列）属于纯渲染层偏好，保存在 `localStorage` 的 `lamp:inspiration-columns`。
+
 ## 3. 枚举与取值
 
 ### 3.1 枚举值
@@ -403,6 +417,13 @@ CREATE INDEX IF NOT EXISTS idx_script_storyboards_scene ON script_storyboards(sc
 CREATE TABLE IF NOT EXISTS app_preferences (
   key TEXT PRIMARY KEY NOT NULL,
   value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT PRIMARY KEY NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  height INTEGER NOT NULL DEFAULT 200 CHECK (height > 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS app_profile (
   id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
@@ -507,9 +528,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
   ON skills(lower(handle)) WHERE handle IS NOT NULL;
 ```
 
-### 3.3 v5 迁移
+### 3.3 v5 / v6 迁移
 
-低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 5。
+低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 6。v6 仅新增 `notes` 表，由 `SCHEMA_SQL` 的 `CREATE TABLE IF NOT EXISTS` 在打开时自动补建，无需额外列迁移。
 
 ## 4. 读写与持久化策略
 
@@ -547,7 +568,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 5） |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 6） |
 | `scripts[]` | `scripts` |
 | `scripts[].outline` | `script_outlines`（1:1，可无记录） |
 | `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |
@@ -558,4 +579,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 | `profile` | `app_profile`（单行 `id = 1`，无记录时为 `null`） |
 | `preferences` | `app_preferences`（键值对） |
 | `skills[]` | `skills`（含句柄与 AI 暴露/置顶/参数提示/触发方式列；读写走同一全图重写） |
+| `notes[]` | `notes`（灵感便签，随全图重写） |
 | （不在 `StoreFile` 中） | `script_ai_conversations` / `script_ai_messages` / `script_ai_runs` / `script_ai_compactions`，由 `AiSessionStore` 直接读写 |

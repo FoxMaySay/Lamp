@@ -23,6 +23,8 @@ const ERROR_KEYS: Record<string, string> = {
   AI_CHAT_BUSY: 'script.editor.ai.errorBusy',
   SCRIPT_AI_EDIT_STALE: 'script.editor.ai.proposal.stale',
   SCRIPT_AI_SELECTION_REQUIRED: 'script.editor.ai.proposal.selectionRequired',
+  SCRIPT_SCENE_NOT_FOUND: 'script.editor.ai.errorSceneMissing',
+  INVALID_AI_INPUT: 'script.editor.ai.errorRequestInvalid',
 }
 
 export function scriptAiErrorName(error: unknown): string | undefined {

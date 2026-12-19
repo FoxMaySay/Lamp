@@ -22,6 +22,9 @@ import type {
   AppInfo,
   AppLocale,
   ElectronApi,
+  NoteCreateInput,
+  NoteDto,
+  NoteUpdateInput,
   ProfileUpdateInput,
   SavedFile,
   SavePdfPayload,
@@ -113,6 +116,13 @@ const api: ElectronApi = {
   files: {
     saveText: (payload: SaveTextPayload) => invoke<SavedFile>('files:save-text', payload),
     savePdf: (payload: SavePdfPayload) => invoke<SavedFile>('files:save-pdf', payload),
+  },
+
+  notes: {
+    list: () => invoke<NoteDto[]>('notes:list'),
+    create: (input: NoteCreateInput) => invoke<NoteDto>('notes:create', input),
+    update: (noteId: string, input: NoteUpdateInput) => invoke<NoteDto>('notes:update', noteId, input),
+    remove: (noteId: string) => invoke<null>('notes:delete', noteId),
   },
 
   profile: {

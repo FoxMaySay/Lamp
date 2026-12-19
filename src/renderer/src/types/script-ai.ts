@@ -71,15 +71,19 @@ export interface ScriptAiQueuedMessage {
   skills: ScriptAiSkillUse[]
 }
 
-export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene' | 'skill-too-long' | 'skill-missing' | 'flush-failed' | 'failed'
+export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene' | 'scene-missing' | 'not-configured' | 'too-long' | 'session-missing' | 'invalid' | 'skill-too-long' | 'skill-missing' | 'flush-failed' | 'failed'
 
-export type ScriptAiCompactFailure = 'empty' | 'busy' | 'failed'
+export type ScriptAiCompactFailure = 'empty' | 'busy' | 'not-configured' | 'failed'
 
 export type ScriptAiCompactResult = { ok: true, compacted: boolean } | { ok: false, reason: ScriptAiCompactFailure }
 
 export type ScriptAiApplyFailure = 'stale' | 'empty' | 'busy' | 'wrong-scene' | 'failed'
 
 export type ScriptAiApplyResult = { ok: true } | { ok: false, reason: ScriptAiApplyFailure }
+
+export type ScriptAiUndoFailure = 'empty' | 'busy' | 'wrong-scene' | 'stale' | 'failed'
+
+export type ScriptAiUndoResult = { ok: true } | { ok: false, reason: ScriptAiUndoFailure }
 
 export interface ScriptAiEditorHandle {
   flush: () => Promise<void>

@@ -138,7 +138,7 @@
         "listAriaLabel": "AI 对话",
         "slashMenuTitle": "调用 skill",
         "slashMenuHint": "↑ ↓ 选择 · Enter 插入 · Esc 关闭",
-        "composerPlaceholder": "想让 AI 做什么？打 / 调用 skill，@ 引用场次、人物、大纲",
+        "composerPlaceholder": "想让 AI 做什么？打 / 调用 skill，{'@'} 引用场次、人物、大纲",
         "composerAriaLabel": "给 AI 的消息",
         "composerHint": "Enter 发送 · Shift + Enter 换行",
         "composerHintStreaming": "生成中 · Enter 可把消息加入队列",
@@ -159,12 +159,12 @@
         "copyFailed": "复制失败，请手动选择文本。",
         "errorMessage": "这次生成中断了，请重试。",
         "errorNoEditor": "编辑器还没准备好，稍后再试。",
-        "errorNoScene": "这一场还没保存成功，保存后再让 AI 动笔。",
-        "errorNotConfigured": "AI 接口尚未配置，请到设置里填写接口类型、请求网址、模型与 Key。",
-        "errorRateLimited": "调用太频繁，等一分钟再试。",
+        "errorNoScene": "当前场次还没保存，先在正文里写下并保存这一场，再让 AI 动笔。",
+        "errorNotConfigured": "AI 接口尚未配置，请到「设置 → AI 接口」填写接口类型、请求网址、模型与 API Key。",
+        "errorRateLimited": "调用太频繁或额度不足，请稍后重试。",
         "errorTimeout": "这次生成超时了，请重试。",
         "errorUpstream": "AI 服务暂时不可用，请检查接口配置后重试。",
-        "errorTooLong": "输入内容过长，压缩失败或超出上限，请精简后再试。",
+        "errorTooLong": "输入内容过长，已超出上限，请精简后再试。",
         "errorContextOverflow": "上下文超出模型窗口，压缩后仍无法容纳，请精简本场内容或新建对话。",
         "errorCompactionFailed": "压缩上下文失败，历史对话未受影响，请稍后重试。",
         "compacting": "正在压缩上下文…",
@@ -180,7 +180,6 @@
         },
         "usage": {
           "title": "本轮上下文用量与缓存命中率",
-          "label": "上下文",
           "percent": "{percent}%",
           "tokens": "{used} / {window}",
           "cache": "缓存 {percent}%"
@@ -202,7 +201,9 @@
           "applyFailed": "写入失败，请重试。",
           "appliedToast": "已写入本场，可撤销。",
           "undoToast": "已撤销这次写入。",
-          "undoFailed": "本场已有新的改动，无法撤销。"
+          "undoFailed": "本场已有新的改动，无法撤销。",
+          "undoError": "撤销失败，请稍后重试。",
+          "wrongSceneUndo": "这条建议是为另一场生成的，切回那一场再撤销。"
         },
         "skillsDialog": {
           "listTitle": "Skills",
@@ -270,11 +271,13 @@
           "exposedHint": "开启后这条技能会出现在模型目录里，模型可在需要时调用 invoke_skill 读取正文。",
           "exposedUserHint": "仅作者调用时不向模型暴露目录，也不会被模型自主加载。",
           "exposedModelHint": "仅模型调用时必须暴露：目录里只出现句柄、名称与描述，正文按需加载。",
-          "coreLocked": "核心技能的正文与名称随应用提供，不能修改；这里只能调整它的触发方式、参数提示与 AI 暴露。"
+          "coreLocked": "核心技能的正文与名称随应用提供，不能修改；这里只能调整它的触发方式、参数提示与 AI 暴露。",
+          "pinFailed": "切换置顶失败，请稍后重试。",
+          "deleteFailed": "删除失败，请稍后重试。"
         },
         "interrupted": "生成已中断，已保留 {count} 字。",
-        "errorBusy": "上一条回复还在生成，请稍后或先停止。",
-        "errorSessionMissing": "这个对话已不存在，请刷新历史会话。",
+        "errorBusy": "这个对话正在生成或压缩中，请稍后或先停止。",
+        "errorSessionMissing": "这个对话或消息已不存在，请刷新历史会话。",
         "calledSkillsLabel": "已调用技能",
         "errorSkillTooLong": "这条 skill 展开后太长了，精简正文或参数后再试。",
         "errorSkillMissing": "这条 skill 已不存在或不可调用，检查 Skills 后重试。",
@@ -309,7 +312,11 @@
             "skills": "技能正文",
             "total": "合计"
           }
-        }
+        },
+        "configureAi": "去配置 AI 接口",
+        "errorSceneMissing": "当前场次已被删除，请切到其他场次或新建一场后再试。",
+        "errorRequestInvalid": "这条请求当前无法执行，请刷新会话后再试。",
+        "errorQueueRemoveFailed": "移除排队消息失败，请重试。"
       }
     }
   }

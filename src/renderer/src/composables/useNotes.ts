@@ -1,0 +1,67 @@
+/**
+ * Inspiration notes state: list from main plus create/update/remove actions.
+ *
+ * Notes arrive newest first; mutations replace the matching entry with the persisted DTO so the
+ * board never drifts from the store.
+ */
+
+import type { NoteCreateInput, NoteDto, NoteUpdateInput } from '@shared/types'
+import { call } from '@renderer/lib/api'
+import { ref } from 'vue'
+
+export function useNotes() {
+  const notes = ref<NoteDto[]>([])
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+
+  async function load(): Promise<void> {
+    if (loading.value) {
+      return
+    }
+    loading.value = true
+    error.value = null
+    try {
+      notes.value = await call(window.api.notes.list())
+    }
+    catch (cause) {
+      error.value = cause instanceof Error
+        ? cause.message
+        : String(cause)
+    }
+    finally {
+      loading.value = false
+    }
+  }
+
+  async function create(input: NoteCreateInput = {}): Promise<NoteDto> {
+    const created = await call(window.api.notes.create(input))
+    notes.value = [
+      created,
+      ...notes.value,
+    ]
+    return created
+  }
+
+  async function update(noteId: string, input: NoteUpdateInput): Promise<NoteDto> {
+    const updated = await call(window.api.notes.update(noteId, input))
+    notes.value = notes.value.map(note => note.id === noteId
+      ? updated
+      : note)
+    return updated
+  }
+
+  async function remove(noteId: string): Promise<void> {
+    await call(window.api.notes.remove(noteId))
+    notes.value = notes.value.filter(note => note.id !== noteId)
+  }
+
+  return {
+    notes,
+    loading,
+    error,
+    load,
+    create,
+    update,
+    remove,
+  }
+}

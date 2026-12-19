@@ -16,6 +16,8 @@ import type {
   AiConfigUpdateInput,
   ApiResult,
   AppInfo,
+  NoteCreateInput,
+  NoteUpdateInput,
   ProfileUpdateInput,
   SavePdfPayload,
   SaveTextPayload,
@@ -59,6 +61,7 @@ import { createScriptCharacter, listScriptCharacterRoster, listScriptCharacters 
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { getScriptExport } from './services/export'
 import { setAppLocale } from './services/locale'
+import { createNote, deleteNote, listNotes, updateNote } from './services/note'
 import { getScriptOutline, saveScriptOutline } from './services/outline'
 import { getProfile, saveProfile } from './services/profile'
 import {
@@ -196,6 +199,12 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
 
   handle('files:save-pdf', payload =>
     savePdf(getWindow(), asInput<SavePdfPayload>(payload)))
+
+  handle('notes:list', () => listNotes(store))
+  handle('notes:create', input => createNote(store, asInput<NoteCreateInput>(input)))
+  handle('notes:update', (noteId, input) =>
+    updateNote(store, String(noteId), asInput<NoteUpdateInput>(input)))
+  handle('notes:delete', noteId => deleteNote(store, String(noteId)))
 
   handle('profile:get', () => getProfile(store))
   handle('profile:save', input => saveProfile(store, asInput<ProfileUpdateInput>(input)))

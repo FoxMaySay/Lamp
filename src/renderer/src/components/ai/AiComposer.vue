@@ -35,9 +35,11 @@ const props = withDefaults(defineProps<{
   scriptId: string
   streaming?: boolean
   queued?: ScriptAiQueuedMessage[]
+  seamless?: boolean
 }>(), {
   streaming: false,
   queued: () => [],
+  seamless: false,
 })
 
 const emit = defineEmits<{
@@ -670,7 +672,10 @@ defineExpose({
 </script>
 
 <template>
-  <div class="shrink-0 border-t border-line px-4 py-3">
+  <div
+    class="shrink-0 px-4 pb-3"
+    :class="props.seamless ? 'pt-1' : 'border-t border-line pt-3'"
+  >
     <div
       v-if="props.queued.length > 0"
       class="mb-2 flex flex-col gap-1"

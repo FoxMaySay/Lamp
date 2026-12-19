@@ -48,6 +48,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
   SCRIPT_AI_EDIT_DECIDED: 'AI 修改已处理',
   SCRIPT_AI_EDIT_STALE: '剧本内容已变化，请重新生成',
   SCRIPT_AI_SELECTION_REQUIRED: '改写前需要先选中剧本内容',
+  NOTE_NOT_FOUND: '便签不存在',
   INTERNAL_ERROR: '应用内部错误，请稍后重试',
 }
 

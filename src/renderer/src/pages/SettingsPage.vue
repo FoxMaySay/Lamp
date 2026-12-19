@@ -39,17 +39,27 @@ import {
 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 type SettingsDetail = 'profile' | 'storage' | 'ai'
 
 const { t } = useI18n()
 const toast = useToast()
+const route = useRoute()
 const { mode } = useAppearance()
 const { profile, load: loadProfile } = useSettingsProfile()
 const aiConfig = useAiConfig()
 const update = useDesktopUpdate()
 
-const detail = ref<SettingsDetail | null>(null)
+function isSettingsDetail(value: unknown): value is SettingsDetail {
+  return value === 'profile' || value === 'storage' || value === 'ai'
+}
+
+const detail = ref<SettingsDetail | null>(
+  isSettingsDetail(route.query.section)
+    ? route.query.section
+    : null,
+)
 const showThemeDialog = ref(false)
 const showLanguageDialog = ref(false)
 

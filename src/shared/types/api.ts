@@ -46,6 +46,7 @@ export type ApiErrorName
     | 'SCRIPT_AI_EDIT_DECIDED'
     | 'SCRIPT_AI_EDIT_STALE'
     | 'SCRIPT_AI_SELECTION_REQUIRED'
+    | 'NOTE_NOT_FOUND'
     | 'INTERNAL_ERROR'
 
 export interface ApiErrorPayload {

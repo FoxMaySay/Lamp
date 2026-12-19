@@ -4,11 +4,13 @@
     "tagline": "Screenplay studio",
     "nav": {
       "workspace": "Workspace",
+      "inspiration": "Inspiration",
       "skills": "Skills",
       "settings": "Settings"
     },
     "pages": {
       "workspace": "Workspace",
+      "inspiration": "Inspiration",
       "skills": "Skills",
       "settings": "Settings",
       "workbench": "Script workbench"
@@ -32,6 +34,7 @@
       },
       "hints": {
         "workspace": "Manage every script",
+        "inspiration": "Jot down inspiration notes",
         "skills": "Writing skill library: installed, browse, upload and create",
         "settings": "Appearance, language and account settings",
         "themeAuto": "Follow the system theme",
@@ -237,6 +240,32 @@
           "rateLimited": "The endpoint is rate-limited or out of quota. Try again later.",
           "upstream": "The AI service is temporarily unavailable. Try again later."
         }
+      }
+    },
+    "inspiration": {
+      "kicker": "Inspiration",
+      "title": "Inspiration notes",
+      "description": "Capture fragments, dialogue and ideas; Markdown renders automatically and the bottom edge drags to resize.",
+      "columnsAria": "Note column count",
+      "columns2": "2 cols",
+      "columns3": "3 cols",
+      "columns4": "4 cols",
+      "add": "New note",
+      "edit": "Edit note",
+      "delete": "Delete note",
+      "placeholder": "Write an idea, Markdown supported…",
+      "editorAria": "Note content",
+      "resizeAria": "Drag to resize note height",
+      "loadError": "Couldn't load notes",
+      "retry": "Retry",
+      "emptyTitle": "No notes yet",
+      "emptyDescription": "Click \"New note\" to capture what's on your mind.",
+      "deleted": "Note deleted",
+      "opFailed": "Operation failed",
+      "confirmDelete": {
+        "title": "Delete note?",
+        "message": "This cannot be undone.",
+        "confirm": "Delete"
       }
     },
     "skills": {

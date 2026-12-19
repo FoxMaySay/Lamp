@@ -14,7 +14,7 @@ export const useAppearance = createGlobalState(() => {
     attribute: 'class',
     storageKey: 'lamp:theme',
     modes: { light: '', dark: 'dark' },
-    initialValue: 'auto',
+    initialValue: 'light',
     emitAuto: true,
   })
 

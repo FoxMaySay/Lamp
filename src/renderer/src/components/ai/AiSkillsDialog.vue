@@ -249,7 +249,9 @@ async function handlePin(id: string): Promise<void> {
   if (!result.ok) {
     toast.show({
       tone: 'error',
-      title: translateFailure(result.code, result.max),
+      title: result.code === 'failed'
+        ? t('script.editor.ai.skillsDialog.pinFailed')
+        : translateFailure(result.code, result.max),
     })
   }
 }
@@ -264,7 +266,7 @@ async function confirmRemove(id: string): Promise<void> {
       }
     : {
         tone: 'error',
-        title: translateFailure('failed'),
+        title: t('script.editor.ai.skillsDialog.deleteFailed'),
       })
 }
 

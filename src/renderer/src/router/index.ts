@@ -7,6 +7,7 @@
  */
 
 import ScreenplayLayout from '@renderer/layouts/ScreenplayLayout.vue'
+import InspirationPage from '@renderer/pages/InspirationPage.vue'
 import SettingsPage from '@renderer/pages/SettingsPage.vue'
 import SkillsPage from '@renderer/pages/SkillsPage.vue'
 import WorkbenchHomePage from '@renderer/pages/WorkbenchHomePage.vue'
@@ -33,6 +34,12 @@ export const router = createRouter({
       name: 'workspace',
       component: WorkspacePage,
       meta: { titleKey: 'app.pages.workspace' },
+    },
+    {
+      path: '/inspiration',
+      name: 'inspiration',
+      component: InspirationPage,
+      meta: { titleKey: 'app.pages.inspiration' },
     },
     {
       path: '/skills',

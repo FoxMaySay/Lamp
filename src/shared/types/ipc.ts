@@ -31,6 +31,7 @@ import type {
 } from './ai'
 import type { ApiResult } from './api'
 import type { AppInfo, AppLocale } from './app'
+import type { NoteCreateInput, NoteDto, NoteUpdateInput } from './note'
 import type {
   ScriptCharacterCreateInput,
   ScriptCharacterDto,
@@ -120,6 +121,13 @@ export interface FilesApi {
   savePdf: (payload: SavePdfPayload) => Promise<ApiResult<SavedFile>>
 }
 
+export interface NotesApi {
+  list: () => Promise<ApiResult<NoteDto[]>>
+  create: (input: NoteCreateInput) => Promise<ApiResult<NoteDto>>
+  update: (noteId: string, input: NoteUpdateInput) => Promise<ApiResult<NoteDto>>
+  remove: (noteId: string) => Promise<ApiResult<null>>
+}
+
 export interface ProfileApi {
   get: () => Promise<ApiResult<ProfileDto>>
   save: (input: ProfileUpdateInput) => Promise<ApiResult<ProfileDto>>
@@ -193,6 +201,7 @@ export interface ElectronApi {
   outline: OutlineApi
   storyboards: StoryboardsApi
   files: FilesApi
+  notes: NotesApi
   profile: ProfileApi
   skills: SkillsApi
   ai: AiApi

@@ -6,7 +6,7 @@
  * tables are excluded from the graph rewrite in `store.ts` and written incrementally instead.
  */
 
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS scripts (
@@ -71,6 +71,14 @@ CREATE TABLE IF NOT EXISTS script_storyboards (
 CREATE TABLE IF NOT EXISTS app_preferences (
   key TEXT PRIMARY KEY NOT NULL,
   value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT PRIMARY KEY NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  height INTEGER NOT NULL DEFAULT 200 CHECK (height > 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS app_profile (

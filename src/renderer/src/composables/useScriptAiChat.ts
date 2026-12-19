@@ -19,6 +19,7 @@ import type {
   ScriptAiQueuedMessage,
   ScriptAiRetryMode,
   ScriptAiSendFailure,
+  ScriptAiUndoResult,
 } from '@renderer/types/script-ai'
 import type {
   AiChatAttachInput,
@@ -140,6 +141,16 @@ function sendFailureReason(error: unknown): ScriptAiSendFailure {
   const name = scriptAiErrorName(error)
   if (name === 'AI_CHAT_BUSY')
     return 'busy'
+  if (name === 'AI_NOT_CONFIGURED')
+    return 'not-configured'
+  if (name === 'AI_INPUT_TOO_LONG')
+    return 'too-long'
+  if (name === 'AI_SESSION_NOT_FOUND')
+    return 'session-missing'
+  if (name === 'SCRIPT_SCENE_NOT_FOUND')
+    return 'scene-missing'
+  if (name === 'INVALID_AI_INPUT')
+    return 'invalid'
   if (name === 'AI_SKILL_EXPANDED_TOO_LONG')
     return 'skill-too-long'
   if (name === 'SKILL_NOT_FOUND')
@@ -589,21 +600,29 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     }
   }
 
-  async function sendQueued(): Promise<boolean> {
+  async function sendQueued(): Promise<ScriptAiSendResult> {
     const conversation = activeConversation.value
     if (!conversation || streaming.value || sending.value)
-      return false
-    sending.value = true
+      return { ok: false, reason: 'busy' }
     try {
       await bridge.flush()
+    }
+    catch {
+      return { ok: false, reason: 'flush-failed' }
+    }
+    sending.value = true
+    try {
       const result = await client.chat.drainQueue({ conversationId: conversation.id })
       await refreshConversation(conversation.id)
       if (result.runId)
         await attachAndApply({ runId: result.runId })
-      return true
+      return { ok: true }
     }
-    catch {
-      return false
+    catch (error) {
+      return {
+        ok: false,
+        reason: sendFailureReason(error),
+      }
     }
     finally {
       sending.value = false
@@ -627,6 +646,8 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     const name = scriptAiErrorName(error)
     if (name === 'AI_CHAT_BUSY')
       return 'busy'
+    if (name === 'AI_NOT_CONFIGURED')
+      return 'not-configured'
     return 'failed'
   }
 
@@ -691,11 +712,11 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     return message.content.trim() !== ''
   }
 
-  async function retry(messageId: string, mode: ScriptAiRetryMode = 'regenerate'): Promise<boolean> {
+  async function retry(messageId: string, mode: ScriptAiRetryMode = 'regenerate'): Promise<ScriptAiSendResult> {
     const conversation = activeConversation.value
     const target = conversation?.messages.find(message => message.id === messageId)
     if (!conversation || !target || !canRetry(target))
-      return false
+      return { ok: false, reason: 'failed' }
 
     sending.value = true
     try {
@@ -715,10 +736,13 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       target.retrying = undefined
       await refreshConversation(conversation.id)
       await attachAndApply({ runId: result.runId })
-      return true
+      return { ok: true }
     }
-    catch {
-      return false
+    catch (error) {
+      return {
+        ok: false,
+        reason: sendFailureReason(error),
+      }
     }
     finally {
       sending.value = false
@@ -757,26 +781,33 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     }
   }
 
-  async function undoProposal(messageId: string): Promise<boolean> {
+  async function undoProposal(messageId: string): Promise<ScriptAiUndoResult> {
     const proposal = findProposal(messageId)
-    if (!proposal?.applyId || deciding)
-      return false
+    if (!proposal?.applyId || deciding) {
+      return {
+        ok: false,
+        reason: deciding ? 'busy' : 'empty',
+      }
+    }
     if (bridge.readContext()?.sceneId !== proposal.sceneId)
-      return false
+      return { ok: false, reason: 'wrong-scene' }
 
     deciding = true
     try {
       await bridge.flush()
       if (bridge.readContext()?.sceneId !== proposal.sceneId)
-        return false
+        return { ok: false, reason: 'wrong-scene' }
       const result = await client.edits.revert(scriptId, proposal.applyId)
       bridge.replaceSceneBlocks(result.scene.blocks)
       proposal.status = 'undone'
       proposal.applyId = undefined
-      return true
+      return { ok: true }
     }
-    catch {
-      return false
+    catch (error) {
+      const name = scriptAiErrorName(error)
+      if (name === 'SCRIPT_AI_EDIT_STALE')
+        return { ok: false, reason: 'stale' }
+      return { ok: false, reason: 'failed' }
     }
     finally {
       deciding = false

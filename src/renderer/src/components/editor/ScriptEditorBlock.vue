@@ -167,6 +167,8 @@ const tone = computed(() => props.selected
   ? 'bg-accent-soft'
   : props.focused ? 'bg-surface-2' : '')
 
+let measuredWidth = 0
+
 function resize(): void {
   const node = field.value
   if (!node) {
@@ -174,7 +176,32 @@ function resize(): void {
   }
   node.style.height = 'auto'
   node.style.height = `${node.scrollHeight}px`
+  measuredWidth = node.clientWidth
 }
+
+// Height is derived from soft-wrapped scrollHeight, so a width change (window or panel resize) must
+// re-measure; height-only notifications are ignored to avoid a ResizeObserver feedback loop.
+function observeWidth(node: HTMLTextAreaElement): () => void {
+  if (typeof ResizeObserver === 'undefined') {
+    return () => {}
+  }
+  const observer = new ResizeObserver(() => {
+    const current = field.value
+    if (current && Math.abs(current.clientWidth - measuredWidth) >= 0.5) {
+      resize()
+    }
+  })
+  observer.observe(node)
+  return () => observer.disconnect()
+}
+
+watch(field, (node, _previous, onCleanup) => {
+  measuredWidth = 0
+  if (!node) {
+    return
+  }
+  onCleanup(observeWidth(node))
+})
 
 function applyFocus(request: { index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot } | null): void {
   if (!request || request.index !== props.index) {

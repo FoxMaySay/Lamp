@@ -12,7 +12,7 @@ import type { LucideIcon } from 'lucide-vue-next'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { setLocale } from '@renderer/i18n'
-import { Languages, LayoutGrid, Monitor, Moon, Search, Settings2, Sparkles, Sun } from 'lucide-vue-next'
+import { Languages, LayoutGrid, Lightbulb, Monitor, Moon, Search, Settings2, Sparkles, Sun } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -57,6 +57,14 @@ const commands = computed<CommandItem[]>(() => [
     hint: t('app.palette.hints.workspace'),
     icon: LayoutGrid,
     run: () => go('/workspace'),
+  },
+  {
+    id: 'goto-inspiration',
+    group: t('app.palette.groups.navigate'),
+    label: t('app.nav.inspiration'),
+    hint: t('app.palette.hints.inspiration'),
+    icon: Lightbulb,
+    run: () => go('/inspiration'),
   },
   {
     id: 'goto-skills',

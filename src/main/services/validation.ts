@@ -25,7 +25,7 @@ import { checkScriptBody, checkScriptLine } from '@shared/utils/script-text'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
 
-export type ScriptTextResource = 'scene' | 'character' | 'prop' | 'storyboard' | 'outline'
+export type ScriptTextResource = 'scene' | 'character' | 'prop' | 'storyboard' | 'outline' | 'note'
 
 const NAME_REJECTION_ERROR: Record<ScriptNameRejection, 'SCRIPT_NAME_REQUIRED' | 'SCRIPT_NAME_TOO_LONG' | 'SCRIPT_NAME_SYMBOLS_ONLY'> = {
   'required': 'SCRIPT_NAME_REQUIRED',

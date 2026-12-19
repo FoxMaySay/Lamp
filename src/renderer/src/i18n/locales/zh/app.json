@@ -4,11 +4,13 @@
     "tagline": "剧本工作台",
     "nav": {
       "workspace": "工作台",
+      "inspiration": "灵感",
       "skills": "技能",
       "settings": "设置"
     },
     "pages": {
       "workspace": "工作台",
+      "inspiration": "灵感",
       "skills": "技能",
       "settings": "设置",
       "workbench": "剧本工作台"
@@ -32,6 +34,7 @@
       },
       "hints": {
         "workspace": "管理全部剧本",
+        "inspiration": "随手记录灵感便签",
         "skills": "写作技能库：已安装、浏览、上传与创建",
         "settings": "外观、语言与账户设置",
         "themeAuto": "跟随系统主题",
@@ -237,6 +240,32 @@
           "rateLimited": "接口调用过于频繁或额度不足，请稍后重试",
           "upstream": "AI 服务暂时不可用，请稍后重试"
         }
+      }
+    },
+    "inspiration": {
+      "kicker": "灵感",
+      "title": "灵感便签",
+      "description": "随手记下片段、对白与点子；支持 Markdown 自动渲染，拖动便签底部可调整高度。",
+      "columnsAria": "便签排列列数",
+      "columns2": "两列",
+      "columns3": "三列",
+      "columns4": "四列",
+      "add": "新增便签",
+      "edit": "编辑便签",
+      "delete": "删除便签",
+      "placeholder": "写下灵感，支持 Markdown…",
+      "editorAria": "便签内容",
+      "resizeAria": "拖动调整便签高度",
+      "loadError": "读取便签失败",
+      "retry": "重试",
+      "emptyTitle": "还没有便签",
+      "emptyDescription": "点击「新增便签」，把此刻想到的点子记下来。",
+      "deleted": "便签已删除",
+      "opFailed": "操作失败",
+      "confirmDelete": {
+        "title": "删除便签？",
+        "message": "删除后无法恢复。",
+        "confirm": "删除"
       }
     },
     "skills": {
