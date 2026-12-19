@@ -8,13 +8,12 @@
  * dragging across `data-block-index` rows and deletes the selected range on Delete or Backspace.
  */
 
-import type { ScreenplaySaveStatus } from '@renderer/composables/useScreenplayEditor'
 import type { ScriptAiScope } from '@renderer/types/script-ai'
 import type { ScriptBlock, ScriptBlockType, ScriptCharacterDto, ScriptCharacterRosterEntry, ScriptSceneDto, ShotType } from '@shared/types'
 import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
 import CharacterHoverPreview from '@renderer/components/characters/CharacterHoverPreview.vue'
-import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
+import SceneDurationEstimate from '@renderer/components/workbench/SceneDurationEstimate.vue'
 import { useCharacterHover } from '@renderer/composables/useCharacterHover'
 import { useScreenplayEditor } from '@renderer/composables/useScreenplayEditor'
 import { injectScriptAiBridge } from '@renderer/composables/useScriptAiBridge'
@@ -24,13 +23,15 @@ import { scriptCueSpans, scriptSpeakerKey } from '@renderer/utils/script-cue'
 import { SCRIPT_BLOCK_TYPES } from '@shared/types'
 import {
   composeSceneHeading,
+  countScriptBlockChars,
   isDefaultSceneTitle,
   nextSceneNumber,
   parseScriptBlocks,
   serializeScriptBlocks,
 } from '@shared/utils/script-blocks'
+import { estimateScriptDuration } from '@shared/utils/script-duration'
 import { useEventListener } from '@vueuse/core'
-import { Plus } from 'lucide-vue-next'
+import { Clock } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ScriptCharacterMenu from './ScriptCharacterMenu.vue'
@@ -53,7 +54,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   saved: []
   created: [sceneId: string]
-  requestScene: []
   charactersChanged: []
 }>()
 
@@ -130,7 +130,8 @@ onBeforeUnmount(() => {
 })
 
 const toast = useToast()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
 
 const editorRoot = ref<HTMLElement | null>(null)
 const {
@@ -269,6 +270,9 @@ const speakerRefs = computed(() => blocks.value.map((_, index) => {
 interface EditorGroup {
   key: string
   items: Array<{ block: ScriptBlock, index: number }>
+  readingSeconds: number
+  videoSeconds: number
+  chars: number
 }
 
 const blockGroups = computed(() => {
@@ -284,10 +288,22 @@ const blockGroups = computed(() => {
         items: [
           { block, index },
         ],
+        readingSeconds: 0,
+        videoSeconds: 0,
+        chars: 0,
       })
     }
   })
-  return groups
+  return groups.map((group) => {
+    const groupBlocks = group.items.map(item => item.block)
+    const duration = estimateScriptDuration(groupBlocks)
+    return {
+      ...group,
+      readingSeconds: duration.readingSeconds,
+      videoSeconds: duration.videoSeconds,
+      chars: countScriptBlockChars(groupBlocks),
+    }
+  })
 })
 
 function handleEnter(payload: { index: number, caret: number }): void {
@@ -971,23 +987,6 @@ function handleNext(index: number): void {
   focusBlock(appendBlock('action'), 'start')
 }
 
-const statusText = computed(() => {
-  const state: ScreenplaySaveStatus = status.value
-  if (state === 'saving') {
-    return t('script.editor.status.saving')
-  }
-  if (state === 'error') {
-    return t('script.editor.status.unsaved')
-  }
-  if (state === 'dirty') {
-    return t('script.editor.status.dirty')
-  }
-  if (state === 'saved') {
-    return t('script.editor.status.saved', { count: charCount.value })
-  }
-  return t('script.editor.status.synced', { count: charCount.value })
-})
-
 defineExpose({ flush })
 </script>
 
@@ -1021,42 +1020,55 @@ defineExpose({ flush })
         {{ t('script.editor.loading') }}
       </p>
 
-      <div v-else class="space-y-3" data-script-body @pointerdown="startBlockRange">
-        <Card
-          v-for="group in blockGroups"
-          :key="group.key"
-          :padded="false"
-          class="px-4 py-4 sm:px-6 sm:py-5"
-        >
-          <div class="space-y-1">
-            <ScriptEditorBlock
-              v-for="{ block, index } in group.items"
-              :key="block.id"
-              :block="block"
-              :index="index"
-              :scene-number="props.sceneNumber"
-              :auto-scene-number="autoNumbers[index] ?? ''"
-              :focused="activeIndex === index"
-              :selected="isBlockSelected(index)"
-              :focus-request="focusTarget"
-              :cue="cueSpans[index] ?? null"
-              :hover-character-id="speakerRefs[index]?.characterId ?? null"
-              :hover-character-name="speakerRefs[index]?.name ?? ''"
-              @update:text="(text, heading) => updateBlockText(index, text, heading)"
-              @enter="handleEnter"
-              @toggle-type="openSwitcher"
-              @backspace="handleBackspace"
-              @delete="handleDelete"
-              @arrow="handleArrow"
-              @next="handleNext"
-              @pick-shot="openShotPicker"
-              @mention="openMention"
-              @suggest="openCharacterPicker"
-              @close="handleClose"
-              @focus="activeIndex = $event"
-            />
+      <div v-else class="space-y-4" data-script-body @pointerdown="startBlockRange">
+        <div v-for="group in blockGroups" :key="group.key" class="space-y-1.5">
+          <Card :padded="false" class="px-4 py-4 sm:px-6 sm:py-5">
+            <div class="space-y-1">
+              <ScriptEditorBlock
+                v-for="{ block, index } in group.items"
+                :key="block.id"
+                :block="block"
+                :index="index"
+                :scene-number="props.sceneNumber"
+                :auto-scene-number="autoNumbers[index] ?? ''"
+                :focused="activeIndex === index"
+                :selected="isBlockSelected(index)"
+                :focus-request="focusTarget"
+                :cue="cueSpans[index] ?? null"
+                :hover-character-id="speakerRefs[index]?.characterId ?? null"
+                :hover-character-name="speakerRefs[index]?.name ?? ''"
+                @update:text="(text, heading) => updateBlockText(index, text, heading)"
+                @enter="handleEnter"
+                @toggle-type="openSwitcher"
+                @backspace="handleBackspace"
+                @delete="handleDelete"
+                @arrow="handleArrow"
+                @next="handleNext"
+                @pick-shot="openShotPicker"
+                @mention="openMention"
+                @suggest="openCharacterPicker"
+                @close="handleClose"
+                @focus="activeIndex = $event"
+              />
+            </div>
+          </Card>
+
+          <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 text-[11.5px] text-muted">
+            <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="inline-flex items-center gap-1.5">
+                <Clock class="size-[1em]" :stroke-width="1.8" />
+                {{ t('script.editor.duration.title') }}
+              </span>
+              <SceneDurationEstimate
+                :reading-seconds="group.readingSeconds"
+                :video-seconds="group.videoSeconds"
+              />
+            </span>
+            <span class="shrink-0 tabular-nums">
+              {{ t('script.editor.duration.chars', { count: numberFormat.format(group.chars) }) }}
+            </span>
           </div>
-        </Card>
+        </div>
       </div>
 
       <p v-if="error" class="mt-3 px-1 text-[13px] text-danger">
@@ -1066,21 +1078,9 @@ defineExpose({ flush })
         </button>
       </p>
 
-      <div class="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[13px]">
-        <Button
-          v-if="props.scene"
-          variant="ghost"
-          size="sm"
-          class="shrink-0 gap-1.5 px-2.5"
-          @click="emit('requestScene')"
-        >
-          <Plus class="size-3.5" :stroke-width="1.8" />
-          {{ t('script.editor.newScene') }}
-        </Button>
-        <span :class="status === 'error' ? 'text-danger' : 'text-muted'">
-          {{ selectedRange ? t('script.editor.selectionStatus', { count: selectedRange.to - selectedRange.from + 1 }) : statusText }}
-        </span>
-      </div>
+      <p v-if="selectedRange" class="mt-2 px-1 text-right text-[13px] text-muted">
+        {{ t('script.editor.selectionStatus', { count: selectedRange.to - selectedRange.from + 1 }) }}
+      </p>
     </div>
 
     <ScriptTypeMenu

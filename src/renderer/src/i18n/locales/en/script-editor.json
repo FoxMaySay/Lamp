@@ -98,20 +98,20 @@
         "place": "Location",
         "time": "Time"
       },
-      "status": {
-        "saving": "Saving…",
-        "unsaved": "Not saved",
-        "dirty": "Changes pending, autosaving",
-        "saved": "Saved · {count} characters",
-        "synced": "Saved locally · {count} characters"
-      },
       "noSceneHint": "No scenes yet. Just start writing — the first line is the scene heading, and the first scene is created when you save.",
       "loading": "Loading this scene…",
       "loadError": "Couldn't load this scene. Please try again.",
       "rosterLoadError": "Couldn't load the character roster. Please try again.",
       "retryNow": "Retry now",
       "selectionStatus": "{count} blocks selected · press Delete to remove",
-      "newScene": "New scene",
+      "duration": {
+        "title": "Estimated duration:",
+        "reading": "Reading",
+        "video": "Video",
+        "minutesSeconds": "{minutes}m {seconds}s",
+        "seconds": "{seconds}s",
+        "chars": "{count} characters"
+      },
       "characterCreated": "Character \"{name}\" created.",
       "characterCreateFailed": "Couldn't create the character. Please try again.",
       "panelResizer": {

@@ -10,7 +10,7 @@ import type { ComputedRef, Ref } from 'vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
 import { call } from '@renderer/lib/api'
-import { defaultSceneTitle, scriptSceneHeadingText } from '@shared/utils/script-blocks'
+import { scriptSceneHeadingText } from '@shared/utils/script-blocks'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -25,7 +25,6 @@ export interface ScriptWriteSceneState {
   characters: Ref<ScriptCharacterDto[]>
   handleCreated: (sceneId: string) => Promise<void>
   handleSaved: () => void
-  createScene: () => Promise<void>
   handleCharactersChanged: () => void
 }
 
@@ -169,27 +168,6 @@ export function useScriptWriteScene(options: {
     void reloadRoster()
   }
 
-  async function createScene(): Promise<void> {
-    await options.flush()
-    try {
-      const scene = await call(window.api.scenes.create(scriptId.value, {
-        title: defaultSceneTitle(scenes.value.length + 1),
-      }))
-      await refresh()
-      selectScene(scene.id)
-      toast.show({
-        tone: 'success',
-        title: t('script.shell.write.createToast'),
-      })
-    }
-    catch {
-      toast.show({
-        tone: 'error',
-        title: t('script.shell.write.createError'),
-      })
-    }
-  }
-
   function handleCharactersChanged(): void {
     void reloadRoster()
     void reloadCharacters()
@@ -205,7 +183,6 @@ export function useScriptWriteScene(options: {
     characters,
     handleCreated,
     handleSaved,
-    createScene,
     handleCharactersChanged,
   }
 }

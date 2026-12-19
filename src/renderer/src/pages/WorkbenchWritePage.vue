@@ -30,7 +30,6 @@ const {
   characters,
   handleCreated,
   handleSaved,
-  createScene,
   handleCharactersChanged,
 } = useScriptWriteScene({
   flush: () => editorRef.value?.flush(),
@@ -56,7 +55,6 @@ onBeforeRouteLeave(async () => {
       class="flex-1"
       @saved="handleSaved"
       @created="handleCreated"
-      @request-scene="createScene"
       @characters-changed="handleCharactersChanged"
     >
       <template #toolbar-actions>

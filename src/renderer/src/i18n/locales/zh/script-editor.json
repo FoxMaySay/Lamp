@@ -98,20 +98,20 @@
         "place": "地点",
         "time": "时间"
       },
-      "status": {
-        "saving": "保存中…",
-        "unsaved": "未保存",
-        "dirty": "有改动，正在自动保存",
-        "saved": "已保存 · {count} 字",
-        "synced": "已写入本地 · {count} 字"
-      },
       "noSceneHint": "还没有场次。直接写下去，第一行是场景标题，保存时会自动建出第一场。",
       "loading": "正在载入这一场…",
       "loadError": "读取这一场失败，请稍后重试。",
       "rosterLoadError": "读取人物名册失败，请稍后重试。",
       "retryNow": "立即重试",
       "selectionStatus": "已选中 {count} 段 · 按 Delete 删除",
-      "newScene": "新场景",
+      "duration": {
+        "title": "预估时长：",
+        "reading": "阅读",
+        "video": "视频",
+        "minutesSeconds": "{minutes} 分 {seconds} 秒",
+        "seconds": "{seconds} 秒",
+        "chars": "{count} 字"
+      },
       "characterCreated": "已创建人物「{name}」。",
       "characterCreateFailed": "创建人物失败，请稍后重试。",
       "panelResizer": {
