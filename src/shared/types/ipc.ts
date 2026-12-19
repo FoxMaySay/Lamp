@@ -9,6 +9,8 @@ import type {
   AiChatAttachInput,
   AiChatAttachResult,
   AiChatCancelQueuedInput,
+  AiChatCompactInput,
+  AiChatCompactResult,
   AiChatDrainQueueInput,
   AiChatDrainQueueResult,
   AiChatEvent,
@@ -171,6 +173,7 @@ export interface AiApi {
     attach: (input: AiChatAttachInput) => Promise<ApiResult<AiChatAttachResult | null>>
     stop: (input: AiChatStopInput) => Promise<ApiResult<null>>
     retry: (input: AiChatRetryInput) => Promise<ApiResult<AiChatRetryResult>>
+    compact: (input: AiChatCompactInput) => Promise<ApiResult<AiChatCompactResult>>
     onEvent: (listener: (event: AiChatEvent) => void) => () => void
   }
   edits: {

@@ -10,6 +10,9 @@
 import type {
   ScriptAiApplyResult,
   ScriptAiBridge,
+  ScriptAiCompactFailure,
+  ScriptAiCompaction,
+  ScriptAiCompactResult,
   ScriptAiConversation,
   ScriptAiMessage,
   ScriptAiProposal,
@@ -23,6 +26,7 @@ import type {
   AiChatEvent,
   AiChatSkillRef,
   AiChatSnapshot,
+  ScriptAiCompactionDto,
   ScriptAiConversationDto,
   ScriptAiMessageDto,
   ScriptAiProposalDto,
@@ -90,6 +94,10 @@ function mapMessage(dto: ScriptAiMessageDto): ScriptAiMessage {
   return message
 }
 
+function mapCompaction(dto: ScriptAiCompactionDto): ScriptAiCompaction {
+  return { ...dto }
+}
+
 function mapConversation(dto: ScriptAiConversationDto): ScriptAiConversation {
   return {
     id: dto.id,
@@ -98,6 +106,7 @@ function mapConversation(dto: ScriptAiConversationDto): ScriptAiConversation {
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt,
     messages: dto.messages.map(mapMessage),
+    compactions: (dto.compactions ?? []).map(mapCompaction),
     activeRunId: dto.activeRunId,
   }
 }
@@ -145,6 +154,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
   const conversations = ref<ScriptAiConversation[]>([])
   const activeId = ref<string | null>(null)
   const sending = ref(false)
+  const compacting = ref(false)
 
   const activeConversation = computed<ScriptAiConversation | null>(
     () => conversations.value.find(conversation => conversation.id === activeId.value) ?? null,
@@ -193,6 +203,17 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     else
       conversations.value.unshift(mapped)
     return findConversation(mapped.id) ?? null
+  }
+
+  function upsertCompaction(conversation: ScriptAiConversation, compaction: ScriptAiCompactionDto): void {
+    const mapped = mapCompaction(compaction)
+    const index = conversation.compactions.findIndex(item => item.id === mapped.id)
+    if (index >= 0) {
+      conversation.compactions.splice(index, 1, mapped)
+      return
+    }
+    conversation.compactions.push(mapped)
+    conversation.compactions.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
   }
 
   async function refreshConversation(conversationId: string): Promise<void> {
@@ -291,6 +312,9 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
         if (conversation.id === activeId.value)
           void syncAfterRun(conversation.id)
         break
+      case 'compaction':
+      case 'compacting':
+        break
     }
   }
 
@@ -307,6 +331,16 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
   }
 
   function handleEvent(event: AiChatEvent): void {
+    if (event.type === 'compacting') {
+      compacting.value = event.active
+      return
+    }
+    if (event.type === 'compaction') {
+      const conversation = findConversation(event.conversationId)
+      if (conversation)
+        upsertCompaction(conversation, event.compaction)
+      return
+    }
     const existing = eventBuffers.get(event.messageId) ?? []
     const last = existing.at(-1)
     if (last && last.runId !== event.runId)
@@ -498,6 +532,8 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     const refs = payload.refs.map(ref => ({ kind: ref.kind, id: ref.id }))
     if (text === '' && skills.length === 0 && refs.length === 0)
       return { ok: false, reason: 'empty' }
+    if (compacting.value)
+      return { ok: false, reason: 'busy' }
 
     try {
       await bridge.flush()
@@ -585,6 +621,48 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       return
     }
     await attachAndApply({ conversationId: conversation.id })
+  }
+
+  function compactFailureReason(error: unknown): ScriptAiCompactFailure {
+    const name = scriptAiErrorName(error)
+    if (name === 'AI_CHAT_BUSY')
+      return 'busy'
+    return 'failed'
+  }
+
+  async function compact(instructions = ''): Promise<ScriptAiCompactResult> {
+    const conversation = activeConversation.value
+    if (!conversation)
+      return { ok: false, reason: 'empty' }
+    if (streaming.value || sending.value || compacting.value)
+      return { ok: false, reason: 'busy' }
+    compacting.value = true
+    try {
+      const result = await client.chat.compact({
+        conversationId: conversation.id,
+        ...(instructions.trim() !== ''
+          ? {
+              instructions: instructions.trim(),
+            }
+          : {}),
+      })
+      if (result.compaction)
+        upsertCompaction(conversation, result.compaction)
+      await refreshConversation(conversation.id)
+      return {
+        ok: true,
+        compacted: Boolean(result.compaction),
+      }
+    }
+    catch (error) {
+      return {
+        ok: false,
+        reason: compactFailureReason(error),
+      }
+    }
+    finally {
+      compacting.value = false
+    }
   }
 
   function findProposal(messageId: string): ScriptAiProposal | undefined {
@@ -780,10 +858,12 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     activeConversation,
     messages,
     streaming,
+    compacting,
     queued,
     sceneScope,
     send,
     stop,
+    compact,
     retry,
     canRetry,
     canContinue,

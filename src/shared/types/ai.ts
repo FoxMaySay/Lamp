@@ -23,6 +23,19 @@ export const AI_CONFIG_LIMITS = {
   modelMaxLength: 120,
 } as const
 
+export const AI_BUDGET_LIMITS = {
+  contextWindowMin: 4096,
+  contextWindowMax: 2_000_000,
+  maxOutputTokensMin: 256,
+  maxOutputTokensMax: 64_000,
+  compactKeepTokensMin: 2000,
+  compactKeepTokensMax: 200_000,
+  compactThresholdMin: 50,
+  compactThresholdMax: 95,
+  defaultCompactThreshold: 80,
+  defaultCompactKeepTokens: 15_000,
+} as const
+
 export const AI_CONVERSATION_TITLE_MAX_LENGTH = 60
 export const AI_CHAT_MESSAGE_MAX_LENGTH = 8000
 export const AI_CHAT_SKILLS_MAX = 12
@@ -38,6 +51,16 @@ export interface AiConfigDto {
   baseUrl: string
   apiKey: string
   model: string
+  /** User override for the model context window; omitted means looked up by model name. */
+  contextWindow?: number
+  /** User override for the max output tokens per request; omitted means looked up by model name. */
+  maxOutputTokens?: number
+  /** Whether the runner may auto-compact context near the window limit (default on). */
+  autoCompact?: boolean
+  /** Tokens of recent history kept verbatim when compacting. */
+  compactKeepTokens?: number
+  /** Percentage of the window at which auto compaction triggers (default 80). */
+  compactThreshold?: number
 }
 
 export type AiConfigUpdateInput = AiConfigDto
@@ -125,9 +148,23 @@ export interface ScriptAiContextDto {
 export interface ScriptAiUsageDto {
   inputTokens?: number
   outputTokens?: number
+  /** Total prompt tokens including cache reads and writes (provider-normalized). */
+  promptTokens?: number
   totalTokens?: number
   cachedTokens?: number
+  cacheCreationTokens?: number
   retryCount?: number
+}
+
+export interface ScriptAiCompactionDto {
+  id: string
+  conversationId: string
+  throughMessageId: string
+  summary: string
+  instructions: string
+  tokensBefore: number
+  tokensAfter: number
+  createdAt: string
 }
 
 export interface ScriptAiProposalDto {
@@ -163,6 +200,7 @@ export interface ScriptAiConversationDto {
   createdAt: string
   updatedAt: string
   messages: ScriptAiMessageDto[]
+  compactions: ScriptAiCompactionDto[]
   activeRunId: string | null
 }
 
@@ -254,6 +292,15 @@ export interface AiChatDrainQueueResult {
   runId: string | null
 }
 
+export interface AiChatCompactInput {
+  conversationId: string
+  instructions?: string
+}
+
+export interface AiChatCompactResult {
+  compaction: ScriptAiCompactionDto | null
+}
+
 export interface AiChatEventBase {
   runId: string
   conversationId: string
@@ -268,6 +315,8 @@ export type AiChatEvent
     | AiChatEventBase & { type: 'usage', usage: ScriptAiUsageDto }
     | AiChatEventBase & { type: 'skill', handle: string, label?: string }
     | AiChatEventBase & { type: 'retry', attempt: number, maxRetries: number, delayMs: number }
+    | AiChatEventBase & { type: 'compaction', compaction: ScriptAiCompactionDto }
+    | AiChatEventBase & { type: 'compacting', active: boolean }
     | AiChatEventBase & { type: 'done' }
     | AiChatEventBase & { type: 'error', name: ApiErrorName, message: string }
 

@@ -1,5 +1,5 @@
 /**
- * Locale-aware date/time formatting for settings and skill metadata.
+ * Locale-aware date/time formatting and compact token counts for settings and AI metadata.
  */
 
 export function formatDateTime(value: string | null | undefined, locale: string): string {
@@ -14,4 +14,10 @@ export function formatDateTime(value: string | null | undefined, locale: string)
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(parsed)
+}
+
+export function formatCompactTokens(value: number): string {
+  if (value >= 1000)
+    return `${(value / 1000).toFixed(1).replace(/\.0$/u, '')}k`
+  return String(value)
 }

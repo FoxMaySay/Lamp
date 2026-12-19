@@ -164,7 +164,27 @@
         "errorRateLimited": "调用太频繁，等一分钟再试。",
         "errorTimeout": "这次生成超时了，请重试。",
         "errorUpstream": "AI 服务暂时不可用，请检查接口配置后重试。",
-        "errorTooLong": "这一场的对话太长了，新建一个对话再继续。",
+        "errorTooLong": "输入内容过长，压缩失败或超出上限，请精简后再试。",
+        "errorContextOverflow": "上下文超出模型窗口，压缩后仍无法容纳，请精简本场内容或新建对话。",
+        "errorCompactionFailed": "压缩上下文失败，历史对话未受影响，请稍后重试。",
+        "compacting": "正在压缩上下文…",
+        "compactDone": "已生成上下文摘要检查点，原文仍可在历史中回看。",
+        "compactNothing": "当前对话还没有可压缩的较早内容。",
+        "compactBusy": "正在生成或压缩中，稍后再试。",
+        "compactFailed": "压缩上下文失败，历史对话未受影响，请稍后重试。",
+        "compaction": {
+          "divider": "上下文已压缩",
+          "dividerAria": "展开或收起压缩摘要",
+          "tokens": "{before} → {after} tokens",
+          "instructions": "压缩指令：{text}"
+        },
+        "usage": {
+          "title": "本轮上下文用量与缓存命中率",
+          "label": "上下文",
+          "percent": "{percent}%",
+          "tokens": "{used} / {window}",
+          "cache": "缓存 {percent}%"
+        },
         "errorOutputInvalid": "AI 返回的改稿内容无法解析，请重试。",
         "proposal": {
           "title": "建议写入本场",

@@ -164,7 +164,27 @@
         "errorRateLimited": "Too many requests. Try again in a minute.",
         "errorTimeout": "Generation timed out. Try again.",
         "errorUpstream": "The AI service is unavailable right now. Check the endpoint settings and try again.",
-        "errorTooLong": "This conversation is too long — start a new one to continue.",
+        "errorTooLong": "The input is too long and compaction could not fit it — trim the text and try again.",
+        "errorContextOverflow": "The context exceeds the model window even after compaction — trim this scene or start a new conversation.",
+        "errorCompactionFailed": "Couldn't compact the context. The conversation history is untouched; try again later.",
+        "compacting": "Compacting context…",
+        "compactDone": "Context checkpoint created. Original messages are still readable in history.",
+        "compactNothing": "There is no earlier history to compact yet.",
+        "compactBusy": "Generating or compacting right now — try again in a moment.",
+        "compactFailed": "Couldn't compact the context. The conversation history is untouched; try again later.",
+        "compaction": {
+          "divider": "Context compacted",
+          "dividerAria": "Expand or collapse compaction summary",
+          "tokens": "{before} → {after} tokens",
+          "instructions": "Compaction focus: {text}"
+        },
+        "usage": {
+          "title": "Current context usage and cache hit rate",
+          "label": "Context",
+          "percent": "{percent}%",
+          "tokens": "{used} / {window}",
+          "cache": "cache {percent}%"
+        },
         "errorOutputInvalid": "The AI returned a proposal that couldn't be parsed. Try again.",
         "proposal": {
           "title": "Suggested for this scene",

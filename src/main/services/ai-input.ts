@@ -9,6 +9,7 @@
 import type {
   AiChatAttachInput,
   AiChatCancelQueuedInput,
+  AiChatCompactInput,
   AiChatDrainQueueInput,
   AiChatQueueInput,
   AiChatRetryInput,
@@ -270,6 +271,22 @@ export function parseAiChatCancelQueuedInput(payload: unknown): AiChatCancelQueu
   return {
     conversationId: readId(record.conversationId, 'conversationId'),
     messageId: readId(record.messageId, 'messageId'),
+  }
+}
+
+export function parseAiChatCompactInput(payload: unknown): AiChatCompactInput {
+  const record = asRecord(payload, 'body')
+  const conversationId = readId(record.conversationId, 'conversationId')
+  if (record.instructions === undefined || record.instructions === null)
+    return { conversationId }
+  if (typeof record.instructions !== 'string' || record.instructions.length > AI_CHAT_SKILL_ARGS_MAX_LENGTH)
+    throw new DomainError('INVALID_AI_INPUT', { field: 'instructions' })
+  const instructions = record.instructions.trim()
+  return {
+    conversationId,
+    ...(instructions !== ''
+      ? { instructions }
+      : {}),
   }
 }
 

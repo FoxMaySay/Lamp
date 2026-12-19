@@ -7,15 +7,16 @@
  * known default. Saving runs a main-process verification request and reports the rejected field.
  */
 
-import type { AiProvider } from '@shared/types'
+import type { AiConfigUpdateInput, AiProvider } from '@shared/types'
 import Button from '@renderer/components/ui/Button.vue'
 import Field from '@renderer/components/ui/Field.vue'
 import Input from '@renderer/components/ui/Input.vue'
 import Select from '@renderer/components/ui/Select.vue'
+import SwitchRow from '@renderer/components/ui/SwitchRow.vue'
 import { useAiConfig } from '@renderer/composables/useAiConfig'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError } from '@renderer/lib/api'
-import { AI_CONFIG_LIMITS, AI_PROVIDERS, isAiProvider } from '@shared/types'
+import { AI_BUDGET_LIMITS, AI_CONFIG_LIMITS, AI_PROVIDERS, isAiProvider } from '@shared/types'
 import { Loader2, Save } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -34,6 +35,11 @@ const provider = ref<AiProvider>('openai')
 const baseUrl = ref('')
 const apiKey = ref('')
 const model = ref('')
+const contextWindow = ref('')
+const maxOutputTokens = ref('')
+const autoCompact = ref(true)
+const compactThreshold = ref('')
+const compactKeepTokens = ref('')
 
 onMounted(async () => {
   await load()
@@ -44,7 +50,64 @@ onMounted(async () => {
   baseUrl.value = current.baseUrl
   apiKey.value = current.apiKey
   model.value = current.model
+  contextWindow.value = current.contextWindow?.toString() ?? ''
+  maxOutputTokens.value = current.maxOutputTokens?.toString() ?? ''
+  autoCompact.value = current.autoCompact !== false
+  compactThreshold.value = current.compactThreshold?.toString() ?? ''
+  compactKeepTokens.value = current.compactKeepTokens?.toString() ?? ''
 })
+
+function parseOptionalInteger(value: string, min: number, max: number): number | undefined | null {
+  const trimmed = value.trim()
+  if (trimmed === '')
+    return undefined
+  if (!/^\d+$/u.test(trimmed))
+    return null
+  const parsed = Number(trimmed)
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max)
+    return null
+  return parsed
+}
+
+function budgetPayload(): Partial<AiConfigUpdateInput> | null {
+  const parsedContextWindow = parseOptionalInteger(
+    contextWindow.value,
+    AI_BUDGET_LIMITS.contextWindowMin,
+    AI_BUDGET_LIMITS.contextWindowMax,
+  )
+  const parsedMaxOutput = parseOptionalInteger(
+    maxOutputTokens.value,
+    AI_BUDGET_LIMITS.maxOutputTokensMin,
+    AI_BUDGET_LIMITS.maxOutputTokensMax,
+  )
+  const parsedThreshold = parseOptionalInteger(
+    compactThreshold.value,
+    AI_BUDGET_LIMITS.compactThresholdMin,
+    AI_BUDGET_LIMITS.compactThresholdMax,
+  )
+  const parsedKeep = parseOptionalInteger(
+    compactKeepTokens.value,
+    AI_BUDGET_LIMITS.compactKeepTokensMin,
+    AI_BUDGET_LIMITS.compactKeepTokensMax,
+  )
+  if (parsedContextWindow === null || parsedMaxOutput === null || parsedThreshold === null || parsedKeep === null)
+    return null
+  return {
+    ...(parsedContextWindow !== undefined
+      ? { contextWindow: parsedContextWindow }
+      : {}),
+    ...(parsedMaxOutput !== undefined
+      ? { maxOutputTokens: parsedMaxOutput }
+      : {}),
+    autoCompact: autoCompact.value,
+    ...(parsedThreshold !== undefined
+      ? { compactThreshold: parsedThreshold }
+      : {}),
+    ...(parsedKeep !== undefined
+      ? { compactKeepTokens: parsedKeep }
+      : {}),
+  }
+}
 
 const providerOptions = computed(() => AI_PROVIDERS.map(value => ({
   value,
@@ -119,12 +182,22 @@ function saveFailure(cause: unknown): { title: string, description: string } {
 async function submit(): Promise<void> {
   if (!canSave.value || saving.value)
     return
+  const budget = budgetPayload()
+  if (!budget) {
+    toast.show({
+      tone: 'error',
+      title: t('app.settings.ai.saveFailed'),
+      description: t('app.settings.ai.budget.invalid'),
+    })
+    return
+  }
   try {
     await save({
       provider: provider.value,
       baseUrl: baseUrl.value.trim(),
       apiKey: apiKey.value.trim(),
       model: model.value.trim(),
+      ...budget,
     })
     toast.show({
       tone: 'success',
@@ -154,6 +227,11 @@ async function clear(): Promise<void> {
     baseUrl.value = ''
     apiKey.value = ''
     model.value = ''
+    contextWindow.value = ''
+    maxOutputTokens.value = ''
+    autoCompact.value = true
+    compactThreshold.value = ''
+    compactKeepTokens.value = ''
     toast.show({
       tone: 'success',
       title: t('app.settings.ai.cleared'),
@@ -218,6 +296,59 @@ async function clear(): Promise<void> {
             :disabled="loading"
           />
         </Field>
+
+        <div class="flex flex-col gap-4 border-t border-line pt-4">
+          <div>
+            <p class="text-[13px] font-medium text-ink">
+              {{ t('app.settings.ai.budget.title') }}
+            </p>
+            <p class="mt-0.5 text-[12px] leading-5 text-muted">
+              {{ t('app.settings.ai.budget.description') }}
+            </p>
+          </div>
+
+          <Field :label="t('app.settings.ai.budget.contextWindow')" :hint="t('app.settings.ai.budget.contextWindowHint')">
+            <Input
+              v-model="contextWindow"
+              :placeholder="t('app.settings.ai.budget.contextWindowPlaceholder')"
+              :maxlength="9"
+              :disabled="loading"
+            />
+          </Field>
+
+          <Field :label="t('app.settings.ai.budget.maxOutputTokens')" :hint="t('app.settings.ai.budget.maxOutputTokensHint')">
+            <Input
+              v-model="maxOutputTokens"
+              :placeholder="t('app.settings.ai.budget.maxOutputTokensPlaceholder')"
+              :maxlength="6"
+              :disabled="loading"
+            />
+          </Field>
+
+          <SwitchRow
+            v-model="autoCompact"
+            :label="t('app.settings.ai.budget.autoCompact')"
+            :description="t('app.settings.ai.budget.autoCompactDescription')"
+          />
+
+          <Field :label="t('app.settings.ai.budget.compactThreshold')" :hint="t('app.settings.ai.budget.compactThresholdHint')">
+            <Input
+              v-model="compactThreshold"
+              :placeholder="t('app.settings.ai.budget.compactThresholdPlaceholder')"
+              :maxlength="3"
+              :disabled="loading"
+            />
+          </Field>
+
+          <Field :label="t('app.settings.ai.budget.compactKeepTokens')" :hint="t('app.settings.ai.budget.compactKeepTokensHint')">
+            <Input
+              v-model="compactKeepTokens"
+              :placeholder="t('app.settings.ai.budget.compactKeepTokensPlaceholder')"
+              :maxlength="7"
+              :disabled="loading"
+            />
+          </Field>
+        </div>
 
         <div class="flex items-center justify-end gap-2 pt-1">
           <Button v-if="canClear" variant="ghost" size="sm" :disabled="saving || loading" @click="clear">

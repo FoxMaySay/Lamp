@@ -5,6 +5,7 @@
  */
 
 import type { ScriptAiContextDto } from '@shared/types'
+import { formatCompactTokens } from '@renderer/lib/format'
 import { ListTree } from 'lucide-vue-next'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed } from 'vue'
@@ -59,12 +60,6 @@ const totalPercent = computed(() => {
     return 0
   return Math.round((value.total / value.window) * 100)
 })
-
-function formatTokens(value: number): string {
-  if (value >= 1000)
-    return `${(value / 1000).toFixed(1).replace(/\.0$/u, '')}k`
-  return String(value)
-}
 </script>
 
 <template>
@@ -77,7 +72,7 @@ function formatTokens(value: number): string {
         :title="$t('script.editor.ai.contextManifest.trigger')"
       >
         <ListTree class="size-3" :stroke-width="1.8" aria-hidden="true" />
-        <span v-if="tokens">{{ formatTokens(tokens.total) }}</span>
+        <span v-if="tokens">{{ formatCompactTokens(tokens.total) }}</span>
         <span v-else>{{ $t('script.editor.ai.contextManifest.trigger') }}</span>
       </button>
     </PopoverTrigger>
@@ -148,7 +143,7 @@ function formatTokens(value: number): string {
                 {{ row.label }}
               </dt>
               <dd class="font-mono text-[11.5px] text-ink-soft">
-                {{ formatTokens(row.value) }}
+                {{ formatCompactTokens(row.value) }}
               </dd>
             </div>
           </dl>
@@ -157,7 +152,7 @@ function formatTokens(value: number): string {
               {{ $t('script.editor.ai.contextManifest.tokens.total') }}
             </span>
             <span class="font-mono text-[11.5px] text-ink-soft">
-              {{ formatTokens(tokens.total) }} / {{ formatTokens(tokens.window) }}
+              {{ formatCompactTokens(tokens.total) }} / {{ formatCompactTokens(tokens.window) }}
             </span>
           </div>
         </div>

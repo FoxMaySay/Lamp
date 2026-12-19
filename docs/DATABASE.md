@@ -220,6 +220,8 @@ scripts (1)
 
 主题、界面语言、工作台视图等纯渲染层偏好仍保存在 `localStorage` 的 `lamp:` 前缀键中。
 
+AI 相关偏好键：`ai.provider` / `ai.baseUrl` / `ai.apiKey` / `ai.model` 存接口配置；`ai.contextWindow` / `ai.maxOutputTokens` / `ai.autoCompact` / `ai.compactKeepTokens` / `ai.compactThreshold` 存上下文窗口与压缩设置（未写入时按模型名保守默认）；`ai.maxRetries` 存自动重试次数；`ai.tokenCalibration` 存 `{model, ratio}` 形式的最近估算校准系数；`ai.scriptInstruction.<scriptId>` 存剧本级写作指令；`ai.sceneDigest.<sceneId>` 存长场次摘要 `{revision, text, createdAt}`，仅当场次修订仍匹配时生效。
+
 ### 2.11 `script_ai_edits`（AI 改稿提案）
 
 AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修订指纹；应用时重新校验指纹后才写入场景，并保留写入前的块用于撤销。块内容始终从记录读取，渲染层只传 `editId`。
@@ -274,7 +276,7 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 | `error_name` | TEXT | 是 | `NULL` | — | 失败时的稳定错误名（`ApiErrorName`） |
 | `context_json` | TEXT | 否 | `'{}'` | `NOT NULL` | 本轮上下文清单：`sceneId` / `sceneTitle` / `selectionBlockIds` / `baseRevision` / `refs`（`[{kind,id,label}]`，实际注入的 `@` 引用）/ `truncated` / `omittedBlocks` / `tokens`（`{system,memory,context,history,skills,total,window}`）/ `continuedFrom` / `calledSkills`（本轮模型经 `invoke_skill` 加载的技能） |
 | `skills_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 用户消息挂载技能的展开记录 `[{id, handle, label, args?, expanded}]`：保留技能引用、原始参数与展开后正文；发送时由主进程按 id 从 `skills` 表读取并展开模板变量 |
-| `usage_json` | TEXT | 是 | `NULL` | — | token 用量与重试计数：`inputTokens` / `outputTokens` / `totalTokens` / `cachedTokens` / `retryCount`（provider usage 解析与完整预算在 Phase 4 细化） |
+| `usage_json` | TEXT | 是 | `NULL` | — | token 用量与重试计数：`inputTokens` / `outputTokens` / `promptTokens`（包含缓存读取与写入的总输入）/ `totalTokens` / `cachedTokens` / `cacheCreationTokens` / `retryCount`；OpenAI 与 Anthropic 的流式 usage 解析后写入，并用于校准 token 估算系数 |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
 
@@ -309,13 +311,15 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 | `through_message_id` | TEXT | 否 | — | `NOT NULL` | 摘要覆盖到的最后一条消息 ID |
 | `summary` | TEXT | 否 | — | `NOT NULL` | 结构化摘要正文 |
 | `instructions` | TEXT | 否 | `''` | `NOT NULL` | `/compact` 附加指令 |
-| `tokens_before` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (tokens_before >= 0)` | 压缩前估算 token |
-| `tokens_after` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (tokens_after >= 0)` | 压缩后估算 token |
+| `tokens_before` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (tokens_before >= 0)` | 压缩前估算 token（含上一份摘要与待并入消息） |
+| `tokens_after` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (tokens_after >= 0)` | 压缩后估算 token（新摘要 + 保留最近原文） |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 
 索引：
 
 - `idx_script_ai_compactions_conversation (conversation_id, created_at)`：按对话读取检查点。
+
+说明：同一对话可有多条检查点，按 `created_at` 升序取最新一条作为当前生效检查点；再次压缩为增量更新，请求中带上上一份摘要与检查点之后的新消息。原始消息不删除，仅在被摘要覆盖后不再发给模型；渲染层按 `through_message_id` 在对应消息后插入可展开的压缩分隔线。`summary` 或 `instructions` 为空字符串以外的特殊语义由应用层处理（`/compact` 的附加要求存入 `instructions`）。检查点生效后，被摘要范围内作者挂载的技能正文与模型加载过的技能句柄会在构建上下文时按单技能/总量预算重新注入。
 
 ## 3. 枚举与取值
 

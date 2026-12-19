@@ -9,8 +9,9 @@
  */
 
 import type { AiSkill } from '@renderer/composables/useScriptAiSkills'
-import type { ScriptAiBridge } from '@renderer/types/script-ai'
+import type { ScriptAiBridge, ScriptAiCompaction } from '@renderer/types/script-ai'
 import type { AiChatSkillRef, ScriptAiRef } from '@shared/types'
+import AiCompactionDivider from '@renderer/components/ai/AiCompactionDivider.vue'
 import AiComposer from '@renderer/components/ai/AiComposer.vue'
 import AiConversationDialog from '@renderer/components/ai/AiConversationDialog.vue'
 import AiMessageBubble from '@renderer/components/ai/AiMessageBubble.vue'
@@ -19,7 +20,8 @@ import Button from '@renderer/components/ui/Button.vue'
 import { useScriptAiChat } from '@renderer/composables/useScriptAiChat'
 import { useScriptAiSkills } from '@renderer/composables/useScriptAiSkills'
 import { useToast } from '@renderer/composables/useToast'
-import { History, Plus, Sparkles, WandSparkles } from 'lucide-vue-next'
+import { formatCompactTokens } from '@renderer/lib/format'
+import { History, Loader2, Plus, Sparkles, WandSparkles } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -46,10 +48,12 @@ const {
   activeConversation,
   messages,
   streaming,
+  compacting,
   queued,
   sceneScope,
   send,
   stop,
+  compact,
   retry,
   canRetry,
   canContinue,
@@ -83,6 +87,42 @@ const items = computed(() => messages.value.map((message, index, all) => {
       : sameRoleAbove ? 'mt-2' : 'mt-4',
   }
 }))
+
+const compactionsByMessage = computed(() => {
+  const map = new Map<string, ScriptAiCompaction[]>()
+  for (const compaction of activeConversation.value?.compactions ?? []) {
+    const list = map.get(compaction.throughMessageId) ?? []
+    list.push(compaction)
+    map.set(compaction.throughMessageId, list)
+  }
+  return map
+})
+
+const contextUsage = computed(() => {
+  const recent = [...messages.value].reverse()
+  const latestMessage = recent[0]
+  const tokens = recent.find(message => message.context?.tokens)?.context?.tokens
+  if (!tokens || tokens.window <= 0)
+    return null
+  let total = tokens.total
+  const latestCompaction = [
+    ...(activeConversation.value?.compactions ?? []),
+  ].at(-1)
+  if (latestCompaction && latestMessage && latestCompaction.createdAt >= latestMessage.updatedAt)
+    total = Math.max(0, total - (latestCompaction.tokensBefore - latestCompaction.tokensAfter))
+  const percent = Math.min(100, Math.round((total / tokens.window) * 100))
+  const usage = recent.find(message => message.usage)?.usage
+  const prompt = usage?.promptTokens ?? ((usage?.inputTokens ?? 0) + (usage?.cachedTokens ?? 0) + (usage?.cacheCreationTokens ?? 0))
+  const cachePercent = usage?.cachedTokens && prompt > 0
+    ? Math.min(100, Math.round((usage.cachedTokens / prompt) * 100))
+    : null
+  return {
+    percent,
+    total,
+    window: tokens.window,
+    cachePercent,
+  }
+})
 
 const tailSignature = computed(() => {
   const last = messages.value.at(-1)
@@ -120,7 +160,33 @@ watch(() => activeConversation.value?.id, async () => {
   scrollToLatest()
 })
 
+async function handleCompact(instructions: string): Promise<void> {
+  const result = await compact(instructions)
+  if (result.ok) {
+    composer.value?.clear()
+    toast.show({
+      tone: 'success',
+      title: result.compacted
+        ? t('script.editor.ai.compactDone')
+        : t('script.editor.ai.compactNothing'),
+    })
+    return
+  }
+  toast.show({
+    tone: 'error',
+    title: result.reason === 'busy'
+      ? t('script.editor.ai.compactBusy')
+      : t('script.editor.ai.compactFailed'),
+  })
+}
+
 async function handleSend(payload: { text: string, skills: AiChatSkillRef[], refs: ScriptAiRef[] }): Promise<void> {
+  const trimmed = payload.text.trim()
+  const compactPrefix = trimmed === '/compact' || trimmed.startsWith('/compact ')
+  if (compactPrefix && payload.skills.length === 0 && payload.refs.length === 0) {
+    await handleCompact(trimmed.slice('/compact'.length).trim())
+    return
+  }
   const result = await send(payload)
   if (result.ok) {
     composer.value?.clear()
@@ -358,8 +424,44 @@ function handleCreateConversation(): void {
             @dismiss="dismissProposal(item.message.id)"
             @undo="handleUndo(item.message.id)"
           />
+          <template v-for="compaction in compactionsByMessage.get(item.message.id) ?? []" :key="compaction.id">
+            <AiCompactionDivider :compaction="compaction" />
+          </template>
         </div>
       </div>
+    </div>
+
+    <div
+      v-if="compacting"
+      class="flex shrink-0 items-center gap-1.5 border-t border-line px-4 py-1.5 text-[12px] text-muted"
+      role="status"
+    >
+      <Loader2 class="size-3 animate-spin shrink-0" :stroke-width="1.8" aria-hidden="true" />
+      <span>{{ $t('script.editor.ai.compacting') }}</span>
+    </div>
+
+    <div
+      v-if="contextUsage && messages.length > 0"
+      class="flex shrink-0 items-center gap-2 border-t border-line px-4 py-1.5 text-[11.5px] text-muted"
+      :title="$t('script.editor.ai.usage.title')"
+    >
+      <span class="shrink-0">{{ $t('script.editor.ai.usage.label') }}</span>
+      <span class="h-1 min-w-16 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+        <span
+          class="block h-full rounded-full transition-[width] duration-300"
+          :class="contextUsage.percent >= 80 ? 'bg-warning' : 'bg-accent'"
+          :style="{ width: `${contextUsage.percent}%` }"
+        />
+      </span>
+      <span class="shrink-0 font-medium text-ink-soft">
+        {{ $t('script.editor.ai.usage.percent', { percent: contextUsage.percent }) }}
+      </span>
+      <span class="shrink-0 font-mono text-[11px]">
+        {{ $t('script.editor.ai.usage.tokens', { used: formatCompactTokens(contextUsage.total), window: formatCompactTokens(contextUsage.window) }) }}
+      </span>
+      <span v-if="contextUsage.cachePercent !== null" class="shrink-0">
+        {{ $t('script.editor.ai.usage.cache', { percent: contextUsage.cachePercent }) }}
+      </span>
     </div>
 
     <AiComposer

@@ -8,6 +8,7 @@
 
 import type { ScriptBlock } from '@shared/types'
 import type {
+  ScriptAiCompactionDto,
   ScriptAiMessageDto,
   ScriptAiProposalDto,
   ScriptAiSkillUse,
@@ -18,6 +19,7 @@ export type {
   AiChatEvent,
   AiChatSkillRef,
   ScriptAiCalledSkill,
+  ScriptAiCompactionDto,
   ScriptAiContextDto,
   ScriptAiContextTokensDto,
   ScriptAiMessageStatus,
@@ -45,6 +47,8 @@ export interface ScriptAiMessage extends Omit<ScriptAiMessageDto, 'proposal'> {
   }
 }
 
+export type ScriptAiCompaction = ScriptAiCompactionDto
+
 export interface ScriptAiConversation {
   id: string
   scriptId: string
@@ -52,6 +56,7 @@ export interface ScriptAiConversation {
   createdAt: string
   updatedAt: string
   messages: ScriptAiMessage[]
+  compactions: ScriptAiCompaction[]
   activeRunId: string | null
 }
 
@@ -67,6 +72,10 @@ export interface ScriptAiQueuedMessage {
 }
 
 export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene' | 'skill-too-long' | 'skill-missing' | 'flush-failed' | 'failed'
+
+export type ScriptAiCompactFailure = 'empty' | 'busy' | 'failed'
+
+export type ScriptAiCompactResult = { ok: true, compacted: boolean } | { ok: false, reason: ScriptAiCompactFailure }
 
 export type ScriptAiApplyFailure = 'stale' | 'empty' | 'busy' | 'wrong-scene' | 'failed'
 

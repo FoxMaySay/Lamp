@@ -13,6 +13,8 @@ const ERROR_KEYS: Record<string, string> = {
   AI_RATE_LIMITED: 'script.editor.ai.errorRateLimited',
   AI_TIMEOUT: 'script.editor.ai.errorTimeout',
   AI_UPSTREAM_ERROR: 'script.editor.ai.errorUpstream',
+  AI_CONTEXT_OVERFLOW: 'script.editor.ai.errorContextOverflow',
+  AI_COMPACTION_FAILED: 'script.editor.ai.errorCompactionFailed',
   AI_INPUT_TOO_LONG: 'script.editor.ai.errorTooLong',
   AI_OUTPUT_INVALID: 'script.editor.ai.errorOutputInvalid',
   AI_SKILL_EXPANDED_TOO_LONG: 'script.editor.ai.errorSkillTooLong',

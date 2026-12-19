@@ -9,6 +9,7 @@
 import type {
   AiLegacyConversationInput,
   ScriptAiCalledSkill,
+  ScriptAiCompactionDto,
   ScriptAiContextDto,
   ScriptAiContextTokensDto,
   ScriptAiConversationDto,
@@ -69,6 +70,28 @@ interface EditProposalRow {
   mode: ScriptAiProposalMode
   target_block_ids_json: string
   blocks_json: string
+}
+
+interface CompactionRow {
+  id: string
+  conversation_id: string
+  through_message_id: string
+  summary: string
+  instructions: string
+  tokens_before: number
+  tokens_after: number
+  created_at: string
+}
+
+export interface InsertCompactionInput {
+  id: string
+  conversationId: string
+  throughMessageId: string
+  summary: string
+  instructions: string
+  tokensBefore: number
+  tokensAfter: number
+  createdAt: string
 }
 
 export interface InsertMessageInput {
@@ -238,8 +261,10 @@ function parseUsage(raw: string | null): ScriptAiUsageDto | undefined {
   for (const key of [
     'inputTokens',
     'outputTokens',
+    'promptTokens',
     'totalTokens',
     'cachedTokens',
+    'cacheCreationTokens',
     'retryCount',
   ] as const) {
     if (typeof parsed[key] === 'number' && Number.isFinite(parsed[key]))
@@ -462,7 +487,61 @@ export class AiSessionStore {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       messages: this.messageRows(row.id).map(message => this.toMessageDto(message)),
+      compactions: this.listCompactions(row.id),
       activeRunId: this.activeRunId(row.id),
+    }
+  }
+
+  private toCompactionDto(row: CompactionRow): ScriptAiCompactionDto {
+    return {
+      id: row.id,
+      conversationId: row.conversation_id,
+      throughMessageId: row.through_message_id,
+      summary: row.summary,
+      instructions: row.instructions,
+      tokensBefore: row.tokens_before,
+      tokensAfter: row.tokens_after,
+      createdAt: row.created_at,
+    }
+  }
+
+  listCompactions(conversationId: string): ScriptAiCompactionDto[] {
+    const rows = this.db.prepare(`
+      SELECT id, conversation_id, through_message_id, summary, instructions,
+        tokens_before, tokens_after, created_at
+      FROM script_ai_compactions
+      WHERE conversation_id = ?
+      ORDER BY created_at ASC, id ASC
+    `).all(conversationId) as unknown as CompactionRow[]
+    return rows.map(row => this.toCompactionDto(row))
+  }
+
+  insertCompaction(input: InsertCompactionInput): ScriptAiCompactionDto {
+    this.db.prepare(`
+      INSERT INTO script_ai_compactions (
+        id, conversation_id, through_message_id, summary, instructions,
+        tokens_before, tokens_after, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      input.id,
+      input.conversationId,
+      input.throughMessageId,
+      input.summary,
+      input.instructions,
+      input.tokensBefore,
+      input.tokensAfter,
+      input.createdAt,
+    )
+    return {
+      id: input.id,
+      conversationId: input.conversationId,
+      throughMessageId: input.throughMessageId,
+      summary: input.summary,
+      instructions: input.instructions,
+      tokensBefore: input.tokensBefore,
+      tokensAfter: input.tokensAfter,
+      createdAt: input.createdAt,
     }
   }
 

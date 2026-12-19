@@ -8,6 +8,7 @@
 
 import type {
   AiChatAttachResult,
+  AiChatCompactResult,
   AiChatDrainQueueResult,
   AiChatQueueResult,
   AiChatRetryResult,
@@ -44,6 +45,7 @@ import { applyScriptAiEdit, discardScriptAiEdit, revertScriptAiEdit } from './se
 import {
   parseAiChatAttachInput,
   parseAiChatCancelQueuedInput,
+  parseAiChatCompactInput,
   parseAiChatDrainQueueInput,
   parseAiChatQueueInput,
   parseAiChatRetryInput,
@@ -243,6 +245,7 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
     return null
   })
   handle<AiChatRetryResult>('ai-chat:retry', payload => runner.retry(parseAiChatRetryInput(payload)))
+  handle<AiChatCompactResult>('ai-chat:compact', payload => runner.compact(parseAiChatCompactInput(payload)))
 
   handle('ai-edits:apply', (scriptId, editId) =>
     applyScriptAiEdit(store, requiredId(scriptId, 'scriptId'), requiredId(editId, 'editId')))

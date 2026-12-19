@@ -46,6 +46,22 @@ export interface ScriptAiPromptCopy {
     statusUndone: string
     statusDismissed: string
     statusStale: string
+    skillBodyOmitted: string
+  }
+  compaction: {
+    system: string
+    previousHeader: string
+    transcriptHeader: string
+    instructionsHeader: string
+    historySummary: string
+    rehydratedSkillsHeader: string
+    degradedNote: string
+    userLabel: string
+    assistantLabel: string
+  }
+  sceneDigest: {
+    system: string
+    request: string
   }
   tool: {
     description: string
@@ -80,6 +96,7 @@ export interface ScriptAiPromptCopy {
     refLine: string
     refKinds: Record<ScriptAiRefKind, string>
     selectionHint: string
+    sceneDigestHeader: string
   }
   defaultSkills: Record<ScriptAiDefaultSkillId, DefaultAiSkillPromptCopy>
   skillCatalog: {

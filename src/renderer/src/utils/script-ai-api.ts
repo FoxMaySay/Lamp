@@ -10,6 +10,8 @@ import type {
   AiChatAttachInput,
   AiChatAttachResult,
   AiChatCancelQueuedInput,
+  AiChatCompactInput,
+  AiChatCompactResult,
   AiChatDrainQueueInput,
   AiChatDrainQueueResult,
   AiChatQueueInput,
@@ -62,6 +64,8 @@ export function createScriptAiClient() {
         call(window.api.ai.chat.stop(input)),
       retry: (input: AiChatRetryInput): Promise<AiChatRetryResult> =>
         call(window.api.ai.chat.retry(input)),
+      compact: (input: AiChatCompactInput): Promise<AiChatCompactResult> =>
+        call(window.api.ai.chat.compact(input)),
     },
     edits: {
       apply: (scriptId: string, editId: string): Promise<ScriptAiEditResultDto> =>

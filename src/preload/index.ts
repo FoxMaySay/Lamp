@@ -9,6 +9,7 @@
 import type { IpcRendererEvent } from 'electron'
 import type {
   AiChatAttachResult,
+  AiChatCompactResult,
   AiChatDrainQueueResult,
   AiChatEvent,
   AiChatQueueResult,
@@ -156,6 +157,7 @@ const api: ElectronApi = {
       attach: input => invoke<AiChatAttachResult | null>('ai-chat:attach', input),
       stop: input => invoke<null>('ai-chat:stop', input),
       retry: input => invoke<AiChatRetryResult>('ai-chat:retry', input),
+      compact: input => invoke<AiChatCompactResult>('ai-chat:compact', input),
       onEvent: (listener: (event: AiChatEvent) => void) => {
         const handler = (_event: IpcRendererEvent, event: AiChatEvent): void => listener(event)
         ipcRenderer.on('ai-chat:event', handler)

@@ -8,6 +8,7 @@
  */
 
 import type { AiConfigDto, ScriptAiUsageDto } from '@shared/types'
+import { resolveAiModelLimits } from '@shared/ai/tokens'
 import { DomainError } from './errors'
 
 export interface AiToolCall {
@@ -40,13 +41,18 @@ export interface AiStreamRequest {
   messages: AiChatMessage[]
   tools?: AiToolDefinition[]
   signal: AbortSignal
+  /** Overrides the configured/model max output for one request (e.g. a compact summary). */
+  maxOutputTokens?: number
 }
 
 const IDLE_TIMEOUT_MS = 120_000
 const VERIFY_TIMEOUT_MS = 15_000
-const MAX_OUTPUT_TOKENS = 8192
 const TEMPERATURE = 0.8
 const ANTHROPIC_VERSION = '2023-06-01'
+
+function requestMaxOutputTokens(config: AiConfigDto, request: AiStreamRequest): number {
+  return request.maxOutputTokens ?? config.maxOutputTokens ?? resolveAiModelLimits(config.model).maxOutputTokens
+}
 
 interface IdleTimer {
   signal: AbortSignal
@@ -91,6 +97,14 @@ function isToolUnsupportedError(status: number, body: string): boolean {
   if (!lower.includes('tool') && !lower.includes('function'))
     return false
   return /not supported|unsupported|does not support|doesn't support|not allowed|not permitted|unrecognized|unknown|unexpected|extra inputs|invalid/u.test(lower)
+}
+
+const CONTEXT_OVERFLOW_PATTERN = /context[_\s-]?(?:length|window)|maximum context|prompt is too long|prompt too long|input is too long|input length|too many tokens|tokens? exceed|exceeds? (?:the )?(?:context|maximum|max)|reduce the length|request too large|context.*exceed|exceed.*context/iu
+
+export function isContextOverflowError(status: number, body: string): boolean {
+  if (status !== 400 && status !== 413 && status !== 422)
+    return false
+  return CONTEXT_OVERFLOW_PATTERN.test(body)
 }
 
 function networkError(cause: unknown): DomainError {
@@ -191,6 +205,14 @@ async function openStream(
     const headerDelay = parseRetryAfter(response.headers.get('retry-after'))
     const body = await readErrorBody(response)
     const retryAfterMs = headerDelay ?? retryAfterFromBody(body)
+    if (isContextOverflowError(response.status, body)) {
+      throw new DomainError('AI_CONTEXT_OVERFLOW', {
+        status: response.status,
+        ...(retryAfterMs !== undefined
+          ? { retryAfterMs }
+          : {}),
+      })
+    }
     if (request.tools && request.tools.length > 0 && isToolUnsupportedError(response.status, body)) {
       throw new DomainError('AI_UPSTREAM_ERROR', {
         status: response.status,
@@ -313,8 +335,10 @@ function parseOpenAiUsage(value: unknown): ScriptAiUsageDto | null {
   const inputTokens = finiteNumber(record.prompt_tokens)
   const outputTokens = finiteNumber(record.completion_tokens)
   const totalTokens = finiteNumber(record.total_tokens)
-  if (inputTokens !== undefined)
+  if (inputTokens !== undefined) {
     usage.inputTokens = inputTokens
+    usage.promptTokens = inputTokens
+  }
   if (outputTokens !== undefined)
     usage.outputTokens = outputTokens
   if (totalTokens !== undefined)
@@ -407,7 +431,7 @@ async function* streamOpenAi(
     messages: toOpenAiMessages(request.messages),
     stream: true,
     stream_options: { include_usage: true },
-    max_tokens: MAX_OUTPUT_TOKENS,
+    max_tokens: requestMaxOutputTokens(config, request),
     temperature: TEMPERATURE,
   }
   if (request.tools && request.tools.length > 0) {
@@ -605,7 +629,7 @@ async function* streamAnthropic(
 
   const body: Record<string, unknown> = {
     model: config.model,
-    max_tokens: MAX_OUTPUT_TOKENS,
+    max_tokens: requestMaxOutputTokens(config, request),
     stream: true,
     temperature: TEMPERATURE,
     messages: conversation,
@@ -652,8 +676,15 @@ async function* streamAnthropic(
       usage.cachedTokens = cached
       changed = true
     }
+    const cacheCreation = finiteNumber(record.cache_creation_input_tokens)
+    if (cacheCreation !== undefined) {
+      usage.cacheCreationTokens = cacheCreation
+      changed = true
+    }
     if (changed) {
-      const total = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) + (usage.cachedTokens ?? 0)
+      const prompt = (usage.inputTokens ?? 0) + (usage.cachedTokens ?? 0) + (usage.cacheCreationTokens ?? 0)
+      usage.promptTokens = prompt
+      const total = prompt + (usage.outputTokens ?? 0)
       if (total > 0)
         usage.totalTokens = total
     }

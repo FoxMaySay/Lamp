@@ -10,6 +10,7 @@
 
 import type {
   AppLocale,
+  ScriptAiCompactionDto,
   ScriptAiContextDto,
   ScriptAiProposalMode,
   ScriptAiProposalStatus,
@@ -22,10 +23,12 @@ import type { LocalStore, ScriptRecord, ScriptSceneRecord, StoreFile } from '../
 import type { AiChatMessage } from './ai-client'
 import type { SkillCatalogEntry } from './ai-skills'
 import { fillPrompt, getScriptAiPrompts } from '@shared/ai/prompts'
-import { estimateAiTokens, resolveAiContextWindow } from '@shared/ai/tokens'
+import { estimateAiTokens, resolveAiContextWindow, truncateToTokenBudget } from '@shared/ai/tokens'
+import { isModelInvocableSkill } from '@shared/types'
 import { normalizeStoredBlocks, scriptBlocksRevision } from '@shared/utils/script-blocks'
-import { fenceSafe, oneLine, renderSceneBody, SCENE_BODY_BUDGET_CHARS, SCRIPT_AI_TOOL_NAME } from './ai-prompt'
-import { renderSkillUserMessage } from './ai-skills'
+import { parseJsonObject } from './ai-json'
+import { fenceSafe, oneLine, renderSceneBody, SCENE_BODY_BUDGET_CHARS, SCENE_DIGEST_PREFERENCE_PREFIX, SCRIPT_AI_TOOL_NAME } from './ai-prompt'
+import { renderSkillUserMessage, wrapSkillBody } from './ai-skills'
 import { DomainError } from './errors'
 import { getAppLocale } from './locale'
 import { requireScript, sortScenes } from './script-access'
@@ -44,6 +47,9 @@ const STORYBOARDS_BUDGET_CHARS = 1800
 const STORYBOARD_DESCRIPTION_CHARS = 80
 const REFS_BUDGET_CHARS = 4000
 const REF_MIN_CONTENT_CHARS = 40
+const MICRO_PRUNE_KEEP_TURNS = 6
+const REHYDRATE_SINGLE_SKILL_TOKENS = 5000
+const REHYDRATE_TOTAL_SKILL_TOKENS = 25_000
 
 type ScriptAiPromptCopy = ReturnType<typeof getScriptAiPrompts>
 
@@ -54,10 +60,16 @@ export interface ScriptAiHistoryProposal {
 }
 
 export interface ScriptAiHistoryMessage {
-  role: 'user' | 'assistant'
+  role: 'user' | 'assistant' | 'summary'
   content: string
   skills?: ScriptAiSkillUse[]
   proposal?: ScriptAiHistoryProposal
+  /** Older skill bodies were replaced by a short placeholder during L1 micro-pruning. */
+  prunedSkills?: boolean
+  /** On a summary entry: author-mounted skills that were folded into the checkpoint. */
+  mountedSkills?: ScriptAiSkillUse[]
+  /** On a summary entry: model-loaded skill handles folded into the checkpoint. */
+  calledSkillHandles?: string[]
   /** Marks the message this turn is answering, kept even when it has no text (reference-only turns). */
   current?: boolean
 }
@@ -82,10 +94,53 @@ function scriptInstructionPreferenceKey(scriptId: string): string {
 }
 
 /**
+ * L1 micro-pruning without a model call: beyond the recent turns, old skill bodies collapse to a
+ * placeholder and adjacent assistant replies without proposals merge into one entry.
+ */
+export function microPruneHistory(entries: ScriptAiHistoryMessage[]): ScriptAiHistoryMessage[] {
+  let userCount = 0
+  let cutoff = 0
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    if (entries[index]?.role !== 'user')
+      continue
+    userCount += 1
+    if (userCount >= MICRO_PRUNE_KEEP_TURNS) {
+      cutoff = index
+      break
+    }
+  }
+  if (cutoff <= 0)
+    return entries
+  const prunedOld: ScriptAiHistoryMessage[] = []
+  for (const entry of entries.slice(0, cutoff)) {
+    const next: ScriptAiHistoryMessage = { ...entry }
+    if (next.role === 'user' && (next.skills?.length ?? 0) > 0)
+      next.prunedSkills = true
+    if (next.role === 'assistant') {
+      const previous = prunedOld.at(-1)
+      if (previous && previous.role === 'assistant' && !previous.proposal && !next.proposal) {
+        previous.content = [previous.content, next.content]
+          .filter(part => part !== '')
+          .join('\n\n')
+        continue
+      }
+    }
+    prunedOld.push(next)
+  }
+  return [
+    ...prunedOld,
+    ...entries.slice(cutoff),
+  ]
+}
+
+/**
  * Projects stored conversation messages into the history shape the builder renders.
  *
  * Messages that only carry a proposal or only carry skills are kept: the old plain-text filter
  * dropped them, which made the model forget about its own proposals and skill-only commands.
+ * The effective compaction checkpoint replaces everything up to its `throughMessageId` with one
+ * summary entry, while messages after it stay verbatim. L1 micro-pruning then strips old skill
+ * bodies (beyond the recent turns) and merges adjacent old assistant replies without a model call.
  */
 export function projectHistory(
   messages: Array<{
@@ -101,14 +156,54 @@ export function projectHistory(
     }
   }>,
   throughMessageId: string,
+  compactions: ScriptAiCompactionDto[] = [],
   limit = HISTORY_LIMIT,
+  microPrune = false,
 ): ScriptAiHistoryMessage[] {
   const index = messages.findIndex(message => message.id === throughMessageId)
   const slice = index >= 0
     ? messages.slice(0, index + 1)
     : messages
-  const result: ScriptAiHistoryMessage[] = []
-  for (const message of slice) {
+  let cutIndex = -1
+  let activeCompaction: ScriptAiCompactionDto | null = null
+  for (const compaction of compactions) {
+    const found = slice.findIndex(message => message.id === compaction.throughMessageId)
+    if (found >= 0 && found < slice.length - 1) {
+      cutIndex = found
+      activeCompaction = compaction
+    }
+  }
+  const scanned = cutIndex >= 0
+    ? slice.slice(cutIndex + 1)
+    : slice
+
+  const entries: ScriptAiHistoryMessage[] = []
+  if (activeCompaction && activeCompaction.summary.trim() !== '') {
+    const mountedSkills: ScriptAiSkillUse[] = []
+    const calledSkillHandles: string[] = []
+    for (const message of slice.slice(0, cutIndex + 1)) {
+      if (message.role === 'user' && (message.skills?.length ?? 0) > 0) {
+        mountedSkills.push(...(message.skills ?? []))
+        continue
+      }
+      if (message.role === 'assistant') {
+        for (const skill of message.context?.calledSkills ?? [])
+          calledSkillHandles.push(skill.handle)
+      }
+    }
+    entries.push({
+      role: 'summary',
+      content: activeCompaction.summary.trim(),
+      ...(mountedSkills.length > 0
+        ? { mountedSkills }
+        : {}),
+      ...(calledSkillHandles.length > 0
+        ? { calledSkillHandles }
+        : {}),
+    })
+  }
+
+  for (const message of scanned) {
     const current = message.id === throughMessageId
     if (message.role === 'user') {
       const skills = message.skills ?? []
@@ -119,7 +214,7 @@ export function projectHistory(
           continue
         content = refs.map(ref => `@${ref.label ?? ref.id}`).join(' ')
       }
-      result.push({
+      entries.push({
         role: 'user',
         content,
         ...(skills.length > 0
@@ -143,9 +238,38 @@ export function projectHistory(
         status: proposal.status,
       }
     }
-    result.push(entry)
+    entries.push(entry)
   }
-  return result.slice(-limit)
+
+  const summaries = entries.filter(entry => entry.role === 'summary')
+  const rest = entries.filter(entry => entry.role !== 'summary')
+  const projected = [
+    ...summaries,
+    ...rest.slice(-limit),
+  ]
+  return microPrune
+    ? microPruneHistory(projected)
+    : projected
+}
+
+function estimateHistoryEntryTokens(entry: ScriptAiHistoryMessage, copy: ScriptAiPromptCopy): number {
+  if (entry.role === 'summary') {
+    return estimateAiTokens(fillPrompt(copy.compaction.historySummary, {
+      summary: fenceSafe(entry.content),
+    }))
+  }
+  const rendered = renderHistoryEntry(entry, copy)
+  return estimateAiTokens(rendered?.content ?? '')
+}
+
+export function estimateHistoryPruneSavings(history: ScriptAiHistoryMessage[], locale: AppLocale): number {
+  const pruned = microPruneHistory(history)
+  if (pruned === history)
+    return 0
+  const copy = getScriptAiPrompts(locale)
+  const before = history.reduce((total, entry) => total + estimateHistoryEntryTokens(entry, copy), 0)
+  const after = pruned.reduce((total, entry) => total + estimateHistoryEntryTokens(entry, copy), 0)
+  return Math.max(0, before - after)
 }
 
 function clipChars(text: string, maxChars: number): { text: string, truncated: boolean } {
@@ -463,6 +587,8 @@ function dynamicSection(input: {
   selectionBlockIds: string[]
   refs: ScriptAiRef[]
   copy: ScriptAiPromptCopy
+  sceneDigest?: string
+  sceneBodyBudgetChars?: number
 }): DynamicContextResult {
   const { script, scene, copy } = input
   const scenes = sortScenes(script.scenes)
@@ -471,7 +597,13 @@ function dynamicSection(input: {
   const selectedIds = new Set(input.selectionBlockIds.filter(id => blocks.some(block => block.id === id)))
   let truncated = false
 
-  const body = renderSceneBody(blocks, selectedIds, copy, SCENE_BODY_BUDGET_CHARS)
+  const body = renderSceneBody(
+    blocks,
+    selectedIds,
+    copy,
+    input.sceneBodyBudgetChars ?? SCENE_BODY_BUDGET_CHARS,
+    input.sceneDigest,
+  )
   if (body.truncated)
     truncated = true
 
@@ -664,7 +796,21 @@ function dynamicSection(input: {
 }
 
 function renderHistoryEntry(entry: ScriptAiHistoryMessage, copy: ScriptAiPromptCopy): { role: 'user' | 'assistant', content: string } | null {
+  if (entry.role === 'summary')
+    return null
   if (entry.role === 'user') {
+    if (entry.prunedSkills && (entry.skills?.length ?? 0) > 0) {
+      const text = entry.content.trim()
+      const omitted = entry.skills?.map(skill => fillPrompt(copy.history.skillBodyOmitted, {
+        handle: skill.handle || skill.label,
+      })) ?? []
+      const content = [text, ...omitted]
+        .filter(part => part !== '')
+        .join('\n\n')
+      return content === ''
+        ? null
+        : { role: 'user', content }
+    }
     const content = renderSkillUserMessage(entry.content, entry.skills ?? [])
     if (content.trim() === '') {
       return entry.current === true
@@ -685,13 +831,91 @@ function renderHistoryEntry(entry: ScriptAiHistoryMessage, copy: ScriptAiPromptC
     : { role: 'assistant', content: joined }
 }
 
+function readSceneDigest(preferences: Record<string, string>, scene: ScriptSceneRecord, blocks: ScriptBlock[]): string | undefined {
+  const record = parseJsonObject(preferences[`${SCENE_DIGEST_PREFERENCE_PREFIX}${scene.id}`] ?? '')
+  if (!record || typeof record.revision !== 'string' || typeof record.text !== 'string' || record.text.trim() === '')
+    return undefined
+  return record.revision === scriptBlocksRevision(blocks)
+    ? record.text
+    : undefined
+}
+
+interface SkillCandidate {
+  handle: string
+  label: string
+  body: string
+  order: number
+}
+
+function renderRehydratedSkills(
+  summaryEntries: ScriptAiHistoryMessage[],
+  activeSkills: ScriptAiSkillUse[],
+  skills: StoreFile['skills'],
+  copy: ScriptAiPromptCopy,
+): string {
+  const activeHandles = new Set(activeSkills.map(skill => (skill.handle || skill.label).toLowerCase()))
+  const latest = new Map<string, SkillCandidate>()
+  let order = 0
+  const add = (handle: string, label: string, body: string): void => {
+    const trimmedHandle = handle.trim()
+    const trimmedBody = body.trim()
+    if (trimmedHandle === '' || trimmedBody === '')
+      return
+    const lower = trimmedHandle.toLowerCase()
+    if (activeHandles.has(lower))
+      return
+    latest.set(lower, {
+      handle: trimmedHandle,
+      label: label.trim() || trimmedHandle,
+      body: trimmedBody,
+      order: order++,
+    })
+  }
+  for (const entry of summaryEntries) {
+    if (entry.role !== 'summary')
+      continue
+    for (const skill of entry.mountedSkills ?? [])
+      add(skill.handle || skill.label, skill.label, skill.expanded)
+    for (const handle of entry.calledSkillHandles ?? []) {
+      const skill = skills.find(item => item.handle.toLowerCase() === handle.toLowerCase())
+      if (skill && isModelInvocableSkill(skill))
+        add(skill.handle, skill.name, skill.content)
+    }
+  }
+  if (latest.size === 0)
+    return ''
+  const ordered = [
+    ...latest.values(),
+  ].sort((left, right) => left.order - right.order)
+  const kept: string[] = []
+  let totalTokens = 0
+  for (let index = ordered.length - 1; index >= 0; index -= 1) {
+    const item = ordered[index]
+    if (!item)
+      continue
+    const clipped = truncateToTokenBudget(item.body, REHYDRATE_SINGLE_SKILL_TOKENS).text
+    const tokens = estimateAiTokens(clipped)
+    if (totalTokens + tokens > REHYDRATE_TOTAL_SKILL_TOKENS)
+      break
+    totalTokens += tokens
+    kept.unshift(wrapSkillBody(item.handle, item.label, clipped))
+  }
+  if (kept.length === 0)
+    return ''
+  return `${copy.compaction.rehydratedSkillsHeader}\n${kept.join('\n')}`
+}
+
 export class AiContextBuilder {
   private readonly locale: AppLocale
   private readonly model: string
+  private readonly windowTokens?: number
+  private readonly sceneBodyBudgetChars: number
 
-  constructor(locale: AppLocale, model: string) {
+  constructor(locale: AppLocale, model: string, windowTokens?: number, sceneBodyBudgetChars = SCENE_BODY_BUDGET_CHARS) {
     this.locale = locale
     this.model = model
+    this.windowTokens = windowTokens
+    this.sceneBodyBudgetChars = sceneBodyBudgetChars
   }
 
   build(input: BuildAiTurnContextInput): BuiltAiTurnContext {
@@ -715,22 +939,48 @@ export class AiContextBuilder {
       copy,
     })
 
+    const sceneDigest = readSceneDigest(
+      input.state.preferences,
+      scene,
+      normalizeStoredBlocks(scene.blocks),
+    )
+
     const dynamic = dynamicSection({
       script,
       scene,
       selectionBlockIds: input.selectionBlockIds,
       refs: input.refs,
       copy,
+      sceneBodyBudgetChars: this.sceneBodyBudgetChars,
+      ...(sceneDigest
+        ? { sceneDigest }
+        : {}),
     })
 
+    const summaryEntries = input.history.filter(entry => entry.role === 'summary')
+    const regularHistory = input.history.filter(entry => entry.role !== 'summary')
     const renderedHistory: Array<{ role: 'user' | 'assistant', content: string, cacheBreakpoint?: boolean }> = []
-    for (const entry of input.history) {
+    for (const entry of regularHistory) {
       const rendered = renderHistoryEntry(entry, copy)
       if (rendered)
         renderedHistory.push(rendered)
     }
+    const summaryTexts = summaryEntries
+      .map(entry => entry.content.trim())
+      .filter(text => text !== '')
+      .map(summary => fillPrompt(copy.compaction.historySummary, {
+        summary: fenceSafe(summary),
+      }))
+    const summaryTokens = summaryTexts.reduce((total, text) => total + estimateAiTokens(text), 0)
+    const lastUserEntry = [...regularHistory].reverse().find(entry => entry.role === 'user')
+    const rehydratedText = renderRehydratedSkills(
+      summaryEntries,
+      lastUserEntry?.skills ?? [],
+      input.state.skills,
+      copy,
+    )
+    const rehydratedTokens = estimateAiTokens(rehydratedText)
 
-    const lastUserEntry = [...input.history].reverse().find(entry => entry.role === 'user')
     const currentSkillsTokens = estimateAiTokens(
       (lastUserEntry?.skills ?? [])
         .map(skill => renderSkillUserMessage('', [skill]))
@@ -740,7 +990,7 @@ export class AiContextBuilder {
       (total, entry) => total + estimateAiTokens(entry.content),
       0,
     )
-    const historyTokens = Math.max(0, historyTokensRaw - currentSkillsTokens)
+    const historyMessagesTokens = Math.max(0, historyTokensRaw - currentSkillsTokens)
 
     const currentUserIndex = (() => {
       for (let index = renderedHistory.length - 1; index >= 0; index -= 1) {
@@ -753,6 +1003,20 @@ export class AiContextBuilder {
     const messages: AiChatMessage[] = [
       { role: 'system', content: systemText, cacheBreakpoint: true },
       { role: 'system', content: memory.text, cacheBreakpoint: true },
+      ...summaryTexts.map(text => ({
+        role: 'system' as const,
+        content: text,
+        cacheBreakpoint: true,
+      })),
+      ...(rehydratedText !== ''
+        ? [
+            {
+              role: 'system' as const,
+              content: rehydratedText,
+              cacheBreakpoint: true,
+            },
+          ]
+        : []),
     ]
 
     if (currentUserIndex >= 0) {
@@ -792,7 +1056,9 @@ export class AiContextBuilder {
     const systemTokens = estimateAiTokens(systemText)
     const memoryTokens = estimateAiTokens(memory.text)
     const contextTokens = estimateAiTokens(dynamic.text)
-    const totalTokens = systemTokens + memoryTokens + contextTokens + historyTokensRaw
+    const skillsTokens = currentSkillsTokens + rehydratedTokens
+    const historyTokens = historyMessagesTokens + summaryTokens
+    const totalTokens = systemTokens + memoryTokens + contextTokens + historyTokensRaw + summaryTokens + rehydratedTokens
     const manifest: ScriptAiContextDto = {
       sceneId: scene.id,
       sceneTitle: scene.title,
@@ -812,9 +1078,9 @@ export class AiContextBuilder {
         memory: memoryTokens,
         context: contextTokens,
         history: historyTokens,
-        skills: currentSkillsTokens,
+        skills: skillsTokens,
         total: totalTokens,
-        window: resolveAiContextWindow(this.model),
+        window: this.windowTokens ?? resolveAiContextWindow(this.model),
       },
     }
 

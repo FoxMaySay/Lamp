@@ -17,6 +17,7 @@ import { parseJsonObjectText } from './ai-json'
 
 export const SCRIPT_AI_TOOL_NAME = 'propose_script_blocks'
 export const INVOKE_SKILL_TOOL_NAME = 'invoke_skill'
+export const SCENE_DIGEST_PREFERENCE_PREFIX = 'ai.sceneDigest.'
 
 export const SCENE_BODY_BUDGET_CHARS = 24_000
 const MAX_PROPOSED_BLOCKS = SCRIPT_SCENE_BLOCK_MAX_COUNT
@@ -157,6 +158,7 @@ export function renderSceneBody(
   selectedIds: ReadonlySet<string>,
   copy: ScriptAiPromptCopy,
   budgetChars = SCENE_BODY_BUDGET_CHARS,
+  digest = '',
 ): SceneBodyRenderResult {
   if (blocks.length === 0)
     return { text: copy.context.emptyBody, truncated: false, omittedBlocks: 0 }
@@ -165,6 +167,31 @@ export function renderSceneBody(
   const joined = lines.join('\n')
   if (joined.length <= budgetChars)
     return { text: joined, truncated: false, omittedBlocks: 0 }
+
+  const trimmedDigest = digest.trim()
+  if (trimmedDigest !== '') {
+    const selectedLines: string[] = []
+    blocks.forEach((block, index) => {
+      if (selectedIds.has(block.id))
+        selectedLines.push(lines[index] ?? '')
+    })
+    const omitted = blocks.length - selectedLines.length
+    const header = copy.context.sceneDigestHeader
+    const selectedText = selectedLines.join('\n')
+    const remaining = Math.max(80, budgetChars - selectedText.length - header.length - 80)
+    const digestText = fenceSafe(oneLine(trimmedDigest)).slice(0, remaining)
+    const parts: string[] = []
+    if (selectedLines.length > 0)
+      parts.push(selectedText, '')
+    parts.push(header, digestText)
+    if (omitted > 0)
+      parts.push(fillPrompt(copy.context.omitted, { count: omitted }))
+    return {
+      text: parts.join('\n'),
+      truncated: true,
+      omittedBlocks: omitted,
+    }
+  }
 
   const selected = new Set<number>()
   const unselected: number[] = []

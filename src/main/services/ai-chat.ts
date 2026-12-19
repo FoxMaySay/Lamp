@@ -26,8 +26,9 @@ import type { ScriptAiHistoryMessage } from './ai-context'
 import type { InvokeSkillSession } from './ai-skills'
 import { fillPrompt, getScriptAiPrompts } from '@shared/ai/prompts'
 import { normalizeStoredBlocks, scriptBlocksRevision } from '@shared/utils/script-blocks'
+import { calibrateAiTokens, resolveAiBudget, resolveSceneBodyBudgetChars } from './ai-budget'
 import { streamAiChat } from './ai-client'
-import { AiContextBuilder } from './ai-context'
+import { AiContextBuilder, microPruneHistory } from './ai-context'
 import { createScriptAiEdit } from './ai-edits'
 import {
   buildInvokeSkillTool,
@@ -92,8 +93,10 @@ function accumulateUsage(
   for (const key of [
     'inputTokens',
     'outputTokens',
+    'promptTokens',
     'totalTokens',
     'cachedTokens',
+    'cacheCreationTokens',
   ] as const) {
     const value = next[key]
     if (typeof value === 'number' && Number.isFinite(value))
@@ -112,15 +115,17 @@ function mergeUsage(
   for (const key of [
     'inputTokens',
     'outputTokens',
+    'promptTokens',
     'totalTokens',
     'cachedTokens',
+    'cacheCreationTokens',
   ] as const) {
     const value = next[key]
     if (typeof value === 'number' && Number.isFinite(value))
       merged[key] = value
   }
   if (merged.totalTokens === undefined) {
-    const input = merged.inputTokens ?? 0
+    const input = merged.promptTokens ?? merged.inputTokens ?? 0
     const output = merged.outputTokens ?? 0
     if (input + output > 0)
       merged.totalTokens = input + output
@@ -301,20 +306,39 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
       : []),
   ].join(', ')
 
-  const builder = new AiContextBuilder(locale, config.model)
+  const budget = resolveAiBudget(config)
+  const builder = new AiContextBuilder(
+    locale,
+    config.model,
+    budget.windowTokens,
+    resolveSceneBodyBudgetChars(budget.thresholdTokens),
+  )
+  let appliedHistory = history
   const buildMessages = (useCatalog: boolean) => builder.build({
     state,
     scriptId,
     sceneId,
     selectionBlockIds,
     refs,
-    history,
+    history: appliedHistory,
     skillCatalog: useCatalog
       ? catalog
       : [],
   })
 
-  const built = buildMessages(true)
+  let built = buildMessages(true)
+  const unprunedTotal = built.manifest.tokens?.total ?? 0
+  if (calibrateAiTokens(unprunedTotal, state.preferences, config.model) >= budget.thresholdTokens) {
+    const pruned = microPruneHistory(appliedHistory)
+    if (pruned !== appliedHistory) {
+      appliedHistory = pruned
+      const prunedBuilt = buildMessages(true)
+      if ((prunedBuilt.manifest.tokens?.total ?? unprunedTotal) < unprunedTotal)
+        built = prunedBuilt
+      else
+        appliedHistory = history
+    }
+  }
   emit({
     type: 'context',
     context: {

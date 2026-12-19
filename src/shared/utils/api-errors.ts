@@ -40,6 +40,8 @@ export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
   AI_RATE_LIMITED: 'AI 接口调用过于频繁',
   AI_TIMEOUT: 'AI 请求超时',
   AI_UPSTREAM_ERROR: 'AI 服务暂时不可用',
+  AI_CONTEXT_OVERFLOW: '上下文超出模型窗口，压缩后仍无法容纳',
+  AI_COMPACTION_FAILED: '上下文压缩失败，历史对话未受影响',
   AI_SESSION_NOT_FOUND: 'AI 会话或消息不存在',
   AI_CHAT_BUSY: '该会话正在生成回复',
   SCRIPT_AI_EDIT_NOT_FOUND: 'AI 修改记录不存在',
