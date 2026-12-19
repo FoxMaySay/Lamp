@@ -6,7 +6,7 @@
  * tables are excluded from the graph rewrite in `store.ts` and written incrementally instead.
  */
 
-export const SCHEMA_VERSION = 8
+export const SCHEMA_VERSION = 9
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS scripts (
@@ -45,8 +45,22 @@ CREATE TABLE IF NOT EXISTS script_characters (
   script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
+  speech_style TEXT NOT NULL DEFAULT '',
+  image TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS script_character_relations (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  from_character_id TEXT NOT NULL REFERENCES script_characters(id) ON DELETE CASCADE,
+  to_character_id TEXT NOT NULL REFERENCES script_characters(id) ON DELETE CASCADE,
+  relation TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (from_character_id <> to_character_id)
 );
 
 CREATE TABLE IF NOT EXISTS script_props (
@@ -183,6 +197,9 @@ CREATE INDEX IF NOT EXISTS idx_script_scenes_script_order
 CREATE INDEX IF NOT EXISTS idx_script_characters_script
   ON script_characters(script_id);
 
+CREATE INDEX IF NOT EXISTS idx_script_character_relations_script
+  ON script_character_relations(script_id);
+
 CREATE INDEX IF NOT EXISTS idx_script_props_script
   ON script_props(script_id);
 
@@ -233,4 +250,9 @@ export const V7_ADDED_COLUMNS: ReadonlyArray<readonly [table: string, column: st
 
 export const V8_ADDED_COLUMNS: ReadonlyArray<readonly [table: string, column: string, definition: string]> = [
   ['scripts', 'deleted_at', 'TEXT'],
+]
+
+export const V9_ADDED_COLUMNS: ReadonlyArray<readonly [table: string, column: string, definition: string]> = [
+  ['script_characters', 'speech_style', `TEXT NOT NULL DEFAULT ''`],
+  ['script_characters', 'image', `TEXT NOT NULL DEFAULT ''`],
 ]

@@ -27,6 +27,10 @@ export const SCRIPT_BLOCK_TEXT_MAX_LENGTH = 2_000
 export const SCRIPT_SCENE_BLOCK_MAX_COUNT = 2_000
 export const SCRIPT_OUTLINE_MAX_LENGTH = 100_000
 export const SCRIPT_DESCRIPTION_MAX_LENGTH = 2_000
+export const SCRIPT_SPEECH_STYLE_MAX_LENGTH = 2_000
+export const SCRIPT_RELATION_LABEL_MAX_LENGTH = 40
+export const SCRIPT_RELATION_NOTE_MAX_LENGTH = 500
+export const SCRIPT_CHARACTER_IMAGE_MAX_LENGTH = 400_000
 export const SCRIPT_WATERMARK_MAX_LENGTH = 40
 export const SCRIPT_TRASH_RETENTION_DAYS = 30
 
@@ -191,6 +195,9 @@ export interface ScriptCharacterDto {
   scriptId: string
   name: string
   description: string
+  speechStyle: string
+  image: string
+  appearanceCount: number
   createdAt: string
   updatedAt: string
 }
@@ -198,6 +205,45 @@ export interface ScriptCharacterDto {
 export interface ScriptCharacterCreateInput {
   name: string
   description?: string
+}
+
+export interface ScriptCharacterUpdateInput {
+  name?: string
+  description?: string
+  speechStyle?: string
+  image?: string
+}
+
+export interface ScriptCharacterRelationDto {
+  id: string
+  scriptId: string
+  fromCharacterId: string
+  toCharacterId: string
+  relation: string
+  note: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ScriptCharacterRelationInput {
+  id?: string
+  fromCharacterId: string
+  toCharacterId: string
+  relation: string
+  note?: string
+}
+
+export interface ScriptCharacterAppearanceDto {
+  sceneId: string
+  title: string
+  location: string
+  sceneNumber: number
+  dialogueCount: number
+}
+
+export interface ScriptCharacterLinkedSceneDto {
+  id: string
+  title: string
 }
 
 export interface ScriptCharacterRosterEntry {

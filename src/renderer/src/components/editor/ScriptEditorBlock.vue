@@ -26,6 +26,8 @@ const props = defineProps<{
   selected: boolean
   focusRequest: { index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot } | null
   cue: { start: boolean, end: boolean } | null
+  hoverCharacterId: string | null
+  hoverCharacterName: string
 }>()
 
 const emit = defineEmits<{
@@ -390,6 +392,10 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <div
     :data-block-index="props.index"
+    :data-character-id="props.block.characterId ?? props.hoverCharacterId ?? undefined"
+    :data-character-name="(props.block.type === 'character' && props.block.plain !== true
+      ? props.block.text.trim()
+      : props.hoverCharacterName) || undefined"
     class="group relative"
     :class="[layout.row, closable ? 'pr-7' : '']"
     @click.self="focusSelf()"

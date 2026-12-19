@@ -7,9 +7,12 @@
  */
 
 import ScreenplayLayout from '@renderer/layouts/ScreenplayLayout.vue'
+import { CHARACTER_TABS } from '@renderer/lib/character-tabs'
 import InspirationPage from '@renderer/pages/InspirationPage.vue'
 import SettingsPage from '@renderer/pages/SettingsPage.vue'
 import SkillsPage from '@renderer/pages/SkillsPage.vue'
+import WorkbenchCharacterPage from '@renderer/pages/WorkbenchCharacterPage.vue'
+import WorkbenchCharactersPage from '@renderer/pages/WorkbenchCharactersPage.vue'
 import WorkbenchHomePage from '@renderer/pages/WorkbenchHomePage.vue'
 import WorkbenchOutlinePage from '@renderer/pages/WorkbenchOutlinePage.vue'
 import WorkbenchScenesPage from '@renderer/pages/WorkbenchScenesPage.vue'
@@ -71,6 +74,25 @@ export const router = createRouter({
           component: WorkbenchWritePage,
           meta: { titleKey: 'script.shell.sidebar.write' },
         },
+        {
+          path: 'characters',
+          name: 'workbench-characters',
+          component: WorkbenchCharactersPage,
+          meta: { titleKey: 'script.shell.sidebar.characters' },
+        },
+        {
+          path: 'characters/:characterId',
+          redirect: to => ({
+            name: 'workbench-character-bio',
+            params: { characterId: to.params.characterId },
+          }),
+        },
+        ...CHARACTER_TABS.map(tab => ({
+          path: `characters/:characterId/${tab.slug}`,
+          name: tab.routeName,
+          component: WorkbenchCharacterPage,
+          meta: { titleKey: tab.labelKey },
+        })),
         {
           path: 'outline',
           name: 'workbench-outline',

@@ -125,6 +125,7 @@ export async function createScript(store: LocalStore, input: ScriptCreateInput):
       updatedAt: now,
       outline: null,
       characters: [],
+      relations: [],
       props: [],
       storyboards: [],
       scenes: [],

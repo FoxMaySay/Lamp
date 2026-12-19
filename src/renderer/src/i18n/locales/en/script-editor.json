@@ -328,6 +328,9 @@
         "errorSceneMissing": "This scene was deleted. Switch to another scene or create one, then try again.",
         "errorRequestInvalid": "This request can't be completed right now. Refresh the conversation and try again.",
         "errorQueueRemoveFailed": "Couldn't remove the queued message. Try again."
+      },
+      "characterHover": {
+        "noImageHint": "No portrait uploaded yet"
       }
     },
     "shots": {

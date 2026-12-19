@@ -24,6 +24,8 @@ import type {
   ScriptAiConversationDto,
   ScriptAiReferenceCandidate,
   ScriptCharacterCreateInput,
+  ScriptCharacterRelationInput,
+  ScriptCharacterUpdateInput,
   ScriptCreateInput,
   ScriptExportInput,
   ScriptOutlineUpdateInput,
@@ -57,7 +59,18 @@ import {
   parseConversationTitle,
   parseLegacyImportInput,
 } from './services/ai-input'
-import { createScriptCharacter, listScriptCharacterRoster, listScriptCharacters } from './services/character'
+import {
+  createScriptCharacter,
+  deleteScriptCharacter,
+  deleteScriptCharacterRelation,
+  listScriptCharacterAppearances,
+  listScriptCharacterLinkedScenes,
+  listScriptCharacterRelations,
+  listScriptCharacterRoster,
+  listScriptCharacters,
+  saveScriptCharacterRelation,
+  updateScriptCharacter,
+} from './services/character'
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { getScriptExport } from './services/export'
 import { setAppLocale } from './services/locale'
@@ -185,7 +198,20 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
   handle('characters:list', scriptId => listScriptCharacters(store, String(scriptId)))
   handle('characters:create', (scriptId, input) =>
     createScriptCharacter(store, String(scriptId), asInput<ScriptCharacterCreateInput>(input)))
+  handle('characters:update', (scriptId, characterId, input) =>
+    updateScriptCharacter(store, String(scriptId), String(characterId), asInput<ScriptCharacterUpdateInput>(input)))
+  handle('characters:delete', (scriptId, characterId) =>
+    deleteScriptCharacter(store, String(scriptId), String(characterId)))
   handle('characters:roster', scriptId => listScriptCharacterRoster(store, String(scriptId)))
+  handle('characters:relations', scriptId => listScriptCharacterRelations(store, String(scriptId)))
+  handle('characters:relations:save', (scriptId, input) =>
+    saveScriptCharacterRelation(store, String(scriptId), asInput<ScriptCharacterRelationInput>(input)))
+  handle('characters:relations:delete', (scriptId, relationId) =>
+    deleteScriptCharacterRelation(store, String(scriptId), String(relationId)))
+  handle('characters:appearances', (scriptId, characterId) =>
+    listScriptCharacterAppearances(store, String(scriptId), String(characterId)))
+  handle('characters:linked-scenes', (scriptId, characterId) =>
+    listScriptCharacterLinkedScenes(store, String(scriptId), String(characterId)))
 
   handle('outline:get', scriptId => getScriptOutline(store, String(scriptId)))
   handle('outline:save', (scriptId, input) =>

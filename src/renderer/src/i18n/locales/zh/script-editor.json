@@ -328,6 +328,9 @@
         "errorSceneMissing": "当前场次已被删除，请切到其他场次或新建一场后再试。",
         "errorRequestInvalid": "这条请求当前无法执行，请刷新会话后再试。",
         "errorQueueRemoveFailed": "移除排队消息失败，请重试。"
+      },
+      "characterHover": {
+        "noImageHint": "还没有上传角色图"
       }
     },
     "shots": {

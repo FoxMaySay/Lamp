@@ -10,15 +10,17 @@
 
 import type { ScreenplaySaveStatus } from '@renderer/composables/useScreenplayEditor'
 import type { ScriptAiScope } from '@renderer/types/script-ai'
-import type { ScriptBlock, ScriptBlockType, ScriptCharacterRosterEntry, ScriptSceneDto, ShotType } from '@shared/types'
+import type { ScriptBlock, ScriptBlockType, ScriptCharacterDto, ScriptCharacterRosterEntry, ScriptSceneDto, ShotType } from '@shared/types'
 import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
+import CharacterHoverPreview from '@renderer/components/characters/CharacterHoverPreview.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
+import { useCharacterHover } from '@renderer/composables/useCharacterHover'
 import { useScreenplayEditor } from '@renderer/composables/useScreenplayEditor'
 import { injectScriptAiBridge } from '@renderer/composables/useScriptAiBridge'
 import { useScriptLiveScene } from '@renderer/composables/useScriptLiveScene'
 import { useToast } from '@renderer/composables/useToast'
-import { scriptCueSpans } from '@renderer/utils/script-cue'
+import { scriptCueSpans, scriptSpeakerKey } from '@renderer/utils/script-cue'
 import { SCRIPT_BLOCK_TYPES } from '@shared/types'
 import {
   composeSceneHeading,
@@ -45,6 +47,7 @@ const props = defineProps<{
   previousSceneHeading?: string | null
   body: ScriptSceneDto | null
   roster: ScriptCharacterRosterEntry[]
+  characters: ScriptCharacterDto[]
 }>()
 
 const emit = defineEmits<{
@@ -128,6 +131,14 @@ onBeforeUnmount(() => {
 
 const toast = useToast()
 const { t } = useI18n()
+
+const editorRoot = ref<HTMLElement | null>(null)
+const {
+  hovered: hoveredCharacter,
+  onPointerOver,
+  hide: hideCharacterHover,
+} = useCharacterHover(() => props.characters)
+watch(sceneId, hideCharacterHover)
 
 const SWITCHER_WIDTH = SCRIPT_BLOCK_TYPES.length * 84 + (SCRIPT_BLOCK_TYPES.length - 1) * 2 + 10
 const CHARACTER_MENU_WIDTH = 288
@@ -238,6 +249,22 @@ function updateBlockText(index: number, text: string, heading?: SceneHeadingPart
 watch(() => props.roster, () => linkCharacters())
 
 const cueSpans = computed(() => scriptCueSpans(blocks.value))
+const speakerRefs = computed(() => blocks.value.map((_, index) => {
+  const key = scriptSpeakerKey(blocks.value, index)
+  if (!key) {
+    return { characterId: null as string | null, name: '' }
+  }
+  if (key.startsWith('id:')) {
+    return {
+      characterId: key.slice(3) as string | null,
+      name: '',
+    }
+  }
+  return {
+    characterId: null as string | null,
+    name: key.slice('name:'.length),
+  }
+}))
 
 interface EditorGroup {
   key: string
@@ -965,7 +992,19 @@ defineExpose({ flush })
 </script>
 
 <template>
-  <div class="flex min-h-full flex-col" data-script-editor>
+  <div
+    ref="editorRoot"
+    class="relative flex min-h-full flex-col"
+    data-script-editor
+    @mouseover="onPointerOver($event, editorRoot)"
+    @mouseleave="hideCharacterHover"
+    @pointerdown.capture="hideCharacterHover"
+    @input.capture="hideCharacterHover"
+  >
+    <div class="pointer-events-none sticky top-3 z-20 h-0" role="presentation">
+      <CharacterHoverPreview :character="hoveredCharacter" />
+    </div>
+
     <div class="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-canvas/85 px-4 py-2.5 backdrop-blur lg:px-8">
       <div class="flex min-w-0 flex-1 items-center overflow-x-clip">
         <ScriptEditorToolbar class="min-w-0 flex-1" :active-type="activeType" @select="applyToolbarType" @more="openMoreSwitcher" />
@@ -1001,6 +1040,8 @@ defineExpose({ flush })
               :selected="isBlockSelected(index)"
               :focus-request="focusTarget"
               :cue="cueSpans[index] ?? null"
+              :hover-character-id="speakerRefs[index]?.characterId ?? null"
+              :hover-character-name="speakerRefs[index]?.name ?? ''"
               @update:text="(text, heading) => updateBlockText(index, text, heading)"
               @enter="handleEnter"
               @toggle-type="openSwitcher"

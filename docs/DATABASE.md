@@ -9,9 +9,9 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 8`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 9`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
-| 数据模型 | 15 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`script_ai_conversations` 归属剧本，`script_ai_messages` / `script_ai_runs` / `script_ai_compactions` 归属会话；`notes` 为独立的灵感便签；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
+| 数据模型 | 16 张表：`scripts` 为剧本聚合根，7 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次；`script_character_relations` 同时通过两个角色外键归属人物）；`script_ai_conversations` 归属剧本，`script_ai_messages` / `script_ai_runs` / `script_ai_compactions` 归属会话；`notes` 为独立的灵感便签；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
 ### 1.1 文件位置（跨平台）
 
@@ -33,6 +33,7 @@ scripts (1)
   ├── (0..n) script_scenes         [script_id FK → scripts.id ON DELETE CASCADE]
   │             └── (0..n) script_storyboards [scene_id FK → script_scenes.id ON DELETE CASCADE]
   ├── (0..n) script_characters     [script_id FK → scripts.id ON DELETE CASCADE]
+  │             └── (0..n) script_character_relations [from/to_character_id FK → script_characters.id ON DELETE CASCADE]
   ├── (0..n) script_props          [script_id FK → scripts.id ON DELETE CASCADE]
   └── (0..n) script_ai_conversations [script_id FK → scripts.id ON DELETE CASCADE]
                 ├── (0..n) script_ai_messages   [conversation_id FK → script_ai_conversations.id ON DELETE CASCADE]
@@ -50,7 +51,7 @@ scripts (1)
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 启用外键约束与级联删除 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `8` | 记录 Schema 版本 |
+| `user_version` | `9` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -115,13 +116,35 @@ scripts (1)
 | `id` | TEXT | 否 | — | `PRIMARY KEY` | 人物 ID（UUIDv7） |
 | `script_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID |
 | `name` | TEXT | 否 | — | `NOT NULL` | 人物名，应用层上限 40 字符（`SCRIPT_ENTITY_NAME_MAX_LENGTH`），单行必填 |
-| `description` | TEXT | 否 | `''` | `NOT NULL` | 人物描述，可为空，应用层上限 2000 字符（`SCRIPT_DESCRIPTION_MAX_LENGTH`） |
+| `description` | TEXT | 否 | `''` | `NOT NULL` | 人物小传，可为空，应用层上限 2000 字符（`SCRIPT_DESCRIPTION_MAX_LENGTH`） |
+| `speech_style` | TEXT | 否 | `''` | `NOT NULL` | 语言风格（语气、节奏、口头禅、称呼与禁忌），可为空，应用层上限 2000 字符（`SCRIPT_SPEECH_STYLE_MAX_LENGTH`） |
+| `image` | TEXT | 否 | `''` | `NOT NULL` | 角色图片，可选；渲染层裁成 512×512 JPEG Data URL，空串表示无图，上限 400000 字符（`SCRIPT_CHARACTER_IMAGE_MAX_LENGTH`） |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
 
 索引：
 
 - `idx_script_characters_script (script_id)`：按剧本读取人物。
+
+#### 2.4.1 `script_character_relations`（人物关系）
+
+人物关系是有向边：`from_character_id → to_character_id` 表示前者对后者的关系（例如 A → B「母亲」）。反向关系单独存一条，不做自动推断。删除角色时业务层显式删除相关关系，数据库外键同时提供级联删除。
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 关系 ID（UUIDv7） |
+| `script_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES scripts(id) ON DELETE CASCADE` | 所属剧本 ID |
+| `from_character_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES script_characters(id) ON DELETE CASCADE` | 关系主体角色 ID |
+| `to_character_id` | TEXT | 否 | — | `NOT NULL`，`REFERENCES script_characters(id) ON DELETE CASCADE` | 关系对象角色 ID |
+| `relation` | TEXT | 否 | — | `NOT NULL` | 关系称谓，单行必填，应用层上限 40 字符（`SCRIPT_RELATION_LABEL_MAX_LENGTH`） |
+| `note` | TEXT | 否 | `''` | `NOT NULL` | 关系备注，可为空，应用层上限 500 字符（`SCRIPT_RELATION_NOTE_MAX_LENGTH`） |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
+
+约束与索引：
+
+- `CHECK (from_character_id <> to_character_id)`：角色不能与自己建立关系。
+- `idx_script_character_relations_script (script_id)`：按剧本读取关系。
 
 ### 2.5 `script_props`（道具）
 
@@ -389,10 +412,25 @@ CREATE TABLE IF NOT EXISTS script_characters (
   script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
+  speech_style TEXT NOT NULL DEFAULT '',
+  image TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_script_characters_script ON script_characters(script_id);
+
+CREATE TABLE IF NOT EXISTS script_character_relations (
+  id TEXT PRIMARY KEY NOT NULL,
+  script_id TEXT NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  from_character_id TEXT NOT NULL REFERENCES script_characters(id) ON DELETE CASCADE,
+  to_character_id TEXT NOT NULL REFERENCES script_characters(id) ON DELETE CASCADE,
+  relation TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (from_character_id <> to_character_id)
+);
+CREATE INDEX IF NOT EXISTS idx_script_character_relations_script ON script_character_relations(script_id);
 
 CREATE TABLE IF NOT EXISTS script_props (
   id TEXT PRIMARY KEY NOT NULL,
@@ -533,9 +571,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
   ON skills(lower(handle)) WHERE handle IS NOT NULL;
 ```
 
-### 3.3 v5 / v6 / v7 / v8 迁移
+### 3.3 v5 / v6 / v7 / v8 / v9 迁移
 
-低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 8。v6 新增 `notes` 表，由 `SCHEMA_SQL` 的 `CREATE TABLE IF NOT EXISTS` 在打开时自动补建；v7 按 `V7_ADDED_COLUMNS` 为 `notes` 补齐 `pinned` 列；v8 按 `V8_ADDED_COLUMNS` 为 `scripts` 补齐 `deleted_at` 列。
+低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 9。v6 新增 `notes` 表，由 `SCHEMA_SQL` 的 `CREATE TABLE IF NOT EXISTS` 在打开时自动补建；v7 按 `V7_ADDED_COLUMNS` 为 `notes` 补齐 `pinned` 列；v8 按 `V8_ADDED_COLUMNS` 为 `scripts` 补齐 `deleted_at` 列；v9 按 `V9_ADDED_COLUMNS` 为 `script_characters` 补齐 `speech_style` 与 `image` 列（旧角色默认为空串，原 `description` 继续作为人物小传保留），并新增 `script_character_relations` 表。
 
 ## 4. 读写与持久化策略
 
@@ -543,13 +581,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 
 - 首次访问时打开数据库、应用 Schema，然后把剧本域与设置域的表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构，外加资料、偏好、技能与 AI 改稿记录），本次进程内复用。若 `skills` 为空且未写入种子标记，会补写核心技能；若存在缺失句柄的技能则按名称/目录 id 生成唯一句柄，并按 `skills.aiDefaultsSeeded` 补写当前语言的默认 AI 技能。
 - AI 会话表（`script_ai_conversations`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`）**不进入** `StoreFile`：由 `AiSessionStore` 复用同一 `DatabaseSync` 连接按需读写，避免每次流式落盘重写整个剧本图，也避免剧本保存把会话数据清掉。
-- 场次按 `(sort_order, id)`、人物/道具按 `(created_at, id)`、分镜按 `(sort_order, id)` 顺序还原。
+- 场次按 `(sort_order, id)`、人物/道具/人物关系按 `(created_at, id)`、分镜按 `(sort_order, id)` 顺序还原。
 - `blocks_json` 解析失败时按空数组处理，不阻断启动。
 
 ### 4.2 写入
 
 - 所有领域服务通过 `LocalStore.update(state => ...)` 在内存聚合对象上做变更，领域校验在变更前完成；校验失败不落库，并把内存恢复为调用前快照。
-- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：先清空图内子表与设置表，再按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_props` / `script_storyboards`，以及 `script_ai_edits` / `app_preferences` / `app_profile` / `skills`）。`scripts` 采用 `INSERT ... ON CONFLICT(id) DO UPDATE` 就地更新，并只删除不在内存中的剧本行，避免 `ON DELETE CASCADE` 误删会话表。
+- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，把内存聚合对象整体写回：先清空图内子表与设置表，再按外键顺序重新插入（`scripts` → `script_outlines` / `script_scenes` / `script_characters` / `script_character_relations` / `script_props` / `script_storyboards`，以及 `script_ai_edits` / `app_preferences` / `app_profile` / `skills`）。`scripts` 采用 `INSERT ... ON CONFLICT(id) DO UPDATE` 就地更新，并只删除不在内存中的剧本行，避免 `ON DELETE CASCADE` 误删会话表。
 - AI 会话表不参与上述图重写：`AiSessionStore` 用预编译语句对 `script_ai_messages` / `script_ai_runs` / `script_ai_conversations` 做增量 `INSERT` / `UPDATE`。流式回复按约 400ms 或每 512 字符节流写 `content`，状态变化、结束、出错、停止与 `before-quit` 时强制落盘。
 - `script_ai_edits.message_id` 的绑定与解绑（旧会话导入、重新生成、删除对话）统一走 `store.update` 更新内存 `aiEdits`，避免整图重写把旧关联写回数据库。
 - 应用启动时把数据库中仍为 `streaming` 的消息置为 `interrupted`、仍为 `running` 的运行置为 `interrupted`，保留最后一次已落盘的部分内容。
@@ -574,11 +612,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 8） |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 9） |
 | `scripts[]` | `scripts` |
 | `scripts[].outline` | `script_outlines`（1:1，可无记录） |
 | `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |
 | `scripts[].characters[]` | `script_characters` |
+| `scripts[].relations[]` | `script_character_relations` |
 | `scripts[].props[]` | `script_props` |
 | `scripts[].storyboards[]` | `script_storyboards` |
 | `aiEdits[]` | `script_ai_edits` |

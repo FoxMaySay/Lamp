@@ -28,7 +28,7 @@ import { nowIso } from '@shared/utils/date'
 import { deriveSkillHandle, uniqueSkillHandle } from '@shared/utils/skill-handle'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
-import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS, V7_ADDED_COLUMNS, V8_ADDED_COLUMNS } from './schema'
+import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS, V7_ADDED_COLUMNS, V8_ADDED_COLUMNS, V9_ADDED_COLUMNS } from './schema'
 
 export interface ScriptSceneRecord {
   id: string
@@ -46,6 +46,19 @@ export interface ScriptCharacterRecord {
   id: string
   name: string
   description: string
+  speechStyle: string
+  image: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ScriptCharacterRelationRecord {
+  id: string
+  scriptId: string
+  fromCharacterId: string
+  toCharacterId: string
+  relation: string
+  note: string
   createdAt: string
   updatedAt: string
 }
@@ -94,6 +107,7 @@ export interface ScriptRecord {
   updatedAt: string
   outline: ScriptOutlineRecord | null
   characters: ScriptCharacterRecord[]
+  relations: ScriptCharacterRelationRecord[]
   props: ScriptPropRecord[]
   storyboards: ScriptStoryboardRecord[]
   scenes: ScriptSceneRecord[]
@@ -480,6 +494,10 @@ export class LocalStore {
           for (const [table, column, definition] of V8_ADDED_COLUMNS)
             ensureColumn(db, table, column, definition)
         }
+        if (version < 9) {
+          for (const [table, column, definition] of V9_ADDED_COLUMNS)
+            ensureColumn(db, table, column, definition)
+        }
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }
       db.exec(INDEX_SQL)
@@ -521,6 +539,7 @@ function readGraph(db: DatabaseSync): StoreFile {
       updatedAt: text(row, 'updated_at'),
       outline: null,
       characters: [],
+      relations: [],
       props: [],
       storyboards: [],
       scenes: [],
@@ -569,7 +588,7 @@ function readGraph(db: DatabaseSync): StoreFile {
   }
 
   const characterRows = db.prepare(`
-    SELECT id, script_id, name, description, created_at, updated_at
+    SELECT id, script_id, name, description, speech_style, image, created_at, updated_at
     FROM script_characters
     ORDER BY script_id ASC, created_at ASC, id ASC
   `).all()
@@ -582,6 +601,30 @@ function readGraph(db: DatabaseSync): StoreFile {
       id: text(row, 'id'),
       name: text(row, 'name'),
       description: text(row, 'description'),
+      speechStyle: text(row, 'speech_style'),
+      image: text(row, 'image'),
+      createdAt: text(row, 'created_at'),
+      updatedAt: text(row, 'updated_at'),
+    })
+  }
+
+  const relationRows = db.prepare(`
+    SELECT id, script_id, from_character_id, to_character_id, relation, note, created_at, updated_at
+    FROM script_character_relations
+    ORDER BY script_id ASC, created_at ASC, id ASC
+  `).all()
+  for (const row of relationRows) {
+    const script = scripts.get(text(row, 'script_id'))
+    if (!script) {
+      continue
+    }
+    script.relations.push({
+      id: text(row, 'id'),
+      scriptId: text(row, 'script_id'),
+      fromCharacterId: text(row, 'from_character_id'),
+      toCharacterId: text(row, 'to_character_id'),
+      relation: text(row, 'relation'),
+      note: text(row, 'note'),
       createdAt: text(row, 'created_at'),
       updatedAt: text(row, 'updated_at'),
     })
@@ -738,6 +781,7 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       DELETE FROM script_ai_edits;
       DELETE FROM script_storyboards;
       DELETE FROM script_scenes;
+      DELETE FROM script_character_relations;
       DELETE FROM script_characters;
       DELETE FROM script_props;
       DELETE FROM script_outlines;
@@ -778,8 +822,14 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     const insertCharacter = db.prepare(`
-      INSERT INTO script_characters (id, script_id, name, description, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO script_characters (id, script_id, name, description, speech_style, image, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    const insertRelation = db.prepare(`
+      INSERT INTO script_character_relations (
+        id, script_id, from_character_id, to_character_id, relation, note, created_at, updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `)
     const insertProp = db.prepare(`
       INSERT INTO script_props (id, script_id, name, description, created_at, updated_at)
@@ -831,8 +881,22 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
           script.id,
           character.name,
           character.description,
+          character.speechStyle,
+          character.image,
           character.createdAt,
           character.updatedAt,
+        )
+      }
+      for (const relation of script.relations) {
+        insertRelation.run(
+          relation.id,
+          script.id,
+          relation.fromCharacterId,
+          relation.toCharacterId,
+          relation.relation,
+          relation.note,
+          relation.createdAt,
+          relation.updatedAt,
         )
       }
       for (const prop of script.props) {

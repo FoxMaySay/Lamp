@@ -5,7 +5,7 @@
  * surfaces failures with toast, and flushes the editor before loading the previous scene heading.
  */
 
-import type { ScriptCharacterRosterEntry, ScriptSceneDto, ScriptSceneSummaryDto } from '@shared/types'
+import type { ScriptCharacterDto, ScriptCharacterRosterEntry, ScriptSceneDto, ScriptSceneSummaryDto } from '@shared/types'
 import type { ComputedRef, Ref } from 'vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
@@ -22,6 +22,7 @@ export interface ScriptWriteSceneState {
   previousSceneHeading: ComputedRef<string | null>
   sceneBody: Ref<ScriptSceneDto | null>
   roster: Ref<ScriptCharacterRosterEntry[]>
+  characters: Ref<ScriptCharacterDto[]>
   handleCreated: (sceneId: string) => Promise<void>
   handleSaved: () => void
   createScene: () => Promise<void>
@@ -94,6 +95,7 @@ export function useScriptWriteScene(options: {
   }, { immediate: true })
 
   const roster = ref<ScriptCharacterRosterEntry[]>([])
+  const characters = ref<ScriptCharacterDto[]>([])
 
   async function reloadRoster(): Promise<void> {
     try {
@@ -107,8 +109,18 @@ export function useScriptWriteScene(options: {
     }
   }
 
+  async function reloadCharacters(): Promise<void> {
+    try {
+      characters.value = await call(window.api.characters.list(scriptId.value))
+    }
+    catch {
+      characters.value = []
+    }
+  }
+
   watch(scriptId, () => {
     void reloadRoster()
+    void reloadCharacters()
   }, { immediate: true })
 
   const previousHeading = ref<string | null>(null)
@@ -180,6 +192,7 @@ export function useScriptWriteScene(options: {
 
   function handleCharactersChanged(): void {
     void reloadRoster()
+    void reloadCharacters()
   }
 
   return {
@@ -189,6 +202,7 @@ export function useScriptWriteScene(options: {
     previousSceneHeading,
     sceneBody,
     roster,
+    characters,
     handleCreated,
     handleSaved,
     createScene,

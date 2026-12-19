@@ -80,7 +80,19 @@ export interface ScriptAiPromptCopy {
     charactersHeader: string
     characterLine: string
     characterWithDescription: string
+    characterWithStyle: string
+    characterStyleOnly: string
     characterDescriptionTruncated: string
+    relationsHeader: string
+    characterBioLabel: string
+    characterSpeechLabel: string
+    characterRelationsLabel: string
+    characterRelationLine: string
+    characterRelationLineNoNote: string
+    characterAppearancesLabel: string
+    characterAppearanceItem: string
+    characterAppearanceSeparator: string
+    characterNoAppearances: string
     propsHeader: string
     propLine: string
     storyboardsHeader: string

@@ -19,7 +19,7 @@ import type {
   ScriptAiSkillUse,
   ScriptBlock,
 } from '@shared/types'
-import type { LocalStore, ScriptRecord, ScriptSceneRecord, StoreFile } from '../data/store'
+import type { LocalStore, ScriptCharacterRecord, ScriptCharacterRelationRecord, ScriptRecord, ScriptSceneRecord, StoreFile } from '../data/store'
 import type { AiChatMessage } from './ai-client'
 import type { SkillCatalogEntry } from './ai-skills'
 import { fillPrompt, getScriptAiPrompts } from '@shared/ai/prompts'
@@ -29,6 +29,7 @@ import { normalizeStoredBlocks, scriptBlocksRevision } from '@shared/utils/scrip
 import { parseJsonObject } from './ai-json'
 import { fenceSafe, oneLine, renderSceneBody, SCENE_BODY_BUDGET_CHARS, SCENE_DIGEST_PREFERENCE_PREFIX, SCRIPT_AI_TOOL_NAME } from './ai-prompt'
 import { renderSkillUserMessage, wrapSkillBody } from './ai-skills'
+import { collectCharacterAppearances } from './character'
 import { DomainError } from './errors'
 import { getAppLocale } from './locale'
 import { requireScript, sortScenes } from './script-access'
@@ -40,6 +41,8 @@ const OUTLINE_BUDGET_CHARS = 4000
 const INSTRUCTION_BUDGET_CHARS = 4000
 const CHARACTER_BUDGET_CHARS = 3000
 const CHARACTER_DESCRIPTION_CHARS = 200
+const CHARACTER_SPEECH_STYLE_CHARS = 140
+const RELATIONS_BUDGET_CHARS = 1200
 const PROPS_BUDGET_CHARS = 1500
 const PROP_DESCRIPTION_CHARS = 120
 const SCENES_BUDGET_CHARS = 1500
@@ -364,9 +367,9 @@ export async function listAiReferences(store: LocalStore, scriptId: string): Pro
       kind: 'character',
       id: character.id,
       label: character.name,
-      ...(character.description.trim() !== ''
+      ...(character.description.trim() !== '' || character.speechStyle.trim() !== ''
         ? {
-            hint: oneLine(character.description).slice(0, 80),
+            hint: oneLine(character.description.trim() || character.speechStyle).slice(0, 80),
           }
         : {}),
     })
@@ -525,6 +528,64 @@ interface DynamicContextResult {
   selectionBlockIds: string[]
 }
 
+function renderRelationLine(
+  relation: ScriptCharacterRelationRecord,
+  script: ScriptRecord,
+  copy: ScriptAiPromptCopy,
+): string | null {
+  const from = script.characters.find(item => item.id === relation.fromCharacterId)
+  const to = script.characters.find(item => item.id === relation.toCharacterId)
+  if (!from || !to)
+    return null
+  const values = {
+    from: fenceSafe(from.name),
+    to: fenceSafe(to.name),
+    relation: fenceSafe(relation.relation),
+    note: fenceSafe(oneLine(relation.note)),
+  }
+  return values.note === ''
+    ? fillPrompt(copy.context.characterRelationLineNoNote, values)
+    : fillPrompt(copy.context.characterRelationLine, values)
+}
+
+function renderCharacterReference(
+  character: ScriptCharacterRecord,
+  script: ScriptRecord,
+  copy: ScriptAiPromptCopy,
+): string {
+  const lines: string[] = []
+  const bio = oneLine(character.description)
+  if (bio !== '') {
+    lines.push(fillPrompt(copy.context.characterBioLabel, {
+      bio: fenceSafe(bio),
+    }))
+  }
+  const speechStyle = oneLine(character.speechStyle)
+  if (speechStyle !== '') {
+    lines.push(fillPrompt(copy.context.characterSpeechLabel, {
+      speechStyle: fenceSafe(speechStyle),
+    }))
+  }
+  const relationLines = script.relations
+    .filter(relation => relation.fromCharacterId === character.id || relation.toCharacterId === character.id)
+    .map(relation => renderRelationLine(relation, script, copy))
+    .filter((line): line is string => line !== null)
+  if (relationLines.length > 0) {
+    lines.push(copy.context.characterRelationsLabel, ...relationLines)
+  }
+  const appearances = collectCharacterAppearances(script, character)
+  const scenesText = appearances.length === 0
+    ? copy.context.characterNoAppearances
+    : appearances
+        .map(appearance => fillPrompt(copy.context.characterAppearanceItem, {
+          number: appearance.sceneNumber,
+          title: fenceSafe(appearance.title.trim() || copy.context.unnamedScene),
+        }))
+        .join(copy.context.characterAppearanceSeparator)
+  lines.push(fillPrompt(copy.context.characterAppearancesLabel, { scenes: scenesText }))
+  return lines.join('\n')
+}
+
 function referenceContent(
   ref: ScriptAiRef,
   script: ScriptRecord,
@@ -553,7 +614,7 @@ function referenceContent(
       const character = script.characters.find(item => item.id === ref.id)
       if (!character)
         return null
-      return character.description.trim() || character.name
+      return renderCharacterReference(character, script, copy)
     }
     case 'prop': {
       const prop = script.props.find(item => item.id === ref.id)
@@ -621,26 +682,79 @@ function dynamicSection(input: {
 
   if (script.characters.length > 0) {
     lines.push(copy.context.charactersHeader)
-    let descriptionUsed = 0
+    let characterUsed = 0
     for (const character of script.characters) {
       const name = fenceSafe(character.name)
-      const description = oneLine(character.description)
-      if (description !== '' && descriptionUsed < CHARACTER_BUDGET_CHARS) {
-        const clipped = clipChars(fenceSafe(description), CHARACTER_DESCRIPTION_CHARS)
-        const line = fillPrompt(copy.context.characterWithDescription, {
+      const rawDescription = oneLine(character.description)
+      const rawSpeechStyle = oneLine(character.speechStyle)
+      const description = clipChars(fenceSafe(rawDescription), CHARACTER_DESCRIPTION_CHARS)
+      const speechStyle = clipChars(fenceSafe(rawSpeechStyle), CHARACTER_SPEECH_STYLE_CHARS)
+      const descriptionText = description.text === ''
+        ? ''
+        : `${description.text}${description.truncated
+          ? copy.context.characterDescriptionTruncated
+          : ''}`
+      const speechStyleText = speechStyle.text === ''
+        ? ''
+        : `${speechStyle.text}${speechStyle.truncated
+          ? copy.context.characterDescriptionTruncated
+          : ''}`
+      let line = fillPrompt(copy.context.characterLine, { name, id: character.id })
+      let hasDetail = false
+      if (descriptionText !== '' && speechStyleText !== '') {
+        hasDetail = true
+        line = fillPrompt(copy.context.characterWithStyle, {
           name,
           id: character.id,
-          description: `${clipped.text}${clipped.truncated
-            ? copy.context.characterDescriptionTruncated
-            : ''}`,
+          description: descriptionText,
+          speechStyle: speechStyleText,
         })
-        if (descriptionUsed + line.length + 1 <= CHARACTER_BUDGET_CHARS) {
-          lines.push(line)
-          descriptionUsed += line.length + 1
-          continue
+      }
+      else if (descriptionText !== '') {
+        hasDetail = true
+        line = fillPrompt(copy.context.characterWithDescription, {
+          name,
+          id: character.id,
+          description: descriptionText,
+        })
+      }
+      else if (speechStyleText !== '') {
+        hasDetail = true
+        line = fillPrompt(copy.context.characterStyleOnly, {
+          name,
+          id: character.id,
+          speechStyle: speechStyleText,
+        })
+      }
+      if (hasDetail) {
+        if (characterUsed + line.length + 1 <= CHARACTER_BUDGET_CHARS) {
+          characterUsed += line.length + 1
+        }
+        else {
+          truncated = true
+          line = fillPrompt(copy.context.characterLine, { name, id: character.id })
         }
       }
-      lines.push(fillPrompt(copy.context.characterLine, { name, id: character.id }))
+      lines.push(line)
+    }
+  }
+
+  if (script.relations.length > 0) {
+    const relationLines: string[] = []
+    let relationUsed = 0
+    for (const relation of script.relations) {
+      const line = renderRelationLine(relation, script, copy)
+      if (line === null)
+        continue
+      if (relationUsed + line.length + 1 > RELATIONS_BUDGET_CHARS) {
+        truncated = true
+        break
+      }
+      relationLines.push(line)
+      relationUsed += line.length + 1
+    }
+    if (relationLines.length > 0) {
+      lines.push(copy.context.relationsHeader, ...relationLines)
     }
   }
 

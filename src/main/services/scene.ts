@@ -124,6 +124,8 @@ function planSceneCharacters(script: ScriptRecord, blocks: ScriptBlock[], now: s
         id: uuid7(),
         name,
         description: '',
+        speechStyle: '',
+        image: '',
         createdAt: now,
         updatedAt: now,
       }

@@ -7,7 +7,7 @@
 import type { Component } from 'vue'
 import Button from '@renderer/components/ui/Button.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
-import { Aperture, ArrowLeft, Clapperboard, Film, House, ListTree, PenLine } from 'lucide-vue-next'
+import { Aperture, ArrowLeft, Clapperboard, Film, House, ListTree, PenLine, Users } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -19,6 +19,7 @@ interface NavItem {
   labelKey: string
   icon: Component
   path: string
+  matchNested?: boolean
 }
 
 const { t } = useI18n()
@@ -40,6 +41,13 @@ const navItems = computed<NavItem[]>(() => {
       labelKey: 'script.shell.sidebar.write',
       icon: PenLine,
       path: `${base}/write`,
+    },
+    {
+      name: 'workbench-characters',
+      labelKey: 'script.shell.sidebar.characters',
+      icon: Users,
+      path: `${base}/characters`,
+      matchNested: true,
     },
     {
       name: 'workbench-outline',
@@ -74,6 +82,7 @@ const navActiveClass = 'bg-accent-soft text-accent-soft-foreground hover:bg-acce
 
 function isActive(item: NavItem): boolean {
   return route.name === item.name
+    || (item.matchNested === true && route.path.startsWith(`${item.path}/`))
 }
 
 function backToWorkspace(): void {

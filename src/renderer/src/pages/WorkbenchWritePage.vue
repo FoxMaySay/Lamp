@@ -26,6 +26,7 @@ const {
   previousSceneHeading,
   sceneBody,
   roster,
+  characters,
   handleCreated,
   handleSaved,
   createScene,
@@ -45,6 +46,7 @@ const {
       :previous-scene-heading="previousSceneHeading"
       :body="sceneBody"
       :roster="roster"
+      :characters="characters"
       class="flex-1"
       @saved="handleSaved"
       @created="handleCreated"

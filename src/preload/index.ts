@@ -33,8 +33,13 @@ import type {
   ScriptAiEditDto,
   ScriptAiEditResultDto,
   ScriptAiReferenceCandidate,
+  ScriptCharacterAppearanceDto,
   ScriptCharacterDto,
+  ScriptCharacterLinkedSceneDto,
+  ScriptCharacterRelationDto,
+  ScriptCharacterRelationInput,
   ScriptCharacterRosterEntry,
+  ScriptCharacterUpdateInput,
   ScriptDetailDto,
   ScriptDto,
   ScriptExportDto,
@@ -101,7 +106,14 @@ const api: ElectronApi = {
   characters: {
     list: scriptId => invoke<ScriptCharacterDto[]>('characters:list', scriptId),
     create: (scriptId, input) => invoke<ScriptCharacterDto>('characters:create', scriptId, input),
+    update: (scriptId, characterId, input: ScriptCharacterUpdateInput) => invoke<ScriptCharacterDto>('characters:update', scriptId, characterId, input),
+    remove: (scriptId, characterId) => invoke<null>('characters:delete', scriptId, characterId),
     roster: scriptId => invoke<ScriptCharacterRosterEntry[]>('characters:roster', scriptId),
+    relations: scriptId => invoke<ScriptCharacterRelationDto[]>('characters:relations', scriptId),
+    saveRelation: (scriptId, input: ScriptCharacterRelationInput) => invoke<ScriptCharacterRelationDto>('characters:relations:save', scriptId, input),
+    removeRelation: (scriptId, relationId) => invoke<null>('characters:relations:delete', scriptId, relationId),
+    appearances: (scriptId, characterId) => invoke<ScriptCharacterAppearanceDto[]>('characters:appearances', scriptId, characterId),
+    linkedScenes: (scriptId, characterId) => invoke<ScriptCharacterLinkedSceneDto[]>('characters:linked-scenes', scriptId, characterId),
   },
 
   outline: {

@@ -44,6 +44,7 @@ const { t } = useI18n()
     <p class="text-[13px] leading-6 text-ink-soft">
       {{ props.message }}
     </p>
+    <slot />
     <Alert v-if="props.error" tone="error" inline class="mt-4" :message="props.error" />
 
     <template #footer="{ close }">

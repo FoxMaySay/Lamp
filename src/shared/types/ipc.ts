@@ -33,9 +33,14 @@ import type { ApiResult } from './api'
 import type { AppInfo, AppLocale } from './app'
 import type { NoteCreateInput, NoteDto, NoteUpdateInput } from './note'
 import type {
+  ScriptCharacterAppearanceDto,
   ScriptCharacterCreateInput,
   ScriptCharacterDto,
+  ScriptCharacterLinkedSceneDto,
+  ScriptCharacterRelationDto,
+  ScriptCharacterRelationInput,
   ScriptCharacterRosterEntry,
+  ScriptCharacterUpdateInput,
   ScriptCreateInput,
   ScriptDetailDto,
   ScriptDto,
@@ -104,7 +109,14 @@ export interface ScenesApi {
 export interface CharactersApi {
   list: (scriptId: string) => Promise<ApiResult<ScriptCharacterDto[]>>
   create: (scriptId: string, input: ScriptCharacterCreateInput) => Promise<ApiResult<ScriptCharacterDto>>
+  update: (scriptId: string, characterId: string, input: ScriptCharacterUpdateInput) => Promise<ApiResult<ScriptCharacterDto>>
+  remove: (scriptId: string, characterId: string) => Promise<ApiResult<null>>
   roster: (scriptId: string) => Promise<ApiResult<ScriptCharacterRosterEntry[]>>
+  relations: (scriptId: string) => Promise<ApiResult<ScriptCharacterRelationDto[]>>
+  saveRelation: (scriptId: string, input: ScriptCharacterRelationInput) => Promise<ApiResult<ScriptCharacterRelationDto>>
+  removeRelation: (scriptId: string, relationId: string) => Promise<ApiResult<null>>
+  appearances: (scriptId: string, characterId: string) => Promise<ApiResult<ScriptCharacterAppearanceDto[]>>
+  linkedScenes: (scriptId: string, characterId: string) => Promise<ApiResult<ScriptCharacterLinkedSceneDto[]>>
 }
 
 export interface OutlineApi {
