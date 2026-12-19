@@ -31,6 +31,7 @@ import {
   isDefaultSceneTitle,
   nextSceneNumber,
   parseScriptBlocks,
+  scriptCharacterName,
   serializeScriptBlocks,
 } from '@shared/utils/script-blocks'
 import { estimateScriptDuration } from '@shared/utils/script-duration'
@@ -719,7 +720,7 @@ const mentionRoster = computed(() => {
     if (block.type !== 'character') {
       continue
     }
-    const name = block.text.trim()
+    const name = scriptCharacterName(block.text)
     if (!name || names.has(name)) {
       continue
     }

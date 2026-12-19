@@ -21,7 +21,7 @@ export const SCRIPT_SUBTITLE_MARK = '〔字幕〕'
 export const SCRIPT_DIALOGUE_MARK = '>'
 
 const SCENE_HEADING_PATTERN = /^(?:\d+[.、]?\s*)?(?:内景|外景|内外景|内\/外景|日景|夜景|INT|EXT|I\/E)/iu
-const TRANSITION_PATTERN = /^(?:切至|切到|叠化|淡出|淡入|划变|闪回结束|闪回|CUT TO|FADE (?:IN|OUT)|DISSOLVE)/iu
+const TRANSITION_PATTERN = /^(?:切至|切到|叠化|溶解至?|淡出至?|淡入|划变|闪回结束|闪回|跳切至?|匹配切|跳跃切|CUT TO|FADE (?:IN|OUT)(?: TO)?|DISSOLVE(?: TO)?|JUMP CUT(?: TO)?|MATCH CUT)/iu
 const HEADING_PATTERN = /^#{1,6}[ \t]+/u
 const CHARACTER_LINE_PATTERN = /^\*\*([^*\n]+)\*\*[ \t]*$/u
 const QUOTE_LINE_PATTERN = /^>[ \t]?/u
@@ -41,6 +41,51 @@ const PARENTHETICAL_LINE_PATTERN = /^[（(][^()（）\n]+[）)]$/u
 
 export function isParentheticalScriptText(text: string): boolean {
   return PARENTHETICAL_LINE_PATTERN.test(text.trim())
+}
+
+const BRACKET_OPEN = '（([【{｛［〈《「『〔'
+const BRACKET_CLOSE = '）)]】}｝］〉》」』〕'
+
+export interface ScriptBracketSegment {
+  text: string
+  bracketed: boolean
+}
+
+// Bracket segments after a speaker mark are stage directions or inner thoughts, never the name.
+export function splitScriptBracketedText(text: string): ScriptBracketSegment[] {
+  const segments: ScriptBracketSegment[] = []
+  const push = (chunk: string, bracketed: boolean): void => {
+    const last = segments[segments.length - 1]
+    if (last && last.bracketed === bracketed) {
+      last.text += chunk
+    }
+    else {
+      segments.push({ text: chunk, bracketed })
+    }
+  }
+  let depth = 0
+  for (const char of text) {
+    if (BRACKET_OPEN.includes(char)) {
+      depth += 1
+      push(char, true)
+      continue
+    }
+    if (BRACKET_CLOSE.includes(char)) {
+      depth = Math.max(0, depth - 1)
+      push(char, true)
+      continue
+    }
+    push(char, depth > 0)
+  }
+  return segments
+}
+
+export function scriptCharacterName(text: string): string {
+  return splitScriptBracketedText(text)
+    .filter(segment => !segment.bracketed)
+    .map(segment => segment.text)
+    .join('')
+    .trim()
 }
 
 export function createScriptBlock(type: ScriptBlockType, text = '', characterId?: string): ScriptBlock {
@@ -71,9 +116,6 @@ export function countScriptBlockChars(blocks: ScriptBlock[]): number {
 }
 
 export function nextScriptBlockType(type: ScriptBlockType): ScriptBlockType {
-  if (type === 'transition') {
-    return 'scene'
-  }
   if (type === 'character') {
     return 'dialogue'
   }
@@ -112,11 +154,33 @@ export const SCENE_TIME_PRESET_OPTIONS: readonly SceneHeadingPreset[] = [
 export const SCENE_SHOT_PRESETS: readonly string[] = SCENE_SHOT_PRESET_OPTIONS.map(option => option.zh)
 export const SCENE_TIME_PRESETS: readonly string[] = SCENE_TIME_PRESET_OPTIONS.map(option => option.zh)
 
+export interface TransitionPreset {
+  zh: string
+  en: string
+}
+
+export const TRANSITION_PRESET_OPTIONS: readonly TransitionPreset[] = [
+  { zh: '切至', en: 'CUT TO' },
+  { zh: '淡出至', en: 'FADE OUT TO' },
+  { zh: '溶解至', en: 'DISSOLVE TO' },
+  { zh: '淡入', en: 'FADE IN' },
+  { zh: '淡出', en: 'FADE OUT' },
+  { zh: '跳切至', en: 'JUMP CUT TO' },
+  { zh: '匹配切', en: 'MATCH CUT' },
+  { zh: '跳跃切', en: 'JUMP CUT' },
+]
+
 export function sceneHeadingPresets(slot: 'shot' | 'time', locale: AppLocale): readonly string[] {
   const options = slot === 'shot'
     ? SCENE_SHOT_PRESET_OPTIONS
     : SCENE_TIME_PRESET_OPTIONS
   return options.map(option => locale === 'en'
+    ? option.en
+    : option.zh)
+}
+
+export function transitionPresets(locale: AppLocale): readonly string[] {
+  return TRANSITION_PRESET_OPTIONS.map(option => locale === 'en'
     ? option.en
     : option.zh)
 }

@@ -26,6 +26,7 @@ import {
   countScriptBlockChars,
   normalizeStoredBlocks,
   parseScriptBlocks,
+  scriptCharacterName,
   serializeScriptBlocks,
 } from '@shared/utils/script-blocks'
 import { summarizeScriptSceneCast } from '@shared/utils/script-cast'
@@ -103,7 +104,7 @@ function planSceneCharacters(script: ScriptRecord, blocks: ScriptBlock[], now: s
       if (block.type !== 'character' || block.characterId) {
         return []
       }
-      const name = block.text.trim()
+      const name = scriptCharacterName(block.text)
       return name && name.length <= SCRIPT_ENTITY_NAME_MAX_LENGTH
         ? [name]
         : []
@@ -138,7 +139,7 @@ function planSceneCharacters(script: ScriptRecord, blocks: ScriptBlock[], now: s
     if (block.type !== 'character' || block.characterId) {
       return block
     }
-    const id = byName.get(block.text.trim())
+    const id = byName.get(scriptCharacterName(block.text))
     return id
       ? { ...block, characterId: id }
       : block

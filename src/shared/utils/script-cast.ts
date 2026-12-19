@@ -7,6 +7,7 @@
  */
 
 import type { ScriptBlock, ScriptCharacterRosterEntry } from '../types/script'
+import { scriptCharacterName } from './script-blocks'
 
 export function summarizeScriptSceneCast(
   blocks: ScriptBlock[],
@@ -48,7 +49,7 @@ export function summarizeScriptSceneCast(
 
   for (const block of blocks) {
     if (block.type === 'character') {
-      const name = block.text.trim()
+      const name = scriptCharacterName(block.text)
       speaker = name
         ? { name, characterId: block.characterId ?? null }
         : null

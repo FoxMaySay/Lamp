@@ -22,6 +22,7 @@ import {
   createScriptBlock,
   defaultSceneTitle,
   nextScriptBlockType,
+  scriptCharacterName,
   scriptSceneHeadingText,
 } from '@shared/utils/script-blocks'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -165,7 +166,7 @@ export function useScreenplayEditor(options: ScreenplayEditorOptions) {
       if (block.type !== 'character' || block.plain === true) {
         continue
       }
-      const id = byName.get(block.text.trim())
+      const id = byName.get(scriptCharacterName(block.text))
       if (id && id !== block.characterId) {
         block.characterId = id
       }

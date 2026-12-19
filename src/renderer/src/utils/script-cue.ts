@@ -7,6 +7,7 @@
  */
 
 import type { ScriptBlock } from '@shared/types'
+import { scriptCharacterName } from '@shared/utils/script-blocks'
 
 export interface ScriptCueSpan {
   start: boolean
@@ -22,7 +23,7 @@ export function scriptSpeakerKey(blocks: ScriptBlock[], index: number): string |
   const ownerKey = (owner: ScriptBlock): string =>
     owner.characterId
       ? `id:${owner.characterId}`
-      : `name:${owner.text.trim()}`
+      : `name:${scriptCharacterName(owner.text)}`
 
   if (block.type === 'character') {
     return ownerKey(block)

@@ -130,7 +130,7 @@ const aiSummary = computed(() => {
   if (!current || !current.baseUrl || !current.apiKey || !current.model) {
     return t('app.settings.rows.ai.unconfigured')
   }
-  return `${t(`app.settings.ai.providers.${current.provider}`)} · ${current.model}`
+  return current.model
 })
 
 const profileMonogram = computed(() => {

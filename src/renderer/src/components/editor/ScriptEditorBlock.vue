@@ -7,14 +7,15 @@
  * Speaker runs draw an accent rail in the 20px gutter, and the gutter icon identifies the block type.
  */
 
-import type { ScriptBlock, ScriptFormat, ShotType } from '@shared/types'
+import type { AppLocale, ScriptBlock, ScriptFormat, ShotType } from '@shared/types'
 import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
 import { SCRIPT_BLOCK_ICONS } from '@renderer/utils/script-block-meta'
-import { isParentheticalScriptText, parseSceneHeading } from '@shared/utils/script-blocks'
+import { isParentheticalScriptText, parseSceneHeading, scriptCharacterName, splitScriptBracketedText, transitionPresets } from '@shared/utils/script-blocks'
 import { X } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SceneHeading from './SceneHeading.vue'
+import SceneHeadingPresets from './SceneHeadingPresets.vue'
 import ShotBadge from './ShotBadge.vue'
 
 const props = defineProps<{
@@ -46,13 +47,26 @@ const emit = defineEmits<{
   'focus': [index: number]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const field = ref<HTMLTextAreaElement | null>(null)
 const headingField = ref<{ focusSlot: (slot: SceneHeadingSlot, options?: { presets?: boolean, autofill?: boolean }) => Promise<void> } | null>(null)
 
+const activeLocale = computed<AppLocale>(() =>
+  locale.value === 'en' || props.format === 'american'
+    ? 'en'
+    : 'zh',
+)
+const transitionItems = computed(() => transitionPresets(activeLocale.value))
+const transitionOpen = ref(false)
+const transitionHighlighted = ref(0)
+
 const structured = computed(() => props.block.type === 'scene')
 const american = computed(() => props.format === 'american')
+const characterMirror = computed(() => props.block.type === 'character' && props.block.plain !== true)
+const characterSegments = computed(() => characterMirror.value
+  ? splitScriptBracketedText(props.block.text)
+  : [])
 const iconless = computed(() =>
   props.block.type === 'character'
   || props.block.type === 'dialogue',
@@ -338,6 +352,42 @@ function focusSelf(): void {
   void headingField.value?.focusSlot(slot, { presets: slot !== 'place' })
 }
 
+function transitionIndex(text: string): number {
+  const index = transitionItems.value.indexOf(text.trim())
+  return index >= 0
+    ? index
+    : 0
+}
+
+function openTransitions(): void {
+  if (props.block.type !== 'transition' || props.block.plain === true || !field.value) {
+    return
+  }
+  transitionHighlighted.value = transitionIndex(props.block.text)
+  transitionOpen.value = true
+}
+
+function closeTransitions(): void {
+  transitionOpen.value = false
+}
+
+function chooseTransition(index: number): void {
+  const value = transitionItems.value[index]
+  if (value === undefined) {
+    return
+  }
+  transitionOpen.value = false
+  emit('update:text', value)
+  void nextTick(() => {
+    const node = field.value
+    if (!node || document.activeElement !== node) {
+      return
+    }
+    node.setSelectionRange(node.value.length, node.value.length)
+    resize()
+  })
+}
+
 onMounted(() => {
   resize()
   applyFocus(props.focusRequest)
@@ -350,6 +400,18 @@ watch(() => props.block.type, async (type) => {
   resize()
   if (type === 'character') {
     suggestCharacters('')
+  }
+  if (type === 'transition') {
+    openTransitions()
+  }
+  else {
+    closeTransitions()
+  }
+})
+
+watch(() => props.block.text, (text) => {
+  if (transitionOpen.value && props.block.type === 'transition') {
+    transitionHighlighted.value = transitionIndex(text)
   }
 })
 
@@ -392,6 +454,10 @@ function onFocus(): void {
   emit('focus', props.index)
   const byPointer = pointerFocus
   pointerFocus = false
+  if (props.block.type === 'transition') {
+    openTransitions()
+    return
+  }
   if (byPointer) {
     suggestCharacters('')
   }
@@ -401,12 +467,20 @@ function onPointerDown(): void {
   pointerFocus = true
 }
 
+function onFieldClick(): void {
+  if (props.block.type === 'transition' && !transitionOpen.value) {
+    openTransitions()
+  }
+}
+
 function onBlur(): void {
   pointerFocus = false
+  closeTransitions()
 }
 
 function onInput(event: Event): void {
   const node = event.target as HTMLTextAreaElement
+  closeTransitions()
   resize()
   emit('update:text', node.value)
 
@@ -432,6 +506,33 @@ function onKeydown(event: KeyboardEvent): void {
   const node = field.value
   if (!node) {
     return
+  }
+
+  if (props.block.type === 'transition' && transitionOpen.value) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const total = transitionItems.value.length
+      if (total > 0) {
+        const delta = event.key === 'ArrowDown'
+          ? 1
+          : -1
+        transitionHighlighted.value = (transitionHighlighted.value + delta + total) % total
+      }
+      return
+    }
+    if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault()
+      chooseTransition(transitionHighlighted.value)
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeTransitions()
+      return
+    }
+    if (event.key === 'Tab' || event.key.length === 1 || event.key === 'Backspace') {
+      closeTransitions()
+    }
   }
 
   if (event.key === 'Tab') {
@@ -479,7 +580,7 @@ function onKeydown(event: KeyboardEvent): void {
     :data-block-index="props.index"
     :data-character-id="props.block.characterId ?? props.hoverCharacterId ?? undefined"
     :data-character-name="(props.block.type === 'character' && props.block.plain !== true
-      ? props.block.text.trim()
+      ? scriptCharacterName(props.block.text)
       : props.hoverCharacterName) || undefined"
     class="group relative"
     :class="[layout.row, closable ? 'pr-7' : '']"
@@ -543,25 +644,47 @@ function onKeydown(event: KeyboardEvent): void {
         @backspace="emit('backspace', { index: props.index, caret: 0 })"
       />
 
-      <textarea
-        v-else
-        ref="field"
-        :value="props.block.text"
-        rows="1"
-        spellcheck="false"
-        autocapitalize="off"
-        autocomplete="off"
-        :placeholder="placeholder"
-        :aria-label="t(`script.editor.blockTypes.${props.block.type}.label`)"
-        class="min-w-0 flex-1 resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted"
-        :class="layout.field"
-        @input="onInput"
-        @keydown="onKeydown"
-        @pointerdown="onPointerDown"
-        @focus="onFocus"
-        @blur="onBlur"
-      />
+      <div v-else class="relative min-w-0 flex-1">
+        <div
+          v-if="characterMirror"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words"
+          :class="[layout.field, american ? 'translate-y-[0.09em]' : '']"
+        >
+          <template v-for="(segment, segmentIndex) in characterSegments" :key="segmentIndex">
+            <span :class="segment.bracketed ? 'font-normal opacity-50' : undefined">{{ segment.text }}</span>
+          </template>
+        </div>
+        <textarea
+          ref="field"
+          :value="props.block.text"
+          rows="1"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          :placeholder="placeholder"
+          :aria-label="t(`script.editor.blockTypes.${props.block.type}.label`)"
+          class="block w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted"
+          :class="[layout.field, characterMirror ? 'relative text-transparent [caret-color:var(--ink)]' : '']"
+          @input="onInput"
+          @keydown="onKeydown"
+          @pointerdown="onPointerDown"
+          @click="onFieldClick"
+          @focus="onFocus"
+          @blur="onBlur"
+        />
+      </div>
     </div>
+
+    <SceneHeadingPresets
+      v-if="props.block.type === 'transition' && props.block.plain !== true"
+      :open="transitionOpen"
+      :items="transitionItems"
+      :highlighted="transitionHighlighted"
+      align="right"
+      @choose="chooseTransition"
+      @highlight="transitionHighlighted = $event"
+    />
 
     <button
       v-if="closable"
