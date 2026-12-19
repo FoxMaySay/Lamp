@@ -5,7 +5,7 @@
 
 import type { Component } from 'vue'
 import lampLogo from '@renderer/assets/lamp-logo.png'
-import { LayoutGrid, Lightbulb, Settings2, Sparkles } from 'lucide-vue-next'
+import { Aperture, LayoutGrid, Lightbulb, Settings2, Sparkles } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
@@ -20,6 +20,7 @@ const { t } = useI18n()
 const workItems: NavItem[] = [
   { to: '/workspace', labelKey: 'app.nav.workspace', icon: LayoutGrid },
   { to: '/inspiration', labelKey: 'app.nav.inspiration', icon: Lightbulb },
+  { to: '/shots', labelKey: 'app.nav.shots', icon: Aperture },
   { to: '/skills', labelKey: 'app.nav.skills', icon: Sparkles },
 ]
 

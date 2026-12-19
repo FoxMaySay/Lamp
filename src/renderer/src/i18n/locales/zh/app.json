@@ -5,12 +5,14 @@
     "nav": {
       "workspace": "工作台",
       "inspiration": "灵感",
+      "shots": "镜头",
       "skills": "技能",
       "settings": "设置"
     },
     "pages": {
       "workspace": "工作台",
       "inspiration": "灵感",
+      "shots": "镜头",
       "skills": "技能",
       "settings": "设置",
       "workbench": "剧本工作台"
@@ -18,7 +20,8 @@
     "topBar": {
       "themeAuto": "跟随系统",
       "themeLight": "浅色",
-      "themeDark": "深色"
+      "themeDark": "深色",
+      "themeEyecare": "护眼"
     },
     "palette": {
       "title": "命令面板",
@@ -35,11 +38,13 @@
       "hints": {
         "workspace": "管理全部剧本",
         "inspiration": "随手记录灵感便签",
+        "shots": "镜头库：常见镜头与取景示意",
         "skills": "写作技能库：已安装、浏览、上传与创建",
         "settings": "外观、语言与账户设置",
         "themeAuto": "跟随系统主题",
         "themeLight": "切换到浅色",
         "themeDark": "切换到深色",
+        "themeEyecare": "切换到护眼绿色背景",
         "localeZh": "切换到中文",
         "localeEn": "Switch to English"
       }

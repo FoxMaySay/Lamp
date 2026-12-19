@@ -82,6 +82,10 @@ const themeOptions = computed<{ value: ThemePreference, label: string }[]>(() =>
     value: 'dark',
     label: t('app.topBar.themeDark'),
   },
+  {
+    value: 'eyecare',
+    label: t('app.topBar.themeEyecare'),
+  },
 ])
 
 const localeOptions = computed<{ value: AppLocale, label: string }[]>(() => [
@@ -100,7 +104,7 @@ const themeLabel = computed(() =>
 )
 
 function onSelectTheme(value: string): void {
-  if (value === 'auto' || value === 'light' || value === 'dark') {
+  if (value === 'auto' || value === 'light' || value === 'dark' || value === 'eyecare') {
     mode.value = value
   }
   showThemeDialog.value = false

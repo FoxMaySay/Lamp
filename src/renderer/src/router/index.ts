@@ -46,6 +46,12 @@ export const router = createRouter({
       meta: { titleKey: 'app.pages.inspiration' },
     },
     {
+      path: '/shots',
+      name: 'shots',
+      component: WorkbenchShotsPage,
+      meta: { titleKey: 'app.pages.shots' },
+    },
+    {
       path: '/skills',
       name: 'skills',
       component: SkillsPage,
@@ -104,12 +110,6 @@ export const router = createRouter({
           name: 'workbench-storyboard',
           component: WorkbenchStoryboardPage,
           meta: { titleKey: 'script.shell.sidebar.storyboard' },
-        },
-        {
-          path: 'shots',
-          name: 'workbench-shots',
-          component: WorkbenchShotsPage,
-          meta: { titleKey: 'script.shell.sidebar.shots' },
         },
         {
           path: 'scenes',

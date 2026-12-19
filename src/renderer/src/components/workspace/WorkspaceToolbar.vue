@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Workspace toolbar: search, view tabs, sort select and grid/list switch.
+ * Workspace toolbar: search, sort select, view tabs and grid/list switch.
  *
  * `/` and Ctrl/Cmd+K focus the search field while this page is mounted; the capture-phase handler
  * stops the shell palette shortcut on this route only.
@@ -138,12 +138,6 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <SegmentedControl
-      v-model="viewModel"
-      :options="viewOptions"
-      :aria-label="t('workspace.view.ariaLabel')"
-    />
-
     <div class="w-36 shrink-0">
       <Select
         v-model="sortModel"
@@ -152,6 +146,12 @@ onUnmounted(() => {
         :placeholder="t('workspace.sort.label')"
       />
     </div>
+
+    <SegmentedControl
+      v-model="viewModel"
+      :options="viewOptions"
+      :aria-label="t('workspace.view.ariaLabel')"
+    />
 
     <div class="flex shrink-0 items-center gap-1">
       <IconButton

@@ -6,14 +6,14 @@
  */
 import { createGlobalState, useColorMode } from '@vueuse/core'
 
-export type ThemePreference = 'auto' | 'light' | 'dark'
+export type ThemePreference = 'auto' | 'light' | 'dark' | 'eyecare'
 
 export const useAppearance = createGlobalState(() => {
   const mode = useColorMode<ThemePreference>({
     selector: 'html',
     attribute: 'class',
     storageKey: 'lamp:theme',
-    modes: { light: '', dark: 'dark' },
+    modes: { light: '', dark: 'dark', eyecare: 'eyecare' },
     initialValue: 'light',
     emitAuto: true,
   })

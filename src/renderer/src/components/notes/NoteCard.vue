@@ -168,17 +168,8 @@ function onResizeEnd(event: PointerEvent): void {
 </script>
 
 <template>
-  <article
-    :class="
-      cn(
-        'group relative flex break-inside-avoid flex-col overflow-hidden rounded-card border border-line bg-surface shadow-soft transition-shadow',
-        resizing ? 'select-none shadow-overlay' : 'hover:shadow-overlay',
-        (props.editing || props.note.pinned) && 'border-accent',
-      )
-    "
-    :style="{ height: `${displayHeight}px` }"
-  >
-    <div class="absolute top-1.5 right-1.5 z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+  <div class="group relative break-inside-avoid pt-7">
+    <div class="absolute top-0 right-1 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
       <IconButton
         :label="props.note.pinned ? t('app.inspiration.unpin') : t('app.inspiration.pin')"
         class="size-7"
@@ -198,52 +189,63 @@ function onResizeEnd(event: PointerEvent): void {
       </IconButton>
     </div>
 
-    <textarea
-      v-if="props.editing"
-      ref="textarea"
-      v-model="draft"
-      :maxlength="NOTE_CONTENT_MAX_LENGTH"
-      :placeholder="t('app.inspiration.placeholder')"
-      :aria-label="t('app.inspiration.editorAria')"
-      class="min-h-0 flex-1 resize-none bg-transparent px-3.5 pt-3.5 pb-2 text-[13px] leading-6 text-ink outline-none placeholder:text-muted"
-      @blur="onBlur"
-      @keydown="onKeydown"
-    />
-
-    <div
-      v-else
-      class="min-h-0 flex-1 cursor-text overflow-y-auto px-3.5 pt-3.5 pb-2 text-[13px] leading-6 text-ink-soft"
-      role="textbox"
-      aria-readonly="true"
-      aria-multiline="true"
-      tabindex="0"
-      :aria-label="t('app.inspiration.editorAria')"
-      @click="emit('edit')"
-      @keydown.enter.prevent="emit('edit')"
+    <article
+      :class="
+        cn(
+          'relative flex flex-col overflow-hidden rounded-card border border-line bg-surface shadow-soft transition-shadow',
+          resizing ? 'select-none shadow-overlay' : 'hover:shadow-overlay',
+          (props.editing || props.note.pinned) && 'border-accent',
+        )
+      "
+      :style="{ height: `${displayHeight}px` }"
     >
-      <p v-if="empty" class="text-muted">
-        {{ t('app.inspiration.placeholder') }}
-      </p>
-      <div v-else-if="markdown" class="note-markdown md-body" v-html="html" />
-      <p v-else class="whitespace-pre-wrap break-words">
-        {{ props.note.content }}
-      </p>
-    </div>
+      <textarea
+        v-if="props.editing"
+        ref="textarea"
+        v-model="draft"
+        :maxlength="NOTE_CONTENT_MAX_LENGTH"
+        :placeholder="t('app.inspiration.placeholder')"
+        :aria-label="t('app.inspiration.editorAria')"
+        class="min-h-0 flex-1 resize-none bg-transparent px-3.5 pt-3.5 pb-2 text-[13px] leading-6 text-ink outline-none placeholder:text-muted"
+        @blur="onBlur"
+        @keydown="onKeydown"
+      />
 
-    <div
-      class="flex h-4 shrink-0 touch-none items-center justify-center text-muted/60 transition-colors hover:text-muted"
-      :class="props.editing ? 'cursor-default' : 'cursor-row-resize'"
-      role="separator"
-      aria-orientation="horizontal"
-      :aria-label="t('app.inspiration.resizeAria')"
-      @pointerdown="onResizeStart"
-      @pointermove="onResizeMove"
-      @pointerup="onResizeEnd"
-      @pointercancel="onResizeEnd"
-    >
-      <GripHorizontal class="size-3.5" :stroke-width="1.8" />
-    </div>
-  </article>
+      <div
+        v-else
+        class="min-h-0 flex-1 cursor-text overflow-y-auto px-3.5 pt-3.5 pb-2 text-[13px] leading-6 text-ink-soft"
+        role="textbox"
+        aria-readonly="true"
+        aria-multiline="true"
+        tabindex="0"
+        :aria-label="t('app.inspiration.editorAria')"
+        @click="emit('edit')"
+        @keydown.enter.prevent="emit('edit')"
+      >
+        <p v-if="empty" class="text-muted">
+          {{ t('app.inspiration.placeholder') }}
+        </p>
+        <div v-else-if="markdown" class="note-markdown md-body" v-html="html" />
+        <p v-else class="whitespace-pre-wrap break-words">
+          {{ props.note.content }}
+        </p>
+      </div>
+
+      <div
+        class="flex h-4 shrink-0 touch-none items-center justify-center text-muted/60 transition-colors hover:text-muted"
+        :class="props.editing ? 'cursor-default' : 'cursor-row-resize'"
+        role="separator"
+        aria-orientation="horizontal"
+        :aria-label="t('app.inspiration.resizeAria')"
+        @pointerdown="onResizeStart"
+        @pointermove="onResizeMove"
+        @pointerup="onResizeEnd"
+        @pointercancel="onResizeEnd"
+      >
+        <GripHorizontal class="size-3.5" :stroke-width="1.8" />
+      </div>
+    </article>
+  </div>
 </template>
 
 <style scoped>

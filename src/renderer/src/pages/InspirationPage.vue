@@ -242,7 +242,7 @@ async function confirmDelete(): Promise<void> {
         </EmptyState>
 
         <div v-else class="gap-4" :class="[boardClass]">
-          <div v-for="note in notes" :key="note.id" class="mb-4 break-inside-avoid">
+          <div v-for="note in notes" :key="note.id" class="break-inside-avoid">
             <NoteCard
               :note="note"
               :editing="editingId === note.id"

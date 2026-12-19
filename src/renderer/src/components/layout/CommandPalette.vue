@@ -12,7 +12,7 @@ import type { LucideIcon } from 'lucide-vue-next'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { setLocale } from '@renderer/i18n'
-import { Languages, LayoutGrid, Lightbulb, Monitor, Moon, Search, Settings2, Sparkles, Sun } from 'lucide-vue-next'
+import { Aperture, Languages, LayoutGrid, Leaf, Lightbulb, Monitor, Moon, Search, Settings2, Sparkles, Sun } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -67,6 +67,14 @@ const commands = computed<CommandItem[]>(() => [
     run: () => go('/inspiration'),
   },
   {
+    id: 'goto-shots',
+    group: t('app.palette.groups.navigate'),
+    label: t('app.nav.shots'),
+    hint: t('app.palette.hints.shots'),
+    icon: Aperture,
+    run: () => go('/shots'),
+  },
+  {
     id: 'goto-skills',
     group: t('app.palette.groups.navigate'),
     label: t('app.nav.skills'),
@@ -105,6 +113,14 @@ const commands = computed<CommandItem[]>(() => [
     hint: t('app.palette.hints.themeDark'),
     icon: Moon,
     run: () => setMode('dark'),
+  },
+  {
+    id: 'theme-eyecare',
+    group: t('app.palette.groups.appearance'),
+    label: t('app.topBar.themeEyecare'),
+    hint: t('app.palette.hints.themeEyecare'),
+    icon: Leaf,
+    run: () => setMode('eyecare'),
   },
   {
     id: 'locale-zh',

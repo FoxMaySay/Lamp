@@ -5,7 +5,8 @@
  * .dark class swaps, so components never hardcode a palette.
  *
  * Palette mirrors the Lamp design system: neutral zinc ramp, paper surfaces and the signal-yellow
- * accent, with dark mode swapping to the Lamp dark script theme.
+ * accent, with dark mode swapping to the Lamp dark script theme and `.eyecare` swapping to a
+ * low-saturation light green reading palette (canvas #e1f4e4) with green accents for eye comfort.
  */
 @import 'tailwindcss';
 @import '@fontsource-variable/jetbrains-mono';
@@ -95,7 +96,52 @@
   --shadow-overlay: 0 0 1px 0 rgba(255, 255, 255, 0.3) inset;
   --shadow-field: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-field-focus: 0 0 0 1px var(--accent), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-field-focus: 0 0 0 1px var(--accent), 1px 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+.eyecare {
+  color-scheme: light;
+
+  --canvas: #e1f4e4;
+  --surface: #effaf0;
+  --surface-2: #d5eed9;
+  --surface-3: #cbe8d0;
+  --line: #bedfc4;
+  --line-strong: #a2cbaa;
+  --ink: #1f3524;
+  --ink-soft: color-mix(in oklab, var(--ink) 55%, var(--muted) 45%);
+  --muted: #55705c;
+  --default: #d9f0dd;
+  --default-hover: color-mix(in oklab, var(--default) 96%, var(--ink) 4%);
+  --fill: color-mix(in oklab, var(--ink) 5%, transparent);
+  --fill-hover: color-mix(in oklab, var(--ink) 8%, transparent);
+  --segment: #f3fbf4;
+  --overlay: #f1faf2;
+  --accent: #2a8546;
+  --accent-hover: #226e39;
+  --accent-line: #93cfa5;
+  --accent-soft: #d3eeda;
+  --accent-soft-foreground: #1b5e32;
+  --accent-ink: #ffffff;
+  --success: oklch(0.7329 0.1935 150.81);
+  --success-soft: color-mix(in oklab, var(--success) 15%, transparent);
+  --success-soft-foreground: color-mix(in oklab, var(--success) 80%, var(--ink) 60%);
+  --warning: #f59e0b;
+  --warning-soft: #ffedcc;
+  --warning-soft-foreground: #804d00;
+  --danger: #dc2626;
+  --danger-hover: color-mix(in oklab, var(--danger) 90%, var(--danger-ink) 10%);
+  --danger-ink: #ffffff;
+  --danger-soft: #fee2e2;
+  --danger-soft-hover: color-mix(in oklab, var(--danger) 20%, transparent);
+  --danger-soft-foreground: #991b1b;
+  --backdrop: rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-overlay: 0 2px 8px 0 rgba(0, 0, 0, 0.06), 0 -6px 12px 0 rgba(0, 0, 0, 0.03),
+    0 14px 28px 0 rgba(0, 0, 0, 0.08);
+  --shadow-field: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-field-focus: 0 0 0 1px var(--accent), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
 }
 
 @theme inline {

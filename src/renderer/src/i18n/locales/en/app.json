@@ -5,12 +5,14 @@
     "nav": {
       "workspace": "Workspace",
       "inspiration": "Inspiration",
+      "shots": "Shots",
       "skills": "Skills",
       "settings": "Settings"
     },
     "pages": {
       "workspace": "Workspace",
       "inspiration": "Inspiration",
+      "shots": "Shots",
       "skills": "Skills",
       "settings": "Settings",
       "workbench": "Script workbench"
@@ -18,7 +20,8 @@
     "topBar": {
       "themeAuto": "Follow system",
       "themeLight": "Light",
-      "themeDark": "Dark"
+      "themeDark": "Dark",
+      "themeEyecare": "Eye care"
     },
     "palette": {
       "title": "Command palette",
@@ -35,11 +38,13 @@
       "hints": {
         "workspace": "Manage every script",
         "inspiration": "Jot down inspiration notes",
+        "shots": "Shot library: common shots and framing schematics",
         "skills": "Writing skill library: installed, browse, upload and create",
         "settings": "Appearance, language and account settings",
         "themeAuto": "Follow the system theme",
         "themeLight": "Switch to light",
         "themeDark": "Switch to dark",
+        "themeEyecare": "Switch to eye-care green",
         "localeZh": "切换到中文",
         "localeEn": "Switch to English"
       }
