@@ -1,5 +1,5 @@
 /**
- * Inspiration notes: free-form text cards stored newest first, each with a persisted card height.
+ * Inspiration notes: free-form text cards stored pinned first then newest, each with a persisted card height.
  */
 
 import type { NoteCreateInput, NoteDto, NoteUpdateInput } from '@shared/types'
@@ -20,6 +20,7 @@ function toDto(record: NoteRecord): NoteDto {
     id: record.id,
     content: record.content,
     height: record.height,
+    pinned: record.pinned,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
@@ -41,6 +42,24 @@ function assertNoteHeight(raw: unknown): number {
   return raw
 }
 
+function sortNotes(notes: NoteRecord[]): void {
+  notes.sort((a, b) => {
+    if (a.pinned !== b.pinned) {
+      return a.pinned
+        ? -1
+        : 1
+    }
+    if (a.createdAt !== b.createdAt) {
+      return a.createdAt < b.createdAt
+        ? 1
+        : -1
+    }
+    return a.id < b.id
+      ? 1
+      : -1
+  })
+}
+
 export async function listNotes(store: LocalStore): Promise<NoteDto[]> {
   const state = await store.read()
   return state.notes.map(toDto)
@@ -60,10 +79,12 @@ export async function createNote(store: LocalStore, input: NoteCreateInput): Pro
       id: uuid7(),
       content,
       height,
+      pinned: false,
       createdAt: now,
       updatedAt: now,
     }
-    state.notes.unshift(record)
+    state.notes.push(record)
+    sortNotes(state.notes)
     return toDto(record)
   })
 }
@@ -79,6 +100,10 @@ export async function updateNote(
   const height = input.height === undefined
     ? undefined
     : assertNoteHeight(input.height)
+  if (input.pinned !== undefined && typeof input.pinned !== 'boolean') {
+    throw new DomainError('INVALID_SCRIPT_INPUT', { resource: 'note', field: 'pinned' })
+  }
+  const pinned = input.pinned
 
   return store.update((state) => {
     const note = state.notes.find(item => item.id === noteId)
@@ -91,7 +116,11 @@ export async function updateNote(
     if (height !== undefined) {
       note.height = height
     }
+    if (pinned !== undefined) {
+      note.pinned = pinned
+    }
     note.updatedAt = nowIso()
+    sortNotes(state.notes)
     return toDto(note)
   })
 }

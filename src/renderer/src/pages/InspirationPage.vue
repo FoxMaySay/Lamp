@@ -157,6 +157,20 @@ async function removeNote(target: NoteDto): Promise<void> {
   }
 }
 
+async function togglePin(note: NoteDto): Promise<void> {
+  const pinned = !note.pinned
+  notes.value = notes.value.map(item => item.id === note.id
+    ? { ...item, pinned }
+    : item)
+  try {
+    await update(note.id, { pinned })
+  }
+  catch (cause) {
+    showFailure(cause)
+    await load()
+  }
+}
+
 function requestDelete(note: NoteDto): void {
   if (note.content.trim() === '') {
     void removeNote(note)
@@ -179,19 +193,7 @@ async function confirmDelete(): Promise<void> {
 <template>
   <div class="flex h-full flex-col overflow-hidden">
     <div class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-5 px-8 py-7">
-      <header class="flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-[11px] font-medium tracking-[0.16em] text-muted uppercase">
-            {{ t('app.inspiration.kicker') }}
-          </p>
-          <h1 class="mt-1 font-display text-[22px] leading-tight text-ink">
-            {{ t('app.inspiration.title') }}
-          </h1>
-          <p class="mt-1 text-[12.5px] leading-5 text-muted">
-            {{ t('app.inspiration.description') }}
-          </p>
-        </div>
-
+      <header class="flex shrink-0 flex-wrap items-center justify-end gap-3">
         <div class="flex shrink-0 items-center gap-2.5">
           <SegmentedControl
             v-model="columns"
@@ -249,6 +251,7 @@ async function confirmDelete(): Promise<void> {
               @cancel="cancelEdit"
               @remove="requestDelete(note)"
               @resize="height => resizeNote(note, height)"
+              @toggle-pin="togglePin(note)"
             />
           </div>
         </div>

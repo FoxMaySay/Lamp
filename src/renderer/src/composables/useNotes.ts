@@ -1,13 +1,31 @@
 /**
  * Inspiration notes state: list from main plus create/update/remove actions.
  *
- * Notes arrive newest first; mutations replace the matching entry with the persisted DTO so the
- * board never drifts from the store.
+ * Notes stay pinned first then newest; mutations replace the matching entry with the persisted DTO
+ * so the board never drifts from the store.
  */
 
 import type { NoteCreateInput, NoteDto, NoteUpdateInput } from '@shared/types'
 import { call } from '@renderer/lib/api'
 import { ref } from 'vue'
+
+function sortNotes(notes: NoteDto[]): NoteDto[] {
+  return [...notes].sort((a, b) => {
+    if (a.pinned !== b.pinned) {
+      return a.pinned
+        ? -1
+        : 1
+    }
+    if (a.createdAt !== b.createdAt) {
+      return a.createdAt < b.createdAt
+        ? 1
+        : -1
+    }
+    return a.id < b.id
+      ? 1
+      : -1
+  })
+}
 
 export function useNotes() {
   const notes = ref<NoteDto[]>([])
@@ -21,7 +39,7 @@ export function useNotes() {
     loading.value = true
     error.value = null
     try {
-      notes.value = await call(window.api.notes.list())
+      notes.value = sortNotes(await call(window.api.notes.list()))
     }
     catch (cause) {
       error.value = cause instanceof Error
@@ -35,18 +53,18 @@ export function useNotes() {
 
   async function create(input: NoteCreateInput = {}): Promise<NoteDto> {
     const created = await call(window.api.notes.create(input))
-    notes.value = [
+    notes.value = sortNotes([
       created,
       ...notes.value,
-    ]
+    ])
     return created
   }
 
   async function update(noteId: string, input: NoteUpdateInput): Promise<NoteDto> {
     const updated = await call(window.api.notes.update(noteId, input))
-    notes.value = notes.value.map(note => note.id === noteId
+    notes.value = sortNotes(notes.value.map(note => note.id === noteId
       ? updated
-      : note)
+      : note))
     return updated
   }
 

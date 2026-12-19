@@ -243,15 +243,13 @@
       }
     },
     "inspiration": {
-      "kicker": "Inspiration",
-      "title": "Inspiration notes",
-      "description": "Capture fragments, dialogue and ideas; Markdown renders automatically and the bottom edge drags to resize.",
       "columnsAria": "Note column count",
       "columns2": "2 cols",
       "columns3": "3 cols",
       "columns4": "4 cols",
       "add": "New note",
-      "edit": "Edit note",
+      "pin": "Pin note",
+      "unpin": "Unpin note",
       "delete": "Delete note",
       "placeholder": "Write an idea, Markdown supported…",
       "editorAria": "Note content",

@@ -13,6 +13,7 @@ export interface NoteDto {
   id: string
   content: string
   height: number
+  pinned: boolean
   createdAt: string
   updatedAt: string
 }
@@ -25,4 +26,5 @@ export interface NoteCreateInput {
 export interface NoteUpdateInput {
   content?: string
   height?: number
+  pinned?: boolean
 }

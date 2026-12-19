@@ -9,7 +9,7 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 6`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 7`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
 | 数据模型 | 15 张表：`scripts` 为剧本聚合根，6 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次）；`script_ai_conversations` 归属剧本，`script_ai_messages` / `script_ai_runs` / `script_ai_compactions` 归属会话；`notes` 为独立的灵感便签；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
@@ -50,7 +50,7 @@ scripts (1)
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 启用外键约束与级联删除 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `6` | 记录 Schema 版本 |
+| `user_version` | `7` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -323,13 +323,14 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 
 ### 2.16 `notes`（灵感便签）
 
-独立于剧本的便签表，按 `created_at` 倒序读取（最新在前）。
+独立于剧本的便签表，按 `pinned` 倒序、`created_at` 倒序读取（置顶在前，其余最新在前）。
 
 | 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | TEXT | 否 | — | `PRIMARY KEY` | 便签 ID（UUIDv7） |
 | `content` | TEXT | 否 | `''` | `NOT NULL` | 便签原文，可为空（Markdown 或纯文本），应用层上限 10000 字符（`NOTE_CONTENT_MAX_LENGTH`） |
 | `height` | INTEGER | 否 | `200` | `NOT NULL`，`CHECK (height > 0)` | 卡片高度（像素），应用层限制在 120–720（`NOTE_HEIGHT_MIN` / `NOTE_HEIGHT_MAX`） |
+| `pinned` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (pinned IN (0, 1))` | 是否置顶，置顶便签排在最前且边框使用主题色 |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
 
@@ -422,6 +423,7 @@ CREATE TABLE IF NOT EXISTS notes (
   id TEXT PRIMARY KEY NOT NULL,
   content TEXT NOT NULL DEFAULT '',
   height INTEGER NOT NULL DEFAULT 200 CHECK (height > 0),
+  pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -528,9 +530,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
   ON skills(lower(handle)) WHERE handle IS NOT NULL;
 ```
 
-### 3.3 v5 / v6 迁移
+### 3.3 v5 / v6 / v7 迁移
 
-低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 6。v6 仅新增 `notes` 表，由 `SCHEMA_SQL` 的 `CREATE TABLE IF NOT EXISTS` 在打开时自动补建，无需额外列迁移。
+低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 7。v6 新增 `notes` 表，由 `SCHEMA_SQL` 的 `CREATE TABLE IF NOT EXISTS` 在打开时自动补建；v7 按 `V7_ADDED_COLUMNS` 为 `notes` 补齐 `pinned` 列。
 
 ## 4. 读写与持久化策略
 
@@ -568,7 +570,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 6） |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 7） |
 | `scripts[]` | `scripts` |
 | `scripts[].outline` | `script_outlines`（1:1，可无记录） |
 | `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |

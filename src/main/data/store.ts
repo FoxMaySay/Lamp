@@ -28,7 +28,7 @@ import { nowIso } from '@shared/utils/date'
 import { deriveSkillHandle, uniqueSkillHandle } from '@shared/utils/skill-handle'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
-import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS } from './schema'
+import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS, V7_ADDED_COLUMNS } from './schema'
 
 export interface ScriptSceneRecord {
   id: string
@@ -78,6 +78,7 @@ export interface NoteRecord {
   id: string
   content: string
   height: number
+  pinned: boolean
   createdAt: string
   updatedAt: string
 }
@@ -470,6 +471,10 @@ export class LocalStore {
           for (const [table, column, definition] of V5_ADDED_COLUMNS)
             ensureColumn(db, table, column, definition)
         }
+        if (version < 7) {
+          for (const [table, column, definition] of V7_ADDED_COLUMNS)
+            ensureColumn(db, table, column, definition)
+        }
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }
       db.exec(INDEX_SQL)
@@ -695,13 +700,14 @@ function readGraph(db: DatabaseSync): StoreFile {
   }))
 
   const notes: NoteRecord[] = db.prepare(`
-    SELECT id, content, height, created_at, updated_at
+    SELECT id, content, height, pinned, created_at, updated_at
     FROM notes
-    ORDER BY created_at DESC, id DESC
+    ORDER BY pinned DESC, created_at DESC, id DESC
   `).all().map(row => ({
     id: text(row, 'id'),
     content: text(row, 'content'),
     height: integer(row, 'height'),
+    pinned: integer(row, 'pinned') === 1,
     createdAt: text(row, 'created_at'),
     updatedAt: text(row, 'updated_at'),
   }))
@@ -918,14 +924,15 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       )
     }
     const insertNote = db.prepare(`
-      INSERT INTO notes (id, content, height, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO notes (id, content, height, pinned, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
     `)
     for (const note of state.notes) {
       insertNote.run(
         note.id,
         note.content,
         note.height,
+        note.pinned ? 1 : 0,
         note.createdAt,
         note.updatedAt,
       )

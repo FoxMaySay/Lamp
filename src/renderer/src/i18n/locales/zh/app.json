@@ -243,15 +243,13 @@
       }
     },
     "inspiration": {
-      "kicker": "灵感",
-      "title": "灵感便签",
-      "description": "随手记下片段、对白与点子；支持 Markdown 自动渲染，拖动便签底部可调整高度。",
       "columnsAria": "便签排列列数",
       "columns2": "两列",
       "columns3": "三列",
       "columns4": "四列",
       "add": "新增便签",
-      "edit": "编辑便签",
+      "pin": "置顶便签",
+      "unpin": "取消置顶",
       "delete": "删除便签",
       "placeholder": "写下灵感，支持 Markdown…",
       "editorAria": "便签内容",

@@ -13,7 +13,7 @@ import { renderMarkdownBlocks } from '@renderer/lib/markdown-blocks'
 import { isMarkdownContent } from '@renderer/lib/markdown-detect'
 import { cn } from '@renderer/lib/utils'
 import { NOTE_CONTENT_MAX_LENGTH, NOTE_HEIGHT_MAX, NOTE_HEIGHT_MIN } from '@shared/types'
-import { GripHorizontal, Pencil, Trash2 } from 'lucide-vue-next'
+import { GripHorizontal, Pin, PinOff, Trash2 } from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -28,6 +28,7 @@ const emit = defineEmits<{
   cancel: []
   remove: []
   resize: [height: number]
+  togglePin: []
 }>()
 
 const { t } = useI18n()
@@ -172,19 +173,21 @@ function onResizeEnd(event: PointerEvent): void {
       cn(
         'group relative flex break-inside-avoid flex-col overflow-hidden rounded-card border border-line bg-surface shadow-soft transition-shadow',
         resizing ? 'select-none shadow-overlay' : 'hover:shadow-overlay',
-        props.editing && 'border-accent',
+        (props.editing || props.note.pinned) && 'border-accent',
       )
     "
     :style="{ height: `${displayHeight}px` }"
   >
     <div class="absolute top-1.5 right-1.5 z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
       <IconButton
-        :label="t('app.inspiration.edit')"
+        :label="props.note.pinned ? t('app.inspiration.unpin') : t('app.inspiration.pin')"
         class="size-7"
-        :disabled="props.editing"
-        @click="emit('edit')"
+        :class="props.note.pinned ? 'text-accent-soft-foreground' : undefined"
+        :pressed="props.note.pinned"
+        @click="emit('togglePin')"
       >
-        <Pencil class="size-3.5" :stroke-width="1.8" />
+        <PinOff v-if="props.note.pinned" class="size-3.5" :stroke-width="1.8" />
+        <Pin v-else class="size-3.5" :stroke-width="1.8" />
       </IconButton>
       <IconButton
         :label="t('app.inspiration.delete')"

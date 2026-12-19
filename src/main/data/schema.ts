@@ -6,7 +6,7 @@
  * tables are excluded from the graph rewrite in `store.ts` and written incrementally instead.
  */
 
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS scripts (
@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS notes (
   id TEXT PRIMARY KEY NOT NULL,
   content TEXT NOT NULL DEFAULT '',
   height INTEGER NOT NULL DEFAULT 200 CHECK (height > 0),
+  pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -223,4 +224,8 @@ export const V5_ADDED_COLUMNS: ReadonlyArray<readonly [table: string, column: st
   ['skills', 'arguments_hint', `TEXT NOT NULL DEFAULT ''`],
   ['skills', 'invocation', `TEXT NOT NULL DEFAULT 'both' CHECK (invocation IN ('user', 'model', 'both'))`],
   ['skills', 'scope', `TEXT NOT NULL DEFAULT 'global'`],
+]
+
+export const V7_ADDED_COLUMNS: ReadonlyArray<readonly [table: string, column: string, definition: string]> = [
+  ['notes', 'pinned', 'INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1))'],
 ]
