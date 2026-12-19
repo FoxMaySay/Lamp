@@ -99,9 +99,6 @@ export const SCENE_SHOT_PRESET_OPTIONS: readonly SceneHeadingPreset[] = [
   { zh: '内景', en: 'INT.' },
   { zh: '外景', en: 'EXT.' },
   { zh: '内外景', en: 'INT./EXT.' },
-  { zh: '内/外景', en: 'INT/EXT' },
-  { zh: '日景', en: 'DAY' },
-  { zh: '夜景', en: 'NIGHT' },
 ]
 
 export const SCENE_TIME_PRESET_OPTIONS: readonly SceneHeadingPreset[] = [

@@ -94,7 +94,7 @@
       },
       "sceneHeading": {
         "numberAriaLabel": "场次编号",
-        "shot": "景别",
+        "shot": "内外景",
         "place": "地点",
         "time": "时间"
       },

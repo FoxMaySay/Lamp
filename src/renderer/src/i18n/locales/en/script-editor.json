@@ -94,7 +94,7 @@
       },
       "sceneHeading": {
         "numberAriaLabel": "Scene number",
-        "shot": "Shot size",
+        "shot": "INT./EXT.",
         "place": "Location",
         "time": "Time"
       },
