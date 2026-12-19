@@ -20,6 +20,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
   SCRIPT_TEXT_TOO_LONG: '内容长度超出上限',
   SCRIPT_SCENE_ORDER_CONFLICT: '场次顺序已变化，请刷新后重试',
   SCRIPT_CHARACTER_NOT_FOUND: '人物不存在',
+  SCRIPT_CHARACTER_HAS_DIALOGUE: '人物在剧本中仍有对话，无法移除',
   SCRIPT_RELATION_NOT_FOUND: '人物关系不存在',
   SCRIPT_STORYBOARD_NOT_FOUND: '分镜不存在',
   SCRIPT_EXPORT_EMPTY: '所选剧集没有可导出的内容',

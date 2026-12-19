@@ -14,6 +14,7 @@ import { useScriptWriteScene } from '@renderer/composables/useScriptWriteScene'
 import { Settings2 } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { onBeforeRouteLeave } from 'vue-router'
 
 const { t } = useI18n()
 const settingsOpen = useScriptSettingsPanel()
@@ -33,6 +34,11 @@ const {
   handleCharactersChanged,
 } = useScriptWriteScene({
   flush: () => editorRef.value?.flush(),
+})
+
+// Pending debounced body writes create character cards, so finish them before another page reads them.
+onBeforeRouteLeave(async () => {
+  await editorRef.value?.flush()
 })
 </script>
 

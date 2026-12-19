@@ -7,16 +7,17 @@
  * switches. Portrait uploads are optional and saved immediately.
  */
 
-import type { ScriptCharacterDto, ScriptCharacterLinkedSceneDto } from '@shared/types'
+import type { ScriptCharacterDto } from '@shared/types'
 import CharacterAppearancesPanel from '@renderer/components/characters/CharacterAppearancesPanel.vue'
 import CharacterAvatar from '@renderer/components/characters/CharacterAvatar.vue'
 import CharacterBioPanel from '@renderer/components/characters/CharacterBioPanel.vue'
+import CharacterDeleteDialog from '@renderer/components/characters/CharacterDeleteDialog.vue'
+import CharacterImagePreview from '@renderer/components/characters/CharacterImagePreview.vue'
 import CharacterRelationsPanel from '@renderer/components/characters/CharacterRelationsPanel.vue'
 import CharacterVoicePanel from '@renderer/components/characters/CharacterVoicePanel.vue'
 import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
-import ConfirmDialog from '@renderer/components/ui/ConfirmDialog.vue'
 import EmptyState from '@renderer/components/ui/EmptyState.vue'
 import { useScriptCharacters } from '@renderer/composables/useScriptCharacters'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
@@ -139,63 +140,22 @@ function handleCharacterUpdated(saved: ScriptCharacterDto): void {
 }
 
 const deleteOpen = ref(false)
-const deleteBusy = ref(false)
-const deleteError = ref('')
-const linkedScenes = ref<ScriptCharacterLinkedSceneDto[]>([])
-const previewLoading = ref(false)
-const previewError = ref(false)
+const previewOpen = ref(false)
 
-async function openDelete(): Promise<void> {
-  deleteError.value = ''
-  deleteOpen.value = true
-  linkedScenes.value = []
-  previewError.value = false
-  previewLoading.value = true
-  try {
-    linkedScenes.value = await call(window.api.characters.linkedScenes(scriptId.value, characterId.value))
-  }
-  catch {
-    previewError.value = true
-  }
-  finally {
-    previewLoading.value = false
-  }
-}
-
-function closeDelete(): void {
-  if (deleteBusy.value) {
-    return
-  }
-  deleteOpen.value = false
-  deleteError.value = ''
-}
-
-async function confirmDelete(): Promise<void> {
-  if (!character.value || deleteBusy.value) {
-    return
-  }
-  deleteBusy.value = true
-  deleteError.value = ''
-  try {
-    await call(window.api.characters.remove(scriptId.value, character.value.id))
-    removeCharacter(character.value.id)
+function closeDelete(value: boolean): void {
+  if (!value) {
     deleteOpen.value = false
-    toast.show({
-      tone: 'success',
-      title: t('script.shell.characters.delete.deleted'),
-    })
-    void refreshDetail()
-    await router.push({
-      name: 'workbench-characters',
-      params: { scriptId: scriptId.value },
-    })
   }
-  catch {
-    deleteError.value = t('script.shell.characters.delete.error')
-  }
-  finally {
-    deleteBusy.value = false
-  }
+}
+
+async function handleDeleted(removedId: string): Promise<void> {
+  removeCharacter(removedId)
+  deleteOpen.value = false
+  void refreshDetail()
+  await router.push({
+    name: 'workbench-characters',
+    params: { scriptId: scriptId.value },
+  })
 }
 </script>
 
@@ -236,7 +196,16 @@ async function confirmDelete(): Promise<void> {
 
     <template v-else>
       <Card class="flex flex-col gap-5 sm:flex-row sm:items-start">
-        <CharacterAvatar :name="character.name" :image="character.image" size="xl" />
+        <button
+          v-if="character.image"
+          type="button"
+          class="shrink-0 cursor-zoom-in self-start rounded-2xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          :aria-label="t('script.shell.characters.image.previewAriaLabel', { name: character.name })"
+          @click="previewOpen = true"
+        >
+          <CharacterAvatar :name="character.name" :image="character.image" size="xl" />
+        </button>
+        <CharacterAvatar v-else :name="character.name" :image="character.image" size="xl" />
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2.5">
             <span class="h-5 w-1 shrink-0 rounded-full bg-accent" />
@@ -279,6 +248,16 @@ async function confirmDelete(): Promise<void> {
             @change="onImageSelected"
           >
         </div>
+        <Button
+          v-if="character.dialogueCount === 0"
+          variant="danger-soft"
+          size="sm"
+          class="shrink-0 self-start"
+          @click="deleteOpen = true"
+        >
+          <Trash2 class="size-3.5" :stroke-width="1.8" />
+          {{ t('script.shell.characters.delete.action') }}
+        </Button>
       </Card>
 
       <nav
@@ -305,7 +284,6 @@ async function confirmDelete(): Promise<void> {
         :script-id="scriptId"
         :character="character"
         @updated="handleCharacterUpdated"
-        @delete="openDelete"
       />
 
       <CharacterVoicePanel
@@ -335,37 +313,20 @@ async function confirmDelete(): Promise<void> {
       />
     </template>
 
-    <ConfirmDialog
-      :open="deleteOpen"
-      :title="t('script.shell.characters.delete.title')"
-      :message="t('script.shell.characters.delete.message', { name: character?.name ?? '' })"
-      :confirm-text="t('script.shell.characters.delete.confirm')"
-      :loading="deleteBusy"
-      :error="deleteError"
-      @update:open="(value) => { if (!value) closeDelete() }"
-      @confirm="confirmDelete"
-    >
-      <div class="mt-3 rounded-xl bg-surface-2 px-3 py-2.5">
-        <p v-if="previewLoading" class="text-[12px] text-muted">
-          {{ t('script.shell.characters.delete.previewLoading') }}
-        </p>
-        <p v-else-if="previewError" class="text-[12px] text-muted">
-          {{ t('script.shell.characters.delete.linkedLoadError') }}
-        </p>
-        <template v-else-if="linkedScenes.length > 0">
-          <p class="text-[11.5px] font-medium text-ink-soft">
-            {{ t('script.shell.characters.delete.linkedTitle', { count: linkedScenes.length }) }}
-          </p>
-          <ul class="mt-1.5 max-h-40 space-y-1 overflow-y-auto">
-            <li v-for="scene in linkedScenes" :key="scene.id" class="truncate text-[12px] text-ink-soft">
-              {{ scene.title }}
-            </li>
-          </ul>
-        </template>
-        <p v-else class="text-[12px] text-muted">
-          {{ t('script.shell.characters.delete.noLinked') }}
-        </p>
-      </div>
-    </ConfirmDialog>
+    <CharacterImagePreview
+      :open="previewOpen && Boolean(character?.image)"
+      :name="character?.name ?? ''"
+      :image="character?.image ?? ''"
+      @update:open="(value) => { if (!value) previewOpen = false }"
+    />
+
+    <CharacterDeleteDialog
+      :open="deleteOpen && Boolean(character)"
+      :script-id="scriptId"
+      :character-id="character?.id ?? ''"
+      :character-name="character?.name ?? ''"
+      @update:open="closeDelete"
+      @deleted="handleDeleted"
+    />
   </div>
 </template>

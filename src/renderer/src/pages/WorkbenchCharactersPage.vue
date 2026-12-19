@@ -4,7 +4,10 @@
  * and the entry dialog that creates a card and jumps straight to its bio page.
  */
 
+import type { ScriptCharacterDto } from '@shared/types'
 import CharacterAvatar from '@renderer/components/characters/CharacterAvatar.vue'
+import CharacterDeleteDialog from '@renderer/components/characters/CharacterDeleteDialog.vue'
+import CharacterImagePreview from '@renderer/components/characters/CharacterImagePreview.vue'
 import Alert from '@renderer/components/ui/Alert.vue'
 import Badge from '@renderer/components/ui/Badge.vue'
 import Button from '@renderer/components/ui/Button.vue'
@@ -19,7 +22,7 @@ import { call } from '@renderer/lib/api'
 import { characterSaveError } from '@renderer/lib/character-errors'
 import { SCRIPT_ENTITY_NAME_MAX_LENGTH } from '@shared/types'
 import { checkScriptLine } from '@shared/utils/script-text'
-import { ArrowRight, Loader2, MessageSquareQuote, UserPlus, Users } from 'lucide-vue-next'
+import { ArrowRight, Loader2, MessageSquareQuote, Trash2, UserPlus, Users } from 'lucide-vue-next'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
@@ -28,7 +31,7 @@ const { t } = useI18n()
 const router = useRouter()
 const toast = useToast()
 const { scriptId, refresh: refreshDetail } = useScriptDetail()
-const { characters, loading, error, load, appendCharacter } = useScriptCharacters(scriptId)
+const { characters, loading, error, load, appendCharacter, removeCharacter } = useScriptCharacters(scriptId)
 
 const createOpen = ref(false)
 const createName = ref('')
@@ -36,6 +39,8 @@ const createTouched = ref(false)
 const creating = ref(false)
 const createError = ref('')
 const createInput = ref<InstanceType<typeof Input> | null>(null)
+const previewCharacter = ref<ScriptCharacterDto | null>(null)
+const deleteTarget = ref<ScriptCharacterDto | null>(null)
 
 const createCheck = computed(() => checkScriptLine(createName.value, {
   maxLength: SCRIPT_ENTITY_NAME_MAX_LENGTH,
@@ -61,6 +66,31 @@ async function openCreate(): Promise<void> {
   await nextTick()
   createTouched.value = false
   createInput.value?.focus()
+}
+
+function openPreview(character: ScriptCharacterDto): void {
+  previewCharacter.value = character
+}
+
+function closePreview(value: boolean): void {
+  if (!value) {
+    previewCharacter.value = null
+  }
+}
+
+function openDelete(character: ScriptCharacterDto): void {
+  deleteTarget.value = character
+}
+
+function closeDelete(value: boolean): void {
+  if (!value) {
+    deleteTarget.value = null
+  }
+}
+
+function handleDeleted(characterId: string): void {
+  removeCharacter(characterId)
+  void refreshDetail()
 }
 
 function closeCreate(): void {
@@ -157,47 +187,73 @@ async function submitCreate(): Promise<void> {
     </EmptyState>
 
     <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <RouterLink
+      <div
         v-for="character in characters"
         :key="character.id"
-        :to="{ name: 'workbench-character-bio', params: { scriptId, characterId: character.id } }"
-        :aria-label="t('script.shell.characters.openAriaLabel', { name: character.name })"
-        class="group flex flex-col rounded-card bg-surface p-5 shadow-soft transition-shadow duration-200 hover:shadow-overlay focus-visible:shadow-field-focus focus-visible:outline-none"
+        class="group relative flex flex-col rounded-card bg-surface p-5 shadow-soft transition-shadow duration-200 hover:shadow-overlay focus-within:shadow-overlay"
       >
-        <div class="flex items-start gap-3.5">
-          <CharacterAvatar :name="character.name" :image="character.image" size="lg" />
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-[15px] font-semibold text-ink">
-              {{ character.name }}
-            </p>
-            <p class="mt-1 text-[11.5px] text-muted">
-              {{ t('script.shell.characters.appearanceCount', { count: character.appearanceCount }) }}
-            </p>
-            <p class="mt-2 line-clamp-2 text-[12px] leading-5 text-ink-soft">
-              {{ character.description.trim() || t('script.shell.characters.noBio') }}
-            </p>
+        <RouterLink
+          :to="{ name: 'workbench-character-bio', params: { scriptId, characterId: character.id } }"
+          :aria-label="t('script.shell.characters.openAriaLabel', { name: character.name })"
+          class="absolute inset-0 z-0 rounded-card focus-visible:shadow-field-focus focus-visible:outline-none"
+        />
+        <div class="pointer-events-none relative z-10 flex flex-1 flex-col">
+          <div class="flex items-start gap-3.5">
+            <button
+              v-if="character.image"
+              type="button"
+              class="pointer-events-auto shrink-0 cursor-zoom-in rounded-2xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              :aria-label="t('script.shell.characters.image.previewAriaLabel', { name: character.name })"
+              @click="openPreview(character)"
+            >
+              <CharacterAvatar :name="character.name" :image="character.image" size="lg" />
+            </button>
+            <CharacterAvatar v-else :name="character.name" :image="character.image" size="lg" />
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-[15px] font-semibold text-ink">
+                {{ character.name }}
+              </p>
+              <p class="mt-1 text-[11.5px] text-muted">
+                {{ t('script.shell.characters.appearanceCount', { count: character.appearanceCount }) }}
+              </p>
+              <p class="mt-2 line-clamp-2 text-[12px] leading-5 text-ink-soft">
+                {{ character.description.trim() || t('script.shell.characters.noBio') }}
+              </p>
+            </div>
+            <ArrowRight
+              class="mt-0.5 size-4 shrink-0 text-muted transition-[transform,color,opacity] group-hover:translate-x-0.5 group-hover:text-accent-soft-foreground"
+              :class="character.dialogueCount === 0 ? 'group-hover:opacity-0 group-focus-within:opacity-0' : ''"
+              :stroke-width="1.8"
+            />
           </div>
-          <ArrowRight
-            class="mt-0.5 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-soft-foreground"
-            :stroke-width="1.8"
-          />
-        </div>
 
-        <div class="mt-4 flex items-center gap-1.5 border-t border-line pt-3 text-[11.5px]">
-          <MessageSquareQuote
-            class="size-3.5 shrink-0"
-            :class="character.speechStyle.trim() ? 'text-accent-soft-foreground' : 'text-muted'"
-            :stroke-width="1.8"
-          />
-          <span :class="character.speechStyle.trim() ? 'text-ink-soft' : 'text-muted'">
-            {{
-              character.speechStyle.trim()
-                ? t('script.shell.characters.hasSpeechStyle')
-                : t('script.shell.characters.noSpeechStyle')
-            }}
-          </span>
+          <div class="mt-4 flex items-center gap-1.5 border-t border-line pt-3 text-[11.5px]">
+            <MessageSquareQuote
+              class="size-3.5 shrink-0"
+              :class="character.speechStyle.trim() ? 'text-accent-soft-foreground' : 'text-muted'"
+              :stroke-width="1.8"
+            />
+            <span :class="character.speechStyle.trim() ? 'text-ink-soft' : 'text-muted'">
+              {{
+                character.speechStyle.trim()
+                  ? t('script.shell.characters.hasSpeechStyle')
+                  : t('script.shell.characters.noSpeechStyle')
+              }}
+            </span>
+          </div>
         </div>
-      </RouterLink>
+        <Button
+          v-if="character.dialogueCount === 0"
+          variant="ghost"
+          size="icon"
+          class="pointer-events-auto absolute top-3 right-3 z-20 size-8 text-muted opacity-0 transition-opacity hover:bg-danger-soft hover:text-danger-soft-foreground group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100"
+          :aria-label="t('script.shell.characters.delete.action')"
+          :title="t('script.shell.characters.delete.action')"
+          @click="openDelete(character)"
+        >
+          <Trash2 class="size-4" :stroke-width="1.8" />
+        </Button>
+      </div>
     </div>
 
     <Modal
@@ -240,5 +296,21 @@ async function submitCreate(): Promise<void> {
         </Button>
       </template>
     </Modal>
+
+    <CharacterImagePreview
+      :open="Boolean(previewCharacter)"
+      :name="previewCharacter?.name ?? ''"
+      :image="previewCharacter?.image ?? ''"
+      @update:open="closePreview"
+    />
+
+    <CharacterDeleteDialog
+      :open="Boolean(deleteTarget)"
+      :script-id="scriptId"
+      :character-id="deleteTarget?.id ?? ''"
+      :character-name="deleteTarget?.name ?? ''"
+      @update:open="closeDelete"
+      @deleted="handleDeleted"
+    />
   </div>
 </template>

@@ -198,6 +198,7 @@ export interface ScriptCharacterDto {
   speechStyle: string
   image: string
   appearanceCount: number
+  dialogueCount: number
   createdAt: string
   updatedAt: string
 }

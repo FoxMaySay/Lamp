@@ -28,6 +28,7 @@ import {
   parseScriptBlocks,
   serializeScriptBlocks,
 } from '@shared/utils/script-blocks'
+import { summarizeScriptSceneCast } from '@shared/utils/script-cast'
 import { countScriptChars } from '@shared/utils/script-text'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
@@ -146,12 +147,72 @@ function planSceneCharacters(script: ScriptRecord, blocks: ScriptBlock[], now: s
   return { blocks: linked, created }
 }
 
+function referencedCharacterIds(script: ScriptRecord): Set<string> {
+  const ids = new Set<string>()
+  const cardNames = new Map(script.characters.map(character => [character.id, character.name]))
+  const idsByName = new Map<string, string[]>()
+  for (const character of script.characters) {
+    const name = character.name.trim()
+    idsByName.set(name, [
+      ...idsByName.get(name) ?? [],
+      character.id,
+    ])
+  }
+  for (const scene of script.scenes) {
+    for (const entry of summarizeScriptSceneCast(scene.blocks, cardNames)) {
+      if (entry.characterId) {
+        ids.add(entry.characterId)
+      }
+      else {
+        for (const id of idsByName.get(entry.name.trim()) ?? []) {
+          ids.add(id)
+        }
+      }
+    }
+  }
+  return ids
+}
+
+// Cards that vanished from the script body are kept only when the character page holds notes
+// (bio, speech style, portrait or relationships); otherwise the auto-created card is removed.
+function pruneOrphanCharacters(script: ScriptRecord, before: Set<string>): void {
+  if (before.size === 0) {
+    return
+  }
+  const after = referencedCharacterIds(script)
+  const candidates = new Set([...before].filter(id => !after.has(id)))
+  if (candidates.size === 0) {
+    return
+  }
+  const removed = new Set(
+    script.characters
+      .filter(character =>
+        candidates.has(character.id)
+        && !character.description.trim()
+        && !character.speechStyle.trim()
+        && !character.image
+        && !script.relations.some(relation =>
+          relation.fromCharacterId === character.id || relation.toCharacterId === character.id,
+        ),
+      )
+      .map(character => character.id),
+  )
+  if (removed.size === 0) {
+    return
+  }
+  script.characters = script.characters.filter(character => !removed.has(character.id))
+  script.relations = script.relations.filter(relation =>
+    !removed.has(relation.fromCharacterId) && !removed.has(relation.toCharacterId),
+  )
+}
+
 export function writeSceneBlocks(
   script: ScriptRecord,
   scene: ScriptSceneRecord,
   incoming: ScriptBlock[],
   now: string,
 ): ScriptBlock[] {
+  const before = referencedCharacterIds(script)
   const owned = keepOwnedCharacters(script, assertScriptBlocks(incoming))
   const plan = planSceneCharacters(script, owned, now)
   const content = assertScriptBody(
@@ -165,8 +226,9 @@ export function writeSceneBlocks(
   scene.content = content
   scene.contentChars = countScriptBlockChars(plan.blocks)
   scene.updatedAt = now
+  pruneOrphanCharacters(script, before)
   touchScript(script, now)
-  return plan.blocks
+  return scene.blocks
 }
 
 export async function getScriptScene(
@@ -223,6 +285,7 @@ export async function updateScriptScene(
     const script = requireScript(state, scriptId)
     const scene = requireScene(script, sceneId)
     const now = nowIso()
+    const before = referencedCharacterIds(script)
 
     const title = input.title === undefined
       ? undefined
@@ -287,6 +350,9 @@ export async function updateScriptScene(
     }
 
     scene.updatedAt = now
+    if (plan) {
+      pruneOrphanCharacters(script, before)
+    }
     touchScript(script, now)
     return toSceneDto(scriptId, scene)
   })
@@ -334,10 +400,13 @@ export async function deleteScriptScene(
     if (index < 0) {
       throw new DomainError('SCRIPT_SCENE_NOT_FOUND')
     }
+    const before = referencedCharacterIds(script)
     script.scenes.splice(index, 1)
     script.storyboards = script.storyboards.filter(storyboard => storyboard.sceneId !== sceneId)
     state.aiEdits = state.aiEdits.filter(edit => edit.sceneId !== sceneId)
-    touchScript(script, nowIso())
+    const now = nowIso()
+    pruneOrphanCharacters(script, before)
+    touchScript(script, now)
     return null
   })
 }

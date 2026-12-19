@@ -74,11 +74,17 @@ function assertImage(raw: string): string {
   return raw
 }
 
+interface CharacterStats {
+  appearanceCount: number
+  dialogueCount: number
+}
+
 function toDto(
   script: ScriptRecord,
   character: ScriptCharacterRecord,
-  appearanceCount = collectCharacterAppearances(script, character).length,
+  stats?: CharacterStats,
 ): ScriptCharacterDto {
+  const resolved = stats ?? statsForCharacter(script, character)
   return {
     id: character.id,
     scriptId: script.id,
@@ -86,9 +92,21 @@ function toDto(
     description: character.description,
     speechStyle: character.speechStyle,
     image: character.image,
-    appearanceCount,
+    appearanceCount: resolved.appearanceCount,
+    dialogueCount: resolved.dialogueCount,
     createdAt: character.createdAt,
     updatedAt: character.updatedAt,
+  }
+}
+
+function statsForCharacter(
+  script: ScriptRecord,
+  character: Pick<ScriptCharacterRecord, 'id' | 'name'>,
+): CharacterStats {
+  const appearances = collectCharacterAppearances(script, character)
+  return {
+    appearanceCount: appearances.length,
+    dialogueCount: appearances.reduce((total, appearance) => total + appearance.dialogueCount, 0),
   }
 }
 
@@ -126,15 +144,25 @@ function sceneCastHits(
   return hits
 }
 
-function buildAppearanceCounts(script: ScriptRecord): Map<string, number> {
-  const counts = new Map<string, number>(script.characters.map(character => [character.id, 0]))
+function buildCharacterStats(script: ScriptRecord): Map<string, CharacterStats> {
+  const stats = new Map<string, CharacterStats>(
+    script.characters.map(character => [
+      character.id,
+      { appearanceCount: 0, dialogueCount: 0 },
+    ]),
+  )
   const lookup = buildCharacterLookup(script)
   for (const scene of sortScenes(script.scenes)) {
-    for (const id of sceneCastHits(scene, lookup).keys()) {
-      counts.set(id, (counts.get(id) ?? 0) + 1)
+    for (const [id, dialogueCount] of sceneCastHits(scene, lookup)) {
+      const current = stats.get(id)
+      if (!current) {
+        continue
+      }
+      current.appearanceCount += 1
+      current.dialogueCount += dialogueCount
     }
   }
-  return counts
+  return stats
 }
 
 function toRelationDto(relation: ScriptCharacterRelationRecord): ScriptCharacterRelationDto {
@@ -195,10 +223,13 @@ export async function listScriptCharacters(
 ): Promise<ScriptCharacterDto[]> {
   const state = await store.read()
   const script = requireScript(state, scriptId)
-  const appearanceCounts = buildAppearanceCounts(script)
+  const stats = buildCharacterStats(script)
   return [...script.characters]
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
-    .map(character => toDto(script, character, appearanceCounts.get(character.id) ?? 0))
+    .sort((a, b) => {
+      const activity = (stats.get(b.id)?.dialogueCount ?? 0) - (stats.get(a.id)?.dialogueCount ?? 0)
+      return activity || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+    })
+    .map(character => toDto(script, character, stats.get(character.id)))
 }
 
 export async function createScriptCharacter(
@@ -330,6 +361,9 @@ export async function deleteScriptCharacter(
   return store.update((state) => {
     const script = requireScript(state, scriptId)
     const character = requireCharacter(script, characterId)
+    if (statsForCharacter(script, character).dialogueCount > 0) {
+      throw new DomainError('SCRIPT_CHARACTER_HAS_DIALOGUE')
+    }
     const now = nowIso()
 
     script.characters = script.characters.filter(record => record.id !== character.id)

@@ -277,7 +277,9 @@
           "tooHeavy": "图片压缩后仍然过大，请换一张更简单的图片。",
           "updated": "角色图已更新。",
           "removed": "角色图已移除。",
-          "saveError": "角色图保存失败，请稍后重试。"
+          "saveError": "角色图保存失败，请稍后重试。",
+          "previewHint": "原始图片预览，按 Esc 或点击右上角关闭。",
+          "previewAriaLabel": "查看 {name} 的角色图"
         },
         "tabs": {
           "ariaLabel": "角色资料页",
@@ -358,7 +360,7 @@
           "total": "共出场 {count} 场"
         },
         "delete": {
-          "action": "删除角色",
+          "action": "移除角色",
           "title": "删除角色",
           "message": "确定删除「{name}」吗？以下场次会移除与该角色的关联，相关人物关系一并删除，此操作不可撤销。",
           "confirm": "删除角色",
@@ -368,7 +370,8 @@
           "linkedTitle": "将移除关联的场次（{count}）",
           "noLinked": "正文里没有与该角色关联的段落。",
           "linkedLoadError": "暂时无法读取关联场次，仍可继续删除。",
-          "previewLoading": "正在检查正文关联…"
+          "previewLoading": "正在检查正文关联…",
+          "hasDialogue": "该角色在剧本中仍有对话，无法移除。"
         }
       }
     }

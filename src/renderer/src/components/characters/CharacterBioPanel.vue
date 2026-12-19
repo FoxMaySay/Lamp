@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Character bio sub-page: name and biography draft with explicit save plus the delete entry.
+ * Character bio sub-page: name and biography draft with explicit save.
  */
 
 import type { ScriptCharacterDto } from '@shared/types'
@@ -15,7 +15,7 @@ import { call } from '@renderer/lib/api'
 import { characterSaveError } from '@renderer/lib/character-errors'
 import { SCRIPT_DESCRIPTION_MAX_LENGTH, SCRIPT_ENTITY_NAME_MAX_LENGTH } from '@shared/types'
 import { checkScriptBody, checkScriptLine } from '@shared/utils/script-text'
-import { Loader2, Save, Trash2 } from 'lucide-vue-next'
+import { Loader2, Save } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -26,7 +26,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   updated: [character: ScriptCharacterDto]
-  delete: []
 }>()
 
 const { t } = useI18n()
@@ -149,16 +148,6 @@ async function save(): Promise<void> {
           {{ t('script.shell.characters.bio.save') }}
         </Button>
       </div>
-    </Card>
-
-    <Card class="flex flex-wrap items-center justify-between gap-4">
-      <p class="max-w-lg text-[12px] leading-5 text-muted">
-        {{ t('script.shell.characters.delete.hint') }}
-      </p>
-      <Button variant="danger-soft" size="sm" @click="emit('delete')">
-        <Trash2 class="size-3.5" :stroke-width="1.8" />
-        {{ t('script.shell.characters.delete.action') }}
-      </Button>
     </Card>
   </section>
 </template>

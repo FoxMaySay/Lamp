@@ -277,7 +277,9 @@
           "tooHeavy": "The image is still too large after compression. Try a simpler one.",
           "updated": "Portrait updated.",
           "removed": "Portrait removed.",
-          "saveError": "Couldn't save the portrait. Please try again."
+          "saveError": "Couldn't save the portrait. Please try again.",
+          "previewHint": "Original image preview. Press Esc or close from the top-right corner.",
+          "previewAriaLabel": "View portrait of {name}"
         },
         "tabs": {
           "ariaLabel": "Character sections",
@@ -358,7 +360,7 @@
           "total": "{count} appearances"
         },
         "delete": {
-          "action": "Delete character",
+          "action": "Remove character",
           "title": "Delete character",
           "message": "Delete \"{name}\"? Links to this character in the scenes listed below and all related relationships will be removed. This can't be undone.",
           "confirm": "Delete character",
@@ -368,7 +370,8 @@
           "linkedTitle": "Scenes losing the link ({count})",
           "noLinked": "No paragraphs in the script are linked to this character.",
           "linkedLoadError": "Couldn't load linked scenes right now. You can still delete the character.",
-          "previewLoading": "Checking script links…"
+          "previewLoading": "Checking script links…",
+          "hasDialogue": "This character still has dialogue in the script and can't be removed."
         }
       }
     }
