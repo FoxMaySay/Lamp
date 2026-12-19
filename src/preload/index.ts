@@ -19,6 +19,7 @@ import type {
   AiSessionsImportLegacyInput,
   ApiResult,
   AppInfo,
+  AppLocale,
   ElectronApi,
   ProfileUpdateInput,
   SavedFile,
@@ -66,6 +67,8 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<ApiResult
 
 const api: ElectronApi = {
   info: () => invoke<AppInfo>('app:info'),
+
+  setLocale: (locale: AppLocale) => invoke<null>('app:set-locale', locale),
 
   openUserData: () => invoke<null>('shell:open-user-data'),
 

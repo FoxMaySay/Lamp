@@ -236,23 +236,19 @@
         "defaultSkills": {
           "continue-scene": {
             "label": "Continue scene",
-            "handle": "continue",
-            "prompt": "Continue this scene with three more beats, alternating action and dialogue, keeping the current tone."
+            "handle": "continue"
           },
           "rewrite-selection": {
             "label": "Rewrite selection",
-            "handle": "rewrite",
-            "prompt": "Rewrite the selected lines more restrained: fewer adjectives, more action, keep the same story beats."
+            "handle": "rewrite"
           },
           "add-dialogue": {
             "label": "Add a dialogue round",
-            "handle": "dialogue",
-            "prompt": "Add one round of dialogue in this scene's characters' voices, one line each, without explaining plot."
+            "handle": "dialogue"
           },
           "check-format": {
             "label": "Check format",
-            "handle": "format",
-            "prompt": "Check this scene's format: scene heading, character cue, dialogue and action; list problems only."
+            "handle": "format"
           }
         },
         "interrupted": "Generation was interrupted. Kept {count} characters.",

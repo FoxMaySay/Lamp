@@ -39,6 +39,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { LocalStore, ScriptSceneRecord } from '../data/store'
 import type { AiChatTurnEvent } from './ai-chat'
 import type { ScriptAiHistoryMessage } from './ai-prompt'
+import { fillPrompt, getScriptAiPrompts } from '@shared/ai/prompts'
 import { AI_CONVERSATION_TITLE_MAX_LENGTH } from '@shared/types'
 import { nowIso } from '@shared/utils/date'
 import { normalizeStoredBlocks, scriptBlocksRevision } from '@shared/utils/script-blocks'
@@ -47,9 +48,10 @@ import { runAiChatTurn } from './ai-chat'
 import { aiRetryAdvice } from './ai-client'
 import { getAiConfig, resolveAiConfig } from './ai-config'
 import { clearAiEditMessageLinks, linkLegacyAiEditMessages } from './ai-edits'
-import { SCRIPT_AI_CONTINUE_INSTRUCTION } from './ai-prompt'
+import { SCRIPT_AI_TOOL_NAME } from './ai-prompt'
 import { AiSessionStore } from './ai-session'
 import { DomainError, toApiErrorPayload } from './errors'
+import { getAppLocale } from './locale'
 import { requireScene, requireScript } from './script-access'
 
 const HISTORY_LIMIT = 20
@@ -893,9 +895,10 @@ export class AiRunner {
       sessions.markMessageForContinue(target.id, nextContext, now)
       sessions.touchConversation(conversation.id, now)
       const history = buildHistory(sessions.listMessages(conversation.id), target.id)
+      const locale = await getAppLocale(this.store)
       history.push({
         role: 'user',
-        content: SCRIPT_AI_CONTINUE_INSTRUCTION,
+        content: fillPrompt(getScriptAiPrompts(locale).continueInstruction, { tool: SCRIPT_AI_TOOL_NAME }),
       })
       const runId = this.startRun({
         conversationId: conversation.id,

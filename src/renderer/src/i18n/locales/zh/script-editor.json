@@ -236,23 +236,19 @@
         "defaultSkills": {
           "continue-scene": {
             "label": "续写本场",
-            "handle": "续写",
-            "prompt": "接着这一场往下写三段，动作与对白交替，保持现在的语气。"
+            "handle": "续写"
           },
           "rewrite-selection": {
             "label": "改写选区",
-            "handle": "改写",
-            "prompt": "把选中的这几行改写得更克制：少形容词，多动作，保留信息点。"
+            "handle": "改写"
           },
           "add-dialogue": {
             "label": "补一轮对白",
-            "handle": "对白",
-            "prompt": "用本场角色的口吻补一轮对白，每人一句，不要解释剧情。"
+            "handle": "对白"
           },
           "check-format": {
             "label": "检查格式",
-            "handle": "格式",
-            "prompt": "检查这一场的格式：场景标题、角色行、对白与动作是否写对，只列问题。"
+            "handle": "格式"
           }
         },
         "interrupted": "生成已中断，已保留 {count} 字。",

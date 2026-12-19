@@ -27,7 +27,7 @@ import type {
   ScriptAiEditResultDto,
 } from './ai'
 import type { ApiResult } from './api'
-import type { AppInfo } from './app'
+import type { AppInfo, AppLocale } from './app'
 import type {
   ScriptCharacterCreateInput,
   ScriptCharacterDto,
@@ -174,6 +174,7 @@ export interface AiApi {
 
 export interface ElectronApi {
   info: () => Promise<ApiResult<AppInfo>>
+  setLocale: (locale: AppLocale) => Promise<ApiResult<null>>
   openUserData: () => Promise<ApiResult<null>>
   scripts: ScriptsApi
   scenes: ScenesApi

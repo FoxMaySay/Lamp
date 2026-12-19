@@ -52,6 +52,7 @@ import {
 import { createScriptCharacter, listScriptCharacterRoster, listScriptCharacters } from './services/character'
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { getScriptExport } from './services/export'
+import { setAppLocale } from './services/locale'
 import { getScriptOutline, saveScriptOutline } from './services/outline'
 import { getProfile, saveProfile } from './services/profile'
 import {
@@ -128,6 +129,11 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
     platform: `${process.platform} ${process.arch}`,
     userData: app.getPath('userData'),
   }))
+
+  handle<null>('app:set-locale', async (locale) => {
+    await setAppLocale(store, locale)
+    return null
+  })
 
   handle<null>('shell:open-user-data', async () => {
     const userDataPath = app.getPath('userData')

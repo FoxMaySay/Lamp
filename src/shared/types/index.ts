@@ -7,7 +7,7 @@
 
 export * from './ai'
 export type * from './api'
-export type * from './app'
+export * from './app'
 export type * from './ipc'
 export * from './script'
 export * from './settings'

@@ -3,8 +3,10 @@
  *
  * The locale lives in `lamp:locale` and is the single source of truth for both the switch controls
  * and `<html lang>`; the first run follows the operating system language, falling back to English.
+ * Every change is mirrored to the main process so locale-aware main-process prompts follow the UI.
  */
 
+import type { AppLocale } from '@shared/types'
 import { useStorage } from '@vueuse/core'
 import { watch } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -17,7 +19,7 @@ import zhEditor from './locales/zh/script-editor.json'
 import zhShell from './locales/zh/script-shell.json'
 import zhWorkspace from './locales/zh/workspace.json'
 
-export type AppLocale = 'zh' | 'en'
+export type { AppLocale }
 
 const LOCALE_STORAGE_KEY = 'lamp:locale'
 
@@ -63,4 +65,5 @@ watch(locale, (value) => {
   document.documentElement.lang = value === 'zh'
     ? 'zh-CN'
     : 'en'
+  void window.api.setLocale(value).catch(() => {})
 }, { immediate: true })

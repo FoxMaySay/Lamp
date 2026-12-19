@@ -7,6 +7,7 @@
  */
 
 import { i18n } from '@renderer/i18n'
+import { getScriptAiPrompts } from '@shared/ai/prompts'
 import { computed, ref } from 'vue'
 
 export interface AiSkill {
@@ -65,13 +66,16 @@ const DEFAULT_SKILL_SEEDS = [
 ] as const
 
 function seed(): AiSkill[] {
+  const prompts = getScriptAiPrompts(i18n.global.locale.value === 'zh'
+    ? 'zh'
+    : 'en').defaultSkills
   return DEFAULT_SKILL_SEEDS.map((id) => {
     const prefix = `script.editor.ai.defaultSkills.${id}`
     return {
       id,
       label: i18n.global.t(`${prefix}.label`),
       handle: i18n.global.t(`${prefix}.handle`),
-      prompt: i18n.global.t(`${prefix}.prompt`),
+      prompt: prompts[id],
       pinned: true,
       updatedAt: 0,
     }

@@ -16,8 +16,9 @@ import type { ScriptAiHistoryMessage } from './ai-prompt'
 import { normalizeStoredBlocks, scriptBlocksRevision } from '@shared/utils/script-blocks'
 import { streamAiChat } from './ai-client'
 import { createScriptAiEdit } from './ai-edits'
-import { buildScriptAiMessages, parseAiProposalArguments, SCRIPT_AI_TOOL, SCRIPT_AI_TOOL_NAME } from './ai-prompt'
+import { buildScriptAiMessages, buildScriptAiTool, parseAiProposalArguments, SCRIPT_AI_TOOL_NAME } from './ai-prompt'
 import { DomainError } from './errors'
+import { getAppLocale } from './locale'
 import { requireScene, requireScript } from './script-access'
 
 export type AiChatTurnEvent
@@ -48,6 +49,7 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
   const selectedIds = new Set(selectionBlockIds.filter(id => currentBlocks.some(block => block.id === id)))
   const baseRevision = scriptBlocksRevision(currentBlocks)
 
+  const locale = await getAppLocale(store)
   const messages = buildScriptAiMessages({
     sceneTitle: scene.title,
     sceneLocation: scene.location,
@@ -56,13 +58,15 @@ export async function runAiChatTurn(options: RunAiChatTurnOptions): Promise<void
     selectionBlockIds: [...selectedIds],
     skills,
     messages: history,
-  })
+  }, locale)
 
   const toolCalls = new Map<number, { name: string, arguments: string }>()
 
   for await (const chunk of streamAiChat(config, {
     messages,
-    tools: [SCRIPT_AI_TOOL],
+    tools: [
+      buildScriptAiTool(locale),
+    ],
     signal,
   })) {
     if (chunk.type === 'text') {
