@@ -41,6 +41,12 @@ export const SCRIPT_RELATION_NOTE_MAX_LENGTH = 500
 export const SCRIPT_CHARACTER_IMAGE_MAX_LENGTH = 400_000
 export const SCRIPT_WATERMARK_MAX_LENGTH = 40
 export const SCRIPT_TRASH_RETENTION_DAYS = 30
+export const SCRIPT_COVER_TITLE_MAX_LENGTH = 60
+export const SCRIPT_COVER_ROLE_MAX_LENGTH = 20
+export const SCRIPT_COVER_AUTHOR_MAX_LENGTH = 40
+export const SCRIPT_COVER_DATE_MAX_LENGTH = 40
+export const SCRIPT_COVER_CONTACT_MAX_LENGTH = 100
+export const SCRIPT_COVER_DRAFT_MAX_LENGTH = 60
 
 export const SCRIPT_BLOCK_TYPES = [
   'scene',
@@ -124,10 +130,36 @@ export interface ScriptCreateInput {
   kind: ScriptKind
 }
 
+export interface ScriptCoverDto {
+  title: string
+  role: string
+  author: string
+  date: string
+  contact: string
+  draft: string
+}
+
+export function isScriptCoverDto(value: unknown): value is ScriptCoverDto {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return false
+  const cover = value as Record<string, unknown>
+  return [
+    'title',
+    'time',
+    'role',
+    'author',
+    'date',
+    'contact',
+    'draft',
+  ]
+    .every(field => typeof cover[field] === 'string')
+}
+
 export interface ScriptUpdateInput {
   name?: string
   isStarred?: boolean
   archived?: boolean
+  cover?: ScriptCoverDto
 }
 
 export interface ScriptStatsDto {
@@ -158,6 +190,7 @@ export interface ScriptDetailDto {
   updatedAt: string
   stats: ScriptStatsDto
   scenes: ScriptSceneSummaryDto[]
+  cover: ScriptCoverDto | null
 }
 
 export interface ScriptOutlineDto {

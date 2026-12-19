@@ -38,6 +38,31 @@
           "retry": "Couldn't rename the script. Please try again."
         }
       },
+      "cover": {
+        "edit": "Edit cover",
+        "title": "Edit cover",
+        "description": "Click any text on the cover to edit it.",
+        "defaultRole": "Screenwriter",
+        "defaultAuthor": "Red",
+        "fields": {
+          "title": "Title",
+          "role": "Role",
+          "author": "Author",
+          "date": "Date",
+          "contact": "Contact",
+          "draft": "Draft"
+        },
+        "placeholders": {
+          "title": "Script title",
+          "role": "Role",
+          "author": "Author",
+          "date": "Date",
+          "contact": "Contact... e.g. zhang{'@'}studio.com",
+          "draft": "First draft... e.g. 2025-01-10"
+        },
+        "editFieldAria": "Edit {field}",
+        "saveError": "Couldn't save the cover. Please try again."
+      },
       "stats": {
         "scriptChars": "Body character count",
         "sceneCount": "Scenes",

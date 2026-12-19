@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS scripts (
   archived_at TEXT,
   deleted_at TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  cover_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS script_outlines (
@@ -71,4 +72,5 @@ CREATE INDEX IF NOT EXISTS idx_script_storyboards_scene
 
 export const RECONCILED_COLUMNS: ReadonlyArray<readonly [table: string, column: string, definition: string]> = [
   ['scripts', 'deleted_at', 'TEXT'],
+  ['scripts', 'cover_json', 'TEXT'],
 ]

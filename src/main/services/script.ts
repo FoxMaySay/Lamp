@@ -20,7 +20,7 @@ import { isTrashExpired } from '@shared/utils/script-trash'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
 import { requireScript, requireScriptRecord, requireTrashedScript, sortScenes, touchScript } from './script-access'
-import { assertScriptKind, assertScriptName } from './validation'
+import { assertScriptCover, assertScriptKind, assertScriptName } from './validation'
 
 function toScriptDto(script: ScriptRecord): ScriptDto {
   return {
@@ -112,6 +112,7 @@ export async function getScriptDetail(store: LocalStore, scriptId: string): Prom
     updatedAt: script.updatedAt,
     stats: toStats(script),
     scenes: sortScenes(script.scenes).map(toSceneSummary),
+    cover: script.cover,
   }
 }
 
@@ -130,6 +131,7 @@ export async function createScript(store: LocalStore, input: ScriptCreateInput):
       deletedAt: null,
       createdAt: now,
       updatedAt: now,
+      cover: null,
       outline: null,
       characters: [],
       relations: [],
@@ -157,7 +159,10 @@ export async function updateScript(
   const name = renaming
     ? assertScriptName(input.name ?? '')
     : undefined
-  if (!renaming && input.isStarred === undefined && input.archived === undefined) {
+  const cover = input.cover !== undefined
+    ? assertScriptCover(input.cover)
+    : undefined
+  if (!renaming && cover === undefined && input.isStarred === undefined && input.archived === undefined) {
     throw new DomainError('INVALID_SCRIPT_INPUT', { resource: 'script', field: 'body' })
   }
 
@@ -165,6 +170,10 @@ export async function updateScript(
     const script = requireScript(state, scriptId)
     if (name !== undefined) {
       script.name = name
+      touchScript(script, nowIso())
+    }
+    if (cover !== undefined) {
+      script.cover = cover
       touchScript(script, nowIso())
     }
     if (input.isStarred !== undefined) {

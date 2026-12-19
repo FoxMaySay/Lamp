@@ -13,6 +13,7 @@ import type {
   ScriptAiEditStatus,
   ScriptAiProposalMode,
   ScriptBlock,
+  ScriptCoverDto,
   ScriptKind,
   SkillCategory,
   SkillInvocation,
@@ -23,7 +24,7 @@ import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { CORE_SKILL_SEEDS, getDefaultAiSkillSeeds } from '@shared/skills/catalog'
-import { isAppLocale, isScriptKind } from '@shared/types'
+import { isAppLocale, isScriptCoverDto, isScriptKind } from '@shared/types'
 import { nowIso } from '@shared/utils/date'
 import { deriveSkillHandle, uniqueSkillHandle } from '@shared/utils/skill-handle'
 import { app } from 'electron'
@@ -105,6 +106,7 @@ export interface ScriptRecord {
   deletedAt: string | null
   createdAt: string
   updatedAt: string
+  cover: ScriptCoverDto | null
   outline: ScriptOutlineRecord | null
   characters: ScriptCharacterRecord[]
   relations: ScriptCharacterRelationRecord[]
@@ -317,6 +319,28 @@ function parseBlocks(raw: string): ScriptBlock[] {
   }
 }
 
+function parseCover(raw: string | null): ScriptCoverDto | null {
+  if (raw === null) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return isScriptCoverDto(parsed)
+      ? {
+          title: parsed.title,
+          role: parsed.role,
+          author: parsed.author,
+          date: parsed.date,
+          contact: parsed.contact,
+          draft: parsed.draft,
+        }
+      : null
+  }
+  catch {
+    return null
+  }
+}
+
 function parseStringArray(raw: string): string[] {
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -499,7 +523,7 @@ function readGraph(db: DatabaseSync): StoreFile {
   const scripts = new Map<string, ScriptRecord>()
 
   const scriptRows = db.prepare(`
-    SELECT id, name, kind, is_starred, archived_at, deleted_at, created_at, updated_at
+    SELECT id, name, kind, is_starred, archived_at, deleted_at, created_at, updated_at, cover_json
     FROM scripts
     ORDER BY created_at ASC, id ASC
   `).all()
@@ -517,6 +541,7 @@ function readGraph(db: DatabaseSync): StoreFile {
       deletedAt: nullableText(row, 'deleted_at'),
       createdAt: text(row, 'created_at'),
       updatedAt: text(row, 'updated_at'),
+      cover: parseCover(nullableText(row, 'cover_json')),
       outline: null,
       characters: [],
       relations: [],
@@ -780,8 +805,10 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
     }
 
     const insertScript = db.prepare(`
-      INSERT INTO scripts (id, name, kind, is_starred, archived_at, deleted_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO scripts (
+        id, name, kind, is_starred, archived_at, deleted_at, created_at, updated_at, cover_json
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         kind = excluded.kind,
@@ -789,7 +816,8 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         archived_at = excluded.archived_at,
         deleted_at = excluded.deleted_at,
         created_at = excluded.created_at,
-        updated_at = excluded.updated_at
+        updated_at = excluded.updated_at,
+        cover_json = excluded.cover_json
     `)
     const insertOutline = db.prepare(`
       INSERT INTO script_outlines (script_id, content, content_chars, updated_at)
@@ -832,6 +860,9 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         script.deletedAt,
         script.createdAt,
         script.updatedAt,
+        script.cover
+          ? JSON.stringify(script.cover)
+          : null,
       )
       if (script.outline) {
         insertOutline.run(

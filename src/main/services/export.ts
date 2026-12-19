@@ -21,13 +21,14 @@ import {
   SCRIPT_WATERMARK_MAX_LENGTH,
 } from '@shared/types'
 import {
-  countScriptBlockChars,
   normalizeStoredBlocks,
   parseScriptBlocks,
   serializeScriptDocument,
 } from '@shared/utils/script-blocks'
+import { defaultScriptCoverRole, resolveScriptCoverDefaults, SCRIPT_COVER_DEFAULT_AUTHOR } from '@shared/utils/script-cover'
 import { renderScriptHtml } from '@shared/utils/script-export-html'
 import { DomainError } from './errors'
+import { getAppLocale } from './locale'
 import { requireScript, sortScenes } from './script-access'
 
 export async function getScriptExport(
@@ -66,6 +67,12 @@ export async function getScriptExport(
     const format: ScriptFormat = isScriptFormat(input.scriptFormat)
       ? input.scriptFormat
       : 'chinese'
+    const cover = script.cover ?? resolveScriptCoverDefaults({
+      name: script.name,
+      createdAt: script.createdAt,
+      role: defaultScriptCoverRole(await getAppLocale(store)),
+      author: state.profile?.nickname.trim() || SCRIPT_COVER_DEFAULT_AUTHOR,
+    })
     return {
       format: 'html',
       name: script.name,
@@ -73,9 +80,9 @@ export async function getScriptExport(
       html: renderScriptHtml({
         name: script.name,
         scenes,
-        charCount: scenes.reduce((sum, scene) => sum + countScriptBlockChars(scene.blocks), 0),
         watermark,
         format,
+        cover,
       }),
     }
   }

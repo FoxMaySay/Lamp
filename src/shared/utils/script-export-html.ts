@@ -9,7 +9,7 @@
  * italic centered parentheticals). The watermark is a fixed bottom element repeated on print.
  */
 
-import type { ScriptBlock, ScriptBlockType, ScriptFormat, ShotType } from '../types/script'
+import type { ScriptBlock, ScriptBlockType, ScriptCoverDto, ScriptFormat, ShotType } from '../types/script'
 import { isParentheticalScriptText } from './script-blocks'
 import { shotLabel } from './shots'
 
@@ -34,9 +34,9 @@ export interface ScriptHtmlScene {
 export interface ScriptHtmlOptions {
   name: string
   scenes: ScriptHtmlScene[]
-  charCount: number
   watermark: string
   format: ScriptFormat
+  cover: ScriptCoverDto
 }
 
 const STYLE = `
@@ -46,13 +46,19 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;padding:24px 16px;background:#f3f3f5;color:#18181b;font-family:system-ui,sans-serif;font-size:1rem;line-height:1.9}
 .sheet{width:100%;max-width:210mm;margin:0 auto;padding:24mm 22mm;background:#fff;box-shadow:0 18px 48px -28px rgba(10,10,13,.35)}
 .sheet+.sheet{margin-top:10mm}
-.cover{display:grid;grid-template-rows:auto 1fr auto;min-height:297mm}
-.cover-kicker{margin:0;font-size:10pt;font-weight:600;line-height:1;letter-spacing:.42em;color:#71717a}
-.cover-rule{width:34mm;height:3px;margin-top:12pt;background:#ffd43a}
-.cover-main{align-self:center;padding:0 0 60mm}
-.cover-title{margin:0;max-width:150mm;font-size:30pt;font-weight:800;line-height:1.3;letter-spacing:.02em;color:#18181b;word-break:break-word}
-.cover-meta{margin:14pt 0 0;font-size:10.5pt;letter-spacing:.06em;color:#52525b}
-.cover-bottom{display:flex;justify-content:space-between;gap:12mm;padding-top:6mm;border-top:1px solid #e5e5ea;font-size:9pt;letter-spacing:.08em;color:#a1a1aa}
+.cover{display:flex;flex-direction:column;min-height:297mm;page:cover}
+.sheet.cover{padding:20mm 16mm 14mm}
+.cover-main{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:9mm;padding-bottom:10mm;text-align:center}
+.cover-title-line{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;margin:0}
+.cover-title{max-width:100%;margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:20pt;font-weight:600;line-height:1.2;letter-spacing:-.01em;color:#18181b;word-break:break-word}
+.cover-identity{display:flex;flex-direction:column;align-items:center;gap:1.2mm;margin:0}
+.cover-role{margin:0;font-family:system-ui,sans-serif;font-size:10pt;line-height:1;letter-spacing:.04em;color:rgba(24,24,27,.75)}
+.cover-author{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:14.5pt;line-height:1.2;color:#18181b}
+.cover-footer{display:flex;flex-direction:column;gap:2.5mm;margin:0}
+.cover-date{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:10.5pt;font-style:italic;line-height:1.4;letter-spacing:.03em;color:#71717a}
+.cover-bottom{display:flex;align-items:baseline;justify-content:space-between;gap:6mm;margin:0}
+.cover-contact{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:10.5pt;font-style:italic;line-height:1.4;color:rgba(24,24,27,.75)}
+.cover-draft{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:10pt;font-style:italic;line-height:1.4;letter-spacing:.02em;color:#71717a;text-align:right;white-space:nowrap}
 .scene{margin:0}
 .scene+.scene{margin-top:2rem}
 .row{display:flex;align-items:flex-start;gap:.5rem;margin:0}
@@ -80,11 +86,13 @@ body{margin:0;padding:24px 16px;background:#f3f3f5;color:#18181b;font-family:sys
 .row.dialogue.d-start .mark::after{content:"";position:absolute;left:0;top:.35em;width:1.25rem;height:.55em;border-left:2px solid #f1d77a;border-bottom:2px solid #f1d77a;border-bottom-left-radius:7px}
 .watermark{position:fixed;right:0;bottom:6mm;left:0;text-align:center;font-size:9pt;letter-spacing:.08em;color:#a1a1aa;pointer-events:none}
 @page{size:A4;margin:18mm 20mm}
+@page cover{size:A4;margin:14mm 16mm 12mm}
 @media print{
   body{padding:0;background:#fff}
   .sheet{max-width:none;margin:0;padding:0;box-shadow:none}
   .sheet+.sheet{margin-top:0}
-  .cover{min-height:auto;height:250mm;break-after:page}
+  .sheet.cover{padding:0}
+  .cover{min-height:auto;height:268mm;break-after:page}
   .watermark{bottom:0}
 }
 `
@@ -97,15 +105,10 @@ body{margin:0;padding:24px 16px;background:#f3f3f5;color:#18181b;font-family:sys
  */
 const AMERICAN_STYLE = `
 @page{size:letter;margin:1in 1in 1in 1.5in}
+@page cover-letter{size:letter;margin:.75in .75in .75in 1in}
 body.format-american{font-family:"Courier Prime","Courier New",Courier,monospace;font-size:12pt;line-height:1.35;color:#111}
 .format-american .sheet{max-width:8.5in;padding:1in 1in 1in 1.5in}
-.format-american .cover{min-height:9in}
-.format-american .cover-kicker{font-weight:400;letter-spacing:.28em;color:#52525b}
-.format-american .cover-rule{margin-right:auto;margin-left:auto;background:#18181b}
-.format-american .cover-main{text-align:center}
-.format-american .cover-title{max-width:none;font-weight:400;text-transform:uppercase;letter-spacing:.04em}
-.format-american .cover-meta{letter-spacing:.06em;text-transform:uppercase}
-.format-american .cover-bottom{border-top-color:#d4d4d8;letter-spacing:.04em}
+.format-american .cover{min-height:9in;page:cover-letter}
 .format-american .mark{display:none}
 .format-american .row{display:block;margin:0}
 .format-american .row+.row{margin-top:1em}
@@ -125,7 +128,7 @@ body.format-american{font-family:"Courier Prime","Courier New",Courier,monospace
 .format-american .shot-chip{border:0;background:none;color:#52525b;font-family:inherit;font-size:1em;font-weight:400;letter-spacing:normal;text-transform:uppercase}
 @media print{
   .format-american .sheet{max-width:none;padding:0}
-  .format-american .cover{height:9in}
+  .format-american .cover{height:9.4in}
 }
 `
 
@@ -165,41 +168,41 @@ ${body}
 }
 
 function renderCover(options: ScriptHtmlOptions): string {
-  const date = formatDate(new Date())
-  if (options.format === 'american') {
-    const total = options.scenes.length
-    const scenesLabel = total === 1
-      ? 'scene'
-      : 'scenes'
-    const counts = `${total} ${scenesLabel} · ${formatCount(options.charCount)} characters`
-    return `<article class="sheet cover">
-<header class="cover-head">
-<p class="cover-kicker">SCREENPLAY</p>
-<div class="cover-rule"></div>
-</header>
-<div class="cover-main">
-<h1 class="cover-title">${escapeHtml(options.name)}</h1>
-<p class="cover-meta">${counts}</p>
-</div>
-<footer class="cover-bottom">
-<span>${date}</span>
-<span>Exported with Lamp</span>
-</footer>
-</article>`
-  }
-  const counts = `共 ${options.scenes.length} 场 · ${formatCount(options.charCount)} 字`
+  const { cover } = options
+  const titleLine = cover.title
+    ? `<h1 class="cover-title">${escapeHtml(cover.title)}</h1>`
+    : ''
+  const identity = [
+    cover.role
+      ? `<p class="cover-role">${escapeHtml(cover.role)}</p>`
+      : '',
+    cover.author
+      ? `<p class="cover-author">${escapeHtml(cover.author)}</p>`
+      : '',
+  ].join('')
+  const contact = cover.contact.trim()
+  const draft = cover.draft.trim()
+  const bottomRow = contact || draft
+    ? `<div class="cover-bottom">${contact
+      ? `<p class="cover-contact">${escapeHtml(contact)}</p>`
+      : ''}${draft
+      ? `<p class="cover-draft">${escapeHtml(draft)}</p>`
+      : ''}</div>`
+    : ''
   return `<article class="sheet cover">
-<header class="cover-head">
-<p class="cover-kicker">剧 本</p>
-<div class="cover-rule"></div>
-</header>
 <div class="cover-main">
-<h1 class="cover-title">${escapeHtml(options.name)}</h1>
-<p class="cover-meta">${counts}</p>
+${titleLine
+  ? `<div class="cover-title-line">${titleLine}</div>`
+  : ''}
+${identity
+  ? `<div class="cover-identity">${identity}</div>`
+  : ''}
 </div>
-<footer class="cover-bottom">
-<span>${date}</span>
-<span>由 Lamp 导出</span>
+<footer class="cover-footer">
+${cover.date
+  ? `<p class="cover-date">${escapeHtml(cover.date)}</p>`
+  : ''}
+${bottomRow}
 </footer>
 </article>`
 }
@@ -296,19 +299,4 @@ function escapeHtml(value: string): string {
     .replace(/</gu, '&lt;')
     .replace(/>/gu, '&gt;')
     .replace(/"/gu, '&quot;')
-}
-
-function formatCount(value: number): string {
-  return new Intl.NumberFormat('zh-CN').format(value)
-}
-
-function formatDate(date: Date): string {
-  const parts = new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date)
-  const pick = (type: string): string => parts.find(part => part.type === type)?.value ?? ''
-  return `${pick('year')}-${pick('month')}-${pick('day')}`
 }

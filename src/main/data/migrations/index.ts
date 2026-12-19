@@ -12,7 +12,7 @@ import * as script from './script'
 import * as settings from './settings'
 import * as skills from './skills'
 
-export const SCHEMA_VERSION = 9
+export const SCHEMA_VERSION = 10
 
 const CATEGORIES = [
   script,

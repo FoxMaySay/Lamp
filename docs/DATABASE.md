@@ -9,7 +9,7 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 24 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块，macOS 与 Windows 使用同一份代码与构建产物 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 9`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 10`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
 | 数据模型 | 16 张表：`scripts` 为剧本聚合根，7 张剧本子表通过 `script_id` 外键归属剧本（`script_storyboards`、`script_ai_edits` 额外通过 `scene_id` 归属场次；`script_character_relations` 同时通过两个角色外键归属人物）；`script_ai_conversations` 归属剧本，`script_ai_messages` / `script_ai_runs` / `script_ai_compactions` 归属会话；`notes` 为独立的灵感便签；`app_profile`、`skills`、`app_preferences` 为单用户本机设置数据，不归属剧本 |
 
@@ -51,7 +51,7 @@ scripts (1)
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 启用外键约束与级联删除 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `9` | 记录 Schema 版本 |
+| `user_version` | `10` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -73,7 +73,8 @@ scripts (1)
 | `archived_at` | TEXT | 是 | `NULL` | — | 归档时间（ISO-8601）；`NULL` 表示未归档 |
 | `deleted_at` | TEXT | 是 | `NULL` | — | 移入回收站时间（ISO-8601）；`NULL` 表示未删除。非空剧本对常规业务不可见，进入回收站满 30 天后在应用启动或读取列表时硬删除 |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
-| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近内容变更时间（ISO-8601）；改名/场次/正文/人物/分镜/大纲变化会更新，星标/归档不更新 |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近内容变更时间（ISO-8601）；改名/封面/场次/正文/人物/分镜/大纲变化会更新，星标/归档不更新 |
+| `cover_json` | TEXT | 是 | `NULL` | — | 项目首页封面 JSON（`title` / `role` / `author` / `date` / `contact` / `draft`），应用层逐项校验与限长；`NULL` 表示未自定义，由界面按剧本名称、创建时间与创作者资料生成默认值 |
 
 索引：主键 `id`。
 
@@ -584,7 +585,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 | `settings.ts` | 设置与便签 | `app_preferences`、`app_profile`、`notes` |
 | `index.ts` | 汇总 | 拼接各分类的表与索引 SQL，并维护 `SCHEMA_VERSION` 与兼容列清单 |
 
-每个分类文件导出 `TABLES_SQL`（`CREATE TABLE IF NOT EXISTS`）、`INDEXES_SQL`（`CREATE INDEX IF NOT EXISTS`）与 `RECONCILED_COLUMNS`（该分类中为兼容未上线前本地旧库而需补齐的列）。打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`，随后把 `user_version` 写为 `SCHEMA_VERSION`（9）并执行全部索引脚本。后续新增表或列直接改对应分类文件，不再追加 v10 / v11 之类的版本迁移。
+每个分类文件导出 `TABLES_SQL`（`CREATE TABLE IF NOT EXISTS`）、`INDEXES_SQL`（`CREATE INDEX IF NOT EXISTS`）与 `RECONCILED_COLUMNS`（该分类中为兼容未上线前本地旧库而需补齐的列）。打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`，随后把 `user_version` 写为 `SCHEMA_VERSION`（10）并执行全部索引脚本。后续新增表或列直接改对应分类文件，不再追加 v10 / v11 之类的版本迁移。
 
 ## 4. 读写与持久化策略
 
@@ -623,7 +624,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 9） |
+| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 10） |
 | `scripts[]` | `scripts` |
 | `scripts[].outline` | `script_outlines`（1:1，可无记录） |
 | `scripts[].scenes[]` | `script_scenes`（`blocks` → `blocks_json`） |

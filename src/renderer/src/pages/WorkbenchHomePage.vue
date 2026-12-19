@@ -9,13 +9,14 @@
 import type { Component } from 'vue'
 import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
+import ScriptCoverDialog from '@renderer/components/workbench/ScriptCoverDialog.vue'
 import WorkbenchDeleteDialog from '@renderer/components/workbench/WorkbenchDeleteDialog.vue'
 import WorkbenchNameEditor from '@renderer/components/workbench/WorkbenchNameEditor.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
 import { SCRIPT_TRASH_RETENTION_DAYS } from '@shared/types'
-import { ArrowRight, Clapperboard, Film, ListTree, PenLine, Trash2 } from 'lucide-vue-next'
+import { ArrowRight, Clapperboard, Film, ImageIcon, ListTree, PenLine, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
@@ -114,6 +115,7 @@ const entries = computed<EntryCard[]>(() => {
   ]
 })
 
+const coverOpen = ref(false)
 const deleteOpen = ref(false)
 const deleting = ref(false)
 const deleteError = ref('')
@@ -167,7 +169,15 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <div v-if="detail" class="mx-auto flex max-w-4xl flex-col gap-6 px-8 py-8">
-    <WorkbenchNameEditor />
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0 flex-1">
+        <WorkbenchNameEditor />
+      </div>
+      <Button variant="outline" size="sm" class="mt-0.5 shrink-0" @click="coverOpen = true">
+        <ImageIcon class="size-3.5" :stroke-width="1.8" />
+        {{ t('script.shell.cover.edit') }}
+      </Button>
+    </div>
 
     <Card class="flex flex-col gap-4">
       <h2 class="text-[13px] font-semibold text-ink">
@@ -240,6 +250,8 @@ async function confirmDelete(): Promise<void> {
         {{ t('script.shell.common.deleteScript') }}
       </Button>
     </Card>
+
+    <ScriptCoverDialog v-model:open="coverOpen" />
 
     <WorkbenchDeleteDialog
       :open="deleteOpen"

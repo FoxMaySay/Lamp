@@ -38,6 +38,31 @@
           "retry": "改名失败，请稍后重试。"
         }
       },
+      "cover": {
+        "edit": "编辑封面",
+        "title": "编辑封面",
+        "description": "点击封面上的任意文字即可修改。",
+        "defaultRole": "编剧",
+        "defaultAuthor": "Red",
+        "fields": {
+          "title": "标题",
+          "role": "作者身份",
+          "author": "作者名",
+          "date": "日期",
+          "contact": "联系方式",
+          "draft": "版本说明"
+        },
+        "placeholders": {
+          "title": "剧本名称",
+          "role": "身份",
+          "author": "作者名",
+          "date": "日期",
+          "contact": "联系方式... 例如 zhang{'@'}studio.com",
+          "draft": "初稿... 例如 2025-01-10"
+        },
+        "editFieldAria": "修改{field}",
+        "saveError": "封面保存失败，请稍后重试。"
+      },
       "stats": {
         "scriptChars": "剧本正文字数",
         "sceneCount": "场次数",

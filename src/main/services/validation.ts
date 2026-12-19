@@ -5,7 +5,7 @@
  * error registry and attaches `resource` / `field` / `max` details, so one code covers every column.
  */
 
-import type { ScriptBlock, ScriptBlockType, ScriptKind, ScriptSceneHeadingParts } from '@shared/types'
+import type { ScriptBlock, ScriptBlockType, ScriptCoverDto, ScriptKind, ScriptSceneHeadingParts } from '@shared/types'
 import type { ScriptNameRejection } from '@shared/utils/script-name'
 import type { ScriptTextRejection } from '@shared/utils/script-text'
 import {
@@ -13,6 +13,12 @@ import {
   isScriptKind,
   isShotType,
   SCRIPT_BLOCK_TEXT_MAX_LENGTH,
+  SCRIPT_COVER_AUTHOR_MAX_LENGTH,
+  SCRIPT_COVER_CONTACT_MAX_LENGTH,
+  SCRIPT_COVER_DATE_MAX_LENGTH,
+  SCRIPT_COVER_DRAFT_MAX_LENGTH,
+  SCRIPT_COVER_ROLE_MAX_LENGTH,
+  SCRIPT_COVER_TITLE_MAX_LENGTH,
   SCRIPT_NAME_MAX_LENGTH,
   SCRIPT_SCENE_BLOCK_MAX_COUNT,
 } from '@shared/types'
@@ -26,7 +32,7 @@ import { checkScriptBody, checkScriptLine } from '@shared/utils/script-text'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
 
-export type ScriptTextResource = 'scene' | 'character' | 'prop' | 'storyboard' | 'outline' | 'note'
+export type ScriptTextResource = 'scene' | 'character' | 'prop' | 'storyboard' | 'outline' | 'note' | 'cover'
 
 const NAME_REJECTION_ERROR: Record<ScriptNameRejection, 'SCRIPT_NAME_REQUIRED' | 'SCRIPT_NAME_TOO_LONG' | 'SCRIPT_NAME_SYMBOLS_ONLY'> = {
   'required': 'SCRIPT_NAME_REQUIRED',
@@ -48,6 +54,38 @@ export function assertScriptName(raw: string): string {
     )
   }
   return checked.value
+}
+
+const COVER_FIELDS: ReadonlyArray<readonly [field: keyof ScriptCoverDto, maxLength: number]> = [
+  ['title', SCRIPT_COVER_TITLE_MAX_LENGTH],
+  ['role', SCRIPT_COVER_ROLE_MAX_LENGTH],
+  ['author', SCRIPT_COVER_AUTHOR_MAX_LENGTH],
+  ['date', SCRIPT_COVER_DATE_MAX_LENGTH],
+  ['contact', SCRIPT_COVER_CONTACT_MAX_LENGTH],
+  ['draft', SCRIPT_COVER_DRAFT_MAX_LENGTH],
+]
+
+export function assertScriptCover(raw: unknown): ScriptCoverDto {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new DomainError('INVALID_SCRIPT_INPUT', { resource: 'cover', field: 'body' })
+  }
+  const input = raw as Record<string, unknown>
+  const cover: ScriptCoverDto = {
+    title: '',
+    role: '',
+    author: '',
+    date: '',
+    contact: '',
+    draft: '',
+  }
+  for (const [field, maxLength] of COVER_FIELDS) {
+    const value = input[field]
+    if (typeof value !== 'string') {
+      throw new DomainError('INVALID_SCRIPT_INPUT', { resource: 'cover', field })
+    }
+    cover[field] = assertScriptLine(value, { maxLength, allowEmpty: true }, 'cover', field)
+  }
+  return cover
 }
 
 export function assertScriptKind(value: unknown): ScriptKind {
