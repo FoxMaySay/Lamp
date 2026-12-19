@@ -44,6 +44,12 @@
         "moreFormats": "More formats",
         "keyboardHint": "Tab to switch format · {'@'} to link a character"
       },
+      "history": {
+        "undo": "Undo",
+        "redo": "Redo",
+        "undoTitle": "Undo (⌘Z / Ctrl+Z)",
+        "redoTitle": "Redo (⇧⌘Z / Ctrl+Shift+Z / Ctrl+Y)"
+      },
       "typeMenu": {
         "ariaLabel": "Paragraph format"
       },

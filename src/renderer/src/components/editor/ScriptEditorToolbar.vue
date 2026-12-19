@@ -33,7 +33,6 @@ const FALLBACK_VISIBLE = 6
 const root = ref<HTMLElement | null>(null)
 const probe = ref<HTMLElement | null>(null)
 const { width: availableWidth } = useElementSize(root)
-const hasLabel = useMediaQuery('(min-width: 640px)')
 const hasHint = useMediaQuery('(min-width: 1024px)')
 
 const metrics = ref<{ label: number, items: number[], more: number, hint: number } | null>(null)
@@ -93,7 +92,7 @@ const layout = computed(() => {
       hint: measured.hint,
       gap: GAP,
     },
-    { withLabel: hasLabel.value, withHint: hasHint.value },
+    { withLabel: false, withHint: hasHint.value },
   )
 })
 
@@ -114,9 +113,6 @@ function openMore(event: MouseEvent): void {
 
 <template>
   <div ref="root" class="relative flex flex-nowrap items-center gap-1.5">
-    <span class="hidden shrink-0 text-[10.5px] font-medium tracking-[0.12em] text-muted uppercase sm:inline">
-      {{ t('script.editor.toolbar.formatLabel') }}
-    </span>
     <Button
       v-for="(type, index) in visibleItems"
       :key="type"
@@ -172,9 +168,6 @@ function openMore(event: MouseEvent): void {
       aria-hidden="true"
       class="pointer-events-none absolute top-0 left-0 flex h-0 w-0 items-center gap-1.5 overflow-hidden opacity-0"
     >
-      <span data-probe="label" class="shrink-0 text-[10.5px] font-medium tracking-[0.12em] text-muted uppercase">
-        {{ t('script.editor.toolbar.formatLabel') }}
-      </span>
       <Button
         v-for="(type, index) in SCRIPT_BLOCK_TYPES"
         :key="type"

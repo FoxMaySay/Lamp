@@ -15,6 +15,7 @@ import ScriptExportDialog from '@renderer/components/workbench/ScriptExportDialo
 import ScriptSettingsDialog from '@renderer/components/workbench/ScriptSettingsDialog.vue'
 import WorkbenchSidebar from '@renderer/components/workbench/WorkbenchSidebar.vue'
 import { provideScriptAiBridge } from '@renderer/composables/useScriptAiBridge'
+import { useScriptAiPanel } from '@renderer/composables/useScriptAiPanel'
 import { provideScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useScriptExportPanel } from '@renderer/composables/useScriptExportPanel'
 import { PANEL_WIDTH_LIMITS, useScriptPanelWidths } from '@renderer/composables/useScriptPanelWidths'
@@ -46,6 +47,7 @@ watch(() => route.params.scriptId, () => {
 const { detail, loading, error } = provideScriptDetail(scriptId)
 const { leftWidth, rightWidth } = useScriptPanelWidths()
 const settingsOpen = useScriptSettingsPanel()
+const aiPanelOpen = useScriptAiPanel()
 const exportOpen = useScriptExportPanel()
 const aiBridge = provideScriptAiBridge()
 const isWritePage = computed(() => route.name === 'workbench-write')
@@ -107,6 +109,7 @@ function backToWorkspace(): void {
 
     <template v-if="isWritePage && detail">
       <PanelResizer
+        v-show="aiPanelOpen"
         v-model="rightWidth"
         side="right"
         :min="PANEL_WIDTH_LIMITS.right.min"
@@ -116,6 +119,7 @@ function backToWorkspace(): void {
       />
 
       <aside
+        v-show="aiPanelOpen"
         class="flex w-[var(--panel-right)] shrink-0 flex-col overflow-hidden border-l border-line bg-surface"
         :style="rightStyle"
       >

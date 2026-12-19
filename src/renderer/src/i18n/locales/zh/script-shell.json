@@ -225,6 +225,8 @@
       "write": {
         "settingsAriaLabel": "写作设置",
         "settings": "设置",
+        "aiPanelShow": "展开 AI 助手",
+        "aiPanelHide": "收起 AI 助手",
         "createToast": "新场景已添加。",
         "createError": "新建场次失败，请稍后重试。"
       },

@@ -5,6 +5,7 @@
  * Parse and compose rules live in shared utils; this component only owns keyboard navigation,
  * preset cycling and focus. Presets are shortcuts rather than a whitelist, Tab/Enter move between
  * cells, and Backspace in an empty cell steps backward or asks the parent to remove the block.
+ * Programmatic focus can skip number autofill so history restoration never commits a new edit.
  */
 
 import type { AppLocale, ScriptFormat } from '@shared/types'
@@ -66,6 +67,7 @@ const highlighted = ref(0)
 let presetBackup = ''
 let pulseFirst = false
 let numberSettled = Boolean(draft.value.number)
+let suppressAutofill = false
 const { t, locale } = useI18n()
 
 const activeLocale = computed<AppLocale>(() =>
@@ -117,7 +119,7 @@ function commit(): void {
 }
 
 function fillNumber(): void {
-  if (numberSettled || !props.autoNumber) {
+  if (suppressAutofill || numberSettled || !props.autoNumber) {
     return
   }
   numberSettled = true
@@ -174,13 +176,18 @@ function cyclePreset(slot: PresetSlot, delta: -1 | 1): void {
   commit()
 }
 
-async function focusSlot(slot: SlotKey, options: { presets?: boolean } = {}): Promise<void> {
+async function focusSlot(slot: SlotKey, options: { presets?: boolean, autofill?: boolean } = {}): Promise<void> {
   const node = slotFields[slot].value
   if (!node) {
     return
   }
-  fillNumber()
+  const autofill = options.autofill !== false
+  if (autofill) {
+    fillNumber()
+  }
+  suppressAutofill = !autofill
   node.focus()
+  suppressAutofill = false
   node.setSelectionRange(node.value.length, node.value.length)
   if (!options.presets) {
     closePresets()

@@ -25,7 +25,7 @@ const props = defineProps<{
   autoSceneNumber: string
   focused: boolean
   selected: boolean
-  focusRequest: { index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot } | null
+  focusRequest: { index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot, autofill?: boolean } | null
   cue: { start: boolean, end: boolean } | null
   hoverCharacterId: string | null
   hoverCharacterName: string
@@ -49,7 +49,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const field = ref<HTMLTextAreaElement | null>(null)
-const headingField = ref<{ focusSlot: (slot: SceneHeadingSlot, options?: { presets?: boolean }) => Promise<void> } | null>(null)
+const headingField = ref<{ focusSlot: (slot: SceneHeadingSlot, options?: { presets?: boolean, autofill?: boolean }) => Promise<void> } | null>(null)
 
 const structured = computed(() => props.block.type === 'scene')
 const american = computed(() => props.format === 'american')
@@ -300,13 +300,14 @@ watch(field, (node, _previous, onCleanup) => {
   onCleanup(observeWidth(node))
 })
 
-function applyFocus(request: { index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot } | null): void {
+function applyFocus(request: { index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot, autofill?: boolean } | null): void {
   if (!request || request.index !== props.index) {
     return
   }
   if (structured.value) {
     void headingField.value?.focusSlot(request.slot ?? 'place', {
       presets: Boolean(request.slot),
+      autofill: request.autofill !== false,
     })
     return
   }

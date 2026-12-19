@@ -44,6 +44,12 @@
         "moreFormats": "更多格式",
         "keyboardHint": "Tab 切换格式 · {'@'} 关联人物"
       },
+      "history": {
+        "undo": "撤销",
+        "redo": "重做",
+        "undoTitle": "撤销 (⌘Z / Ctrl+Z)",
+        "redoTitle": "重做 (⇧⌘Z / Ctrl+Shift+Z / Ctrl+Y)"
+      },
       "typeMenu": {
         "ariaLabel": "段落格式"
       },

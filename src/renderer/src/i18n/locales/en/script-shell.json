@@ -225,6 +225,8 @@
       "write": {
         "settingsAriaLabel": "Writing settings",
         "settings": "Settings",
+        "aiPanelShow": "Show AI assistant",
+        "aiPanelHide": "Hide AI assistant",
         "createToast": "New scene added.",
         "createError": "Couldn't create the scene. Please try again."
       },

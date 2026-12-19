@@ -835,7 +835,7 @@ defineExpose({
       <div class="relative">
         <p
           v-if="empty && !composing"
-          class="pointer-events-none absolute inset-x-3 top-2.5 text-[13.5px] leading-relaxed text-muted"
+          class="pointer-events-none absolute inset-x-3 top-2.5 text-[13.5px] leading-relaxed text-muted opacity-60"
           aria-hidden="true"
         >
           {{ $t('script.editor.ai.composerPlaceholder') }}
@@ -857,7 +857,7 @@ defineExpose({
       </div>
 
       <div class="flex items-center gap-2 px-2 pb-2">
-        <span class="min-w-0 truncate text-[12px] text-muted">{{ hintText }}</span>
+        <span class="min-w-0 truncate text-[12px] text-muted opacity-60">{{ hintText }}</span>
         <button
           type="button"
           class="ml-auto inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-canvas transition-opacity enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-25"

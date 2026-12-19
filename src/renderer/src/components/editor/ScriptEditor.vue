@@ -6,12 +6,16 @@
  * block; scene blocks use a four-cell heading where Tab walks cells; speaker runs are linked by an
  * accent rail whose break points come from the shared cue helper. Multi-block selection paints by
  * dragging across `data-block-index` rows and deletes the selected range on Delete or Backspace.
+ *
+ * Undo/redo buttons sit beside the format toolbar and the editor intercepts native history keys
+ * while focus is inside it or on the page body, keeping textarea undo from bypassing block history.
  */
 
 import type { ScriptAiScope } from '@renderer/types/script-ai'
 import type { ScriptBlock, ScriptBlockType, ScriptCharacterDto, ScriptCharacterRosterEntry, ScriptSceneDto, ShotType } from '@shared/types'
-import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
+import type { SceneHeadingSlot } from '@shared/utils/script-blocks'
 import CharacterHoverPreview from '@renderer/components/characters/CharacterHoverPreview.vue'
+import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
 import SceneDurationEstimate from '@renderer/components/workbench/SceneDurationEstimate.vue'
 import { useCharacterHover } from '@renderer/composables/useCharacterHover'
@@ -23,7 +27,6 @@ import { useToast } from '@renderer/composables/useToast'
 import { scriptCueSpans, scriptSpeakerKey } from '@renderer/utils/script-cue'
 import { SCRIPT_BLOCK_TYPES } from '@shared/types'
 import {
-  composeSceneHeading,
   countScriptBlockChars,
   isDefaultSceneTitle,
   nextSceneNumber,
@@ -32,7 +35,7 @@ import {
 } from '@shared/utils/script-blocks'
 import { estimateScriptDuration } from '@shared/utils/script-duration'
 import { useEventListener } from '@vueuse/core'
-import { Clock } from 'lucide-vue-next'
+import { Clock, Redo2, Undo2 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ScriptCharacterMenu from './ScriptCharacterMenu.vue'
@@ -60,7 +63,7 @@ const emit = defineEmits<{
 
 const sceneId = ref(props.scene?.id ?? '')
 const activeIndex = ref(-1)
-const focusTarget = ref<{ index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot } | null>(null)
+const focusTarget = ref<{ index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot, autofill?: boolean } | null>(null)
 const blockRange = ref<{ anchor: number, focus: number } | null>(null)
 
 interface PopoverAnchor {
@@ -96,9 +99,14 @@ const {
   error,
   charCount,
   dirty,
+  canUndo,
+  canRedo,
   load,
   adoptPersisted,
   flush,
+  undo,
+  redo,
+  setBlockText,
   setType,
   setShot,
   splitBlock,
@@ -168,13 +176,16 @@ function americanSpacing(block: ScriptBlock, previous: ScriptBlock | undefined, 
   return 'mt-[1em]'
 }
 
-function focusBlock(index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot): void {
+function focusBlock(index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot, autofill = true): void {
   focusTarget.value = {
     index,
     caret,
     ...(slot
       ? { slot }
       : {}),
+    ...(autofill
+      ? {}
+      : { autofill: false }),
   }
 }
 
@@ -242,22 +253,43 @@ watch(() => props.scene?.id, async (id) => {
         : seedBlocks(null)))
 })
 
-function updateBlockText(index: number, text: string, heading?: SceneHeadingParts): void {
-  const block = blocks.value[index]
-  if (!block) {
+function runHistory(direction: 'undo' | 'redo'): void {
+  closeMenus()
+  blockRange.value = null
+  hideCharacterHover()
+  const changed = direction === 'undo'
+    ? undo()
+    : redo()
+  if (!changed) {
     return
   }
-  block.text = text
-  if (heading && composeSceneHeading(heading)) {
-    block.heading = heading
-  }
-  else {
-    delete block.heading
-  }
-  if (block.type === 'character') {
-    linkCharacters()
-  }
+  const target = activeIndex.value < 0
+    ? blocks.value.length - 1
+    : Math.min(activeIndex.value, blocks.value.length - 1)
+  focusBlock(target, 'end', undefined, false)
 }
+
+function onHistoryKey(event: KeyboardEvent): void {
+  if (event.isComposing || event.altKey || !(event.metaKey || event.ctrlKey)) {
+    return
+  }
+  const key = event.key.toLowerCase()
+  const isUndo = key === 'z' && !event.shiftKey
+  const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.metaKey)
+  if (!isUndo && !isRedo) {
+    return
+  }
+  const active = document.activeElement
+  const root = editorRoot.value
+  if (active && active !== document.body && (!root || !root.contains(active))) {
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  runHistory(isUndo ? 'undo' : 'redo')
+}
+
+useEventListener(window, 'keydown', onHistoryKey)
 
 watch(() => props.roster, () => linkCharacters())
 
@@ -614,10 +646,14 @@ function chooseShot(shot: ShotType): void {
   const existing = state.index !== null
     ? blocks.value[state.index]
     : undefined
-  const index = existing
-    ? state.index as number
-    : appendBlock('shot')
-  setShot(index, shot)
+  let index: number
+  if (existing) {
+    index = state.index as number
+    setShot(index, shot)
+  }
+  else {
+    index = appendBlock('shot', shot)
+  }
   focusBlock(index, 'end')
 }
 
@@ -1017,8 +1053,32 @@ defineExpose({ flush })
     </div>
 
     <div class="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-canvas/85 px-4 py-2.5 backdrop-blur lg:px-8">
-      <div class="flex min-w-0 flex-1 items-center overflow-x-clip">
+      <div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip">
         <ScriptEditorToolbar class="min-w-0 flex-1" :active-type="activeType" @select="applyToolbarType" @more="openMoreSwitcher" />
+      </div>
+      <div class="flex shrink-0 items-center gap-0.5">
+        <Button
+          variant="ghost"
+          size="sm"
+          class="w-8 px-0"
+          :disabled="!canUndo"
+          :aria-label="t('script.editor.history.undo')"
+          :title="t('script.editor.history.undoTitle')"
+          @click="runHistory('undo')"
+        >
+          <Undo2 class="size-3.5 shrink-0" :stroke-width="1.8" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="w-8 px-0"
+          :disabled="!canRedo"
+          :aria-label="t('script.editor.history.redo')"
+          :title="t('script.editor.history.redoTitle')"
+          @click="runHistory('redo')"
+        >
+          <Redo2 class="size-3.5 shrink-0" :stroke-width="1.8" aria-hidden="true" />
+        </Button>
       </div>
       <slot name="toolbar-actions" />
     </div>
@@ -1051,7 +1111,7 @@ defineExpose({ flush })
                 :cue="cueSpans[index] ?? null"
                 :hover-character-id="speakerRefs[index]?.characterId ?? null"
                 :hover-character-name="speakerRefs[index]?.name ?? ''"
-                @update:text="(text, heading) => updateBlockText(index, text, heading)"
+                @update:text="(text, heading) => setBlockText(index, text, heading)"
                 @enter="handleEnter"
                 @toggle-type="openSwitcher"
                 @backspace="handleBackspace"

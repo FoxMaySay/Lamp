@@ -9,15 +9,17 @@
 
 import ScriptEditor from '@renderer/components/editor/ScriptEditor.vue'
 import Button from '@renderer/components/ui/Button.vue'
+import { useScriptAiPanel } from '@renderer/composables/useScriptAiPanel'
 import { useScriptSettingsPanel } from '@renderer/composables/useScriptSettingsPanel'
 import { useScriptWriteScene } from '@renderer/composables/useScriptWriteScene'
-import { Settings2 } from 'lucide-vue-next'
+import { PanelRightClose, PanelRightOpen, Settings2 } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave } from 'vue-router'
 
 const { t } = useI18n()
 const settingsOpen = useScriptSettingsPanel()
+const aiPanelOpen = useScriptAiPanel()
 const editorRef = ref<{ flush: () => Promise<void> } | null>(null)
 
 const {
@@ -58,16 +60,29 @@ onBeforeRouteLeave(async () => {
       @characters-changed="handleCharactersChanged"
     >
       <template #toolbar-actions>
-        <Button
-          variant="ghost"
-          size="sm"
-          class="shrink-0 gap-1.5 px-2.5"
-          :aria-label="t('script.shell.write.settingsAriaLabel')"
-          @click="settingsOpen = true"
-        >
-          <Settings2 class="size-3.5" :stroke-width="1.8" />
-          <span class="hidden sm:inline">{{ t('script.shell.write.settings') }}</span>
-        </Button>
+        <div class="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            class="w-8 shrink-0 px-0"
+            :aria-label="t('script.shell.write.settingsAriaLabel')"
+            :title="t('script.shell.write.settings')"
+            @click="settingsOpen = true"
+          >
+            <Settings2 class="size-3.5" :stroke-width="1.8" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="w-8 shrink-0 px-0"
+            :aria-label="aiPanelOpen ? t('script.shell.write.aiPanelHide') : t('script.shell.write.aiPanelShow')"
+            :title="aiPanelOpen ? t('script.shell.write.aiPanelHide') : t('script.shell.write.aiPanelShow')"
+            @click="aiPanelOpen = !aiPanelOpen"
+          >
+            <PanelRightClose v-if="aiPanelOpen" class="size-3.5" :stroke-width="1.8" aria-hidden="true" />
+            <PanelRightOpen v-else class="size-3.5" :stroke-width="1.8" aria-hidden="true" />
+          </Button>
+        </div>
       </template>
     </ScriptEditor>
   </div>
