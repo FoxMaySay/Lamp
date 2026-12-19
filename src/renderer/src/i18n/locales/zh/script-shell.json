@@ -14,8 +14,7 @@
         "seoTitleWithName": "{name} | Lamp",
         "seoDescription": "在一个页面里管理剧本的场次、大纲与分镜。",
         "loadErrorTitle": "剧本加载失败",
-        "loadErrorMessage": "剧本不存在，或你没有访问权限。",
-        "done": "完成"
+        "loadErrorMessage": "剧本不存在，或你没有访问权限。"
       },
       "sidebar": {
         "navAriaLabel": "剧本页面",
@@ -39,13 +38,11 @@
         }
       },
       "stats": {
-        "title": "正文统计",
         "scriptChars": "剧本正文字数",
         "sceneCount": "场次数",
         "characterCount": "角色数",
         "locationCount": "地点数",
         "storyboardCount": "分镜数",
-        "toolsTitle": "工具",
         "export": "导出剧本",
         "exportHint": "Markdown / HTML / PDF"
       },
@@ -94,8 +91,7 @@
       "format": {
         "title": "剧本格式",
         "chinese": "中文剧本格式",
-        "american": "美国剧本格式",
-        "hint": "只改变编辑与导出时的排版渲染，正文储存内容不变。"
+        "american": "美国剧本格式"
       },
       "background": {
         "title": "背景设置",
@@ -240,14 +236,6 @@
         "toggleOn": "在镜头选择中显示「{name}」",
         "toggleOff": "在镜头选择中隐藏「{name}」",
         "hidden": "已隐藏"
-      },
-      "archive": {
-        "archive": "归档剧本",
-        "restore": "移出归档",
-        "hint": "归档后剧本从主列表收起，可在工作台「归档」中找到。",
-        "archived": "剧本已归档。",
-        "restored": "剧本已移出归档。",
-        "failed": "操作失败，请稍后重试。"
       },
       "characters": {
         "title": "角色",

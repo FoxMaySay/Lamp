@@ -14,8 +14,7 @@
         "seoTitleWithName": "{name} | Lamp",
         "seoDescription": "Manage your script's scenes, outline, and storyboards in one place.",
         "loadErrorTitle": "Couldn't load script",
-        "loadErrorMessage": "This script doesn't exist, or you don't have access to it.",
-        "done": "Done"
+        "loadErrorMessage": "This script doesn't exist, or you don't have access to it."
       },
       "sidebar": {
         "navAriaLabel": "Script pages",
@@ -39,13 +38,11 @@
         }
       },
       "stats": {
-        "title": "Script stats",
         "scriptChars": "Body character count",
         "sceneCount": "Scenes",
         "characterCount": "Characters",
         "locationCount": "Locations",
         "storyboardCount": "Shots",
-        "toolsTitle": "Tools",
         "export": "Export script",
         "exportHint": "Markdown / HTML / PDF"
       },
@@ -94,8 +91,7 @@
       "format": {
         "title": "Script format",
         "chinese": "Chinese screenplay",
-        "american": "American screenplay",
-        "hint": "Only changes the editor and export layout; stored script content stays the same."
+        "american": "American screenplay"
       },
       "background": {
         "title": "Background",
@@ -240,14 +236,6 @@
         "toggleOn": "Show \"{name}\" in the shot picker",
         "toggleOff": "Hide \"{name}\" from the shot picker",
         "hidden": "Hidden"
-      },
-      "archive": {
-        "archive": "Archive script",
-        "restore": "Move out of archive",
-        "hint": "Archived scripts leave the main list and stay available under Archived in the workspace.",
-        "archived": "Script archived.",
-        "restored": "Script moved out of the archive.",
-        "failed": "That didn't work. Please try again."
       },
       "characters": {
         "title": "Characters",
