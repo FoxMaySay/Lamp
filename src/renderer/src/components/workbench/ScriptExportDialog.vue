@@ -16,6 +16,7 @@ import Modal from '@renderer/components/ui/Modal.vue'
 import SwitchRow from '@renderer/components/ui/SwitchRow.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useScriptExportPanel } from '@renderer/composables/useScriptExportPanel'
+import { useScriptFormat } from '@renderer/composables/useScriptFormat'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
 import { readScriptWatermark, writeScriptWatermark } from '@renderer/utils/script-export-watermark'
@@ -47,6 +48,7 @@ const route = useRoute()
 const toast = useToast()
 const { detail, scriptId } = useScriptDetail()
 const open = useScriptExportPanel()
+const { format: scriptFormat } = useScriptFormat(scriptId)
 
 const format = ref<ExportFormat>('markdown')
 const range = ref<ExportRange>('all')
@@ -283,6 +285,7 @@ async function submit(): Promise<void> {
         : currentFormat,
       sceneIds,
       watermark,
+      scriptFormat: scriptFormat.value,
     }))
 
     let saved: SavedFile

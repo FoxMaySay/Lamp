@@ -6,6 +6,7 @@
  * so the same body yields the same keys anywhere; unregistered labels fall back to action text.
  */
 
+import type { AppLocale } from '../types/app'
 import type { ScriptBlock, ScriptBlockType, ScriptKind, ScriptSceneHeadingParts } from '../types/script'
 import { isShotType } from '../types/script'
 import { countScriptChars, normalizeScriptBody } from './script-text'
@@ -35,6 +36,12 @@ const LABELED_PREFIXES: Array<[mark: string, type: ScriptBlockType]> = [
   [SCRIPT_NOTE_MARK, 'note'],
   ['〔注释〕', 'note'],
 ]
+
+const PARENTHETICAL_LINE_PATTERN = /^[（(][^()（）\n]+[）)]$/u
+
+export function isParentheticalScriptText(text: string): boolean {
+  return PARENTHETICAL_LINE_PATTERN.test(text.trim())
+}
 
 export function createScriptBlock(type: ScriptBlockType, text = '', characterId?: string): ScriptBlock {
   return characterId
@@ -83,8 +90,44 @@ export function scriptSceneHeadingText(blocks: ScriptBlock[]): string | null {
     : null
 }
 
-export const SCENE_SHOT_PRESETS: readonly string[] = ['内景', '外景', '内外景', '内/外景', '日景', '夜景']
-export const SCENE_TIME_PRESETS: readonly string[] = ['日', '夜', '晨', '黄昏', '午夜']
+export interface SceneHeadingPreset {
+  zh: string
+  en: string
+}
+
+export const SCENE_SHOT_PRESET_OPTIONS: readonly SceneHeadingPreset[] = [
+  { zh: '内景', en: 'INT.' },
+  { zh: '外景', en: 'EXT.' },
+  { zh: '内外景', en: 'INT./EXT.' },
+  { zh: '内/外景', en: 'INT/EXT' },
+  { zh: '日景', en: 'DAY' },
+  { zh: '夜景', en: 'NIGHT' },
+]
+
+export const SCENE_TIME_PRESET_OPTIONS: readonly SceneHeadingPreset[] = [
+  { zh: '日', en: 'DAY' },
+  { zh: '夜', en: 'NIGHT' },
+  { zh: '晨', en: 'MORNING' },
+  { zh: '黄昏', en: 'DUSK' },
+  { zh: '午夜', en: 'MIDNIGHT' },
+]
+
+export const SCENE_SHOT_PRESETS: readonly string[] = SCENE_SHOT_PRESET_OPTIONS.map(option => option.zh)
+export const SCENE_TIME_PRESETS: readonly string[] = SCENE_TIME_PRESET_OPTIONS.map(option => option.zh)
+
+export function sceneHeadingPresets(slot: 'shot' | 'time', locale: AppLocale): readonly string[] {
+  const options = slot === 'shot'
+    ? SCENE_SHOT_PRESET_OPTIONS
+    : SCENE_TIME_PRESET_OPTIONS
+  return options.map(option => locale === 'en'
+    ? option.en
+    : option.zh)
+}
+
+function matchesPreset(options: readonly SceneHeadingPreset[], token: string): boolean {
+  const lookup = token.trim().toLowerCase()
+  return options.some(option => option.zh.toLowerCase() === lookup || option.en.toLowerCase() === lookup)
+}
 
 const DEFAULT_SCENE_TITLE_PATTERN = /^第\s*\d+\s*场$/u
 
@@ -135,13 +178,13 @@ export function parseSceneHeading(text: string, hint?: SceneHeadingParts | null)
 
   let shot = ''
   const head = tokens[cursor] ?? ''
-  if (SCENE_SHOT_PRESETS.includes(head)) {
+  if (matchesPreset(SCENE_SHOT_PRESET_OPTIONS, head)) {
     shot = head
     cursor += 1
   }
 
   const tail = tokens[tokens.length - 1] ?? ''
-  const hasTime = tokens.length > cursor && SCENE_TIME_PRESETS.includes(tail)
+  const hasTime = tokens.length > cursor && matchesPreset(SCENE_TIME_PRESET_OPTIONS, tail)
 
   return {
     number,

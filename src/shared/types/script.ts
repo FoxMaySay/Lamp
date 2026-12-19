@@ -17,6 +17,14 @@ export type ScriptKind = (typeof SCRIPT_KINDS)[number]
 
 export const DEFAULT_SCRIPT_KIND: ScriptKind = 'SHORT_DRAMA'
 
+export const SCRIPT_FORMATS = ['chinese', 'american'] as const
+
+export type ScriptFormat = (typeof SCRIPT_FORMATS)[number]
+
+export function isScriptFormat(value: unknown): value is ScriptFormat {
+  return typeof value === 'string' && (SCRIPT_FORMATS as readonly string[]).includes(value)
+}
+
 export const SCRIPT_NAME_MAX_LENGTH = 20
 export const SCRIPT_SCENE_TITLE_MAX_LENGTH = 80
 export const SCRIPT_SCENE_LOCATION_MAX_LENGTH = 80
@@ -275,6 +283,7 @@ export interface ScriptExportInput {
   format: ScriptExportFormat
   sceneIds: string[]
   watermark: string
+  scriptFormat?: ScriptFormat
 }
 
 export interface ScriptExportDocument {

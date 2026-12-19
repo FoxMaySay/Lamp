@@ -3,11 +3,14 @@
  *
  * Rendered from blocks rather than from Markdown: the marker column, dialogue indentation and the
  * rule joining a speaker to their lines only exist in block types, which a Markdown renderer would
- * flatten. The body reuses the editor's type scale and palette so the exported file reads like it
- * came from this app; the watermark is a fixed bottom element, which browsers repeat on print.
+ * flatten. The Chinese layout reuses the editor's type scale and palette; the American layout
+ * follows the reference US/UK screenplay presentation (Letter, 12pt Courier, 1.5in left margin,
+ * bold uppercase sluglines/cues/transitions, centered cue over a centered dialogue column with
+ * italic centered parentheticals). The watermark is a fixed bottom element repeated on print.
  */
 
-import type { ScriptBlock, ScriptBlockType, ShotType } from '../types/script'
+import type { ScriptBlock, ScriptBlockType, ScriptFormat, ShotType } from '../types/script'
+import { isParentheticalScriptText } from './script-blocks'
 import { shotLabel } from './shots'
 
 const BLOCK_ICON: Partial<Record<ScriptBlockType, string>> = {
@@ -33,6 +36,7 @@ export interface ScriptHtmlOptions {
   scenes: ScriptHtmlScene[]
   charCount: number
   watermark: string
+  format: ScriptFormat
 }
 
 const STYLE = `
@@ -85,9 +89,50 @@ body{margin:0;padding:24px 16px;background:#f3f3f5;color:#18181b;font-family:sys
 }
 `
 
+/*
+ * US/UK spec screenplay layout: Letter page with 1.5in left and 1in other margins, 12pt Courier
+ * body, no gutter markers, bold all-caps sluglines / character cues / transitions, centered
+ * character cues over a centered dialogue column (dialogue 21% inset each side), italic centered
+ * parentheticals, one blank line between elements except within a cue/parenthetical/dialogue block.
+ */
+const AMERICAN_STYLE = `
+@page{size:letter;margin:1in 1in 1in 1.5in}
+body.format-american{font-family:"Courier Prime","Courier New",Courier,monospace;font-size:12pt;line-height:1.35;color:#111}
+.format-american .sheet{max-width:8.5in;padding:1in 1in 1in 1.5in}
+.format-american .cover{min-height:9in}
+.format-american .cover-kicker{font-weight:400;letter-spacing:.28em;color:#52525b}
+.format-american .cover-rule{margin-right:auto;margin-left:auto;background:#18181b}
+.format-american .cover-main{text-align:center}
+.format-american .cover-title{max-width:none;font-weight:400;text-transform:uppercase;letter-spacing:.04em}
+.format-american .cover-meta{letter-spacing:.06em;text-transform:uppercase}
+.format-american .cover-bottom{border-top-color:#d4d4d8;letter-spacing:.04em}
+.format-american .mark{display:none}
+.format-american .row{display:block;margin:0}
+.format-american .row+.row{margin-top:1em}
+.format-american .scene+.scene{margin-top:2em}
+.format-american .row.character+.row.dialogue,.format-american .row.character+.row.parenthetical,.format-american .row.parenthetical+.row.parenthetical,.format-american .row.parenthetical+.row.dialogue,.format-american .row.dialogue+.row.dialogue{margin-top:0}
+.format-american .text{margin:0;color:#111;font-weight:400;letter-spacing:normal}
+.format-american .text.slugline{margin-bottom:0;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
+.format-american .row.character{text-align:center}
+.format-american .text.character{font-weight:700;letter-spacing:normal;text-align:center;text-transform:uppercase}
+.format-american .row.dialogue{padding-right:21%;padding-left:21%;text-align:center}
+.format-american .text.dialogue{text-align:center}
+.format-american .row.parenthetical{padding-right:21%;padding-left:21%;text-align:center}
+.format-american .text.parenthetical{font-style:italic;text-align:center}
+.format-american .text.transition{font-weight:700;letter-spacing:normal;color:#111;text-align:right;text-transform:uppercase}
+.format-american .text.sound,.format-american .text.note{color:#52525b;font-style:italic}
+.format-american .text.subtitle{font-weight:400;letter-spacing:normal;color:#111;text-transform:uppercase}
+.format-american .shot-chip{border:0;background:none;color:#52525b;font-family:inherit;font-size:1em;font-weight:400;letter-spacing:normal;text-transform:uppercase}
+@media print{
+  .format-american .sheet{max-width:none;padding:0}
+  .format-american .cover{height:9in}
+}
+`
+
 export function renderScriptHtml(options: ScriptHtmlOptions): string {
+  const american = options.format === 'american'
   const body = options.scenes
-    .map(scene => renderScene(scene))
+    .map(scene => renderScene(scene, american))
     .filter(section => section.length > 0)
     .join('\n')
 
@@ -95,16 +140,22 @@ export function renderScriptHtml(options: ScriptHtmlOptions): string {
   const footer = watermark
     ? `\n<footer class="watermark">${escapeHtml(watermark)}</footer>`
     : ''
+  const style = american
+    ? `${STYLE}${AMERICAN_STYLE}`
+    : STYLE
+  const lang = american
+    ? 'en'
+    : 'zh-CN'
 
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(options.name)}</title>
-<style>${STYLE}</style>
+<style>${style}</style>
 </head>
-<body>
+<body class="format-${options.format}">
 ${renderCover(options)}
 <article class="sheet doc">
 ${body}
@@ -114,6 +165,28 @@ ${body}
 }
 
 function renderCover(options: ScriptHtmlOptions): string {
+  const date = formatDate(new Date())
+  if (options.format === 'american') {
+    const total = options.scenes.length
+    const scenesLabel = total === 1
+      ? 'scene'
+      : 'scenes'
+    const counts = `${total} ${scenesLabel} · ${formatCount(options.charCount)} characters`
+    return `<article class="sheet cover">
+<header class="cover-head">
+<p class="cover-kicker">SCREENPLAY</p>
+<div class="cover-rule"></div>
+</header>
+<div class="cover-main">
+<h1 class="cover-title">${escapeHtml(options.name)}</h1>
+<p class="cover-meta">${counts}</p>
+</div>
+<footer class="cover-bottom">
+<span>${date}</span>
+<span>Exported with Lamp</span>
+</footer>
+</article>`
+  }
   const counts = `共 ${options.scenes.length} 场 · ${formatCount(options.charCount)} 字`
   return `<article class="sheet cover">
 <header class="cover-head">
@@ -125,13 +198,15 @@ function renderCover(options: ScriptHtmlOptions): string {
 <p class="cover-meta">${counts}</p>
 </div>
 <footer class="cover-bottom">
-<span>${formatDate(new Date())}</span>
+<span>${date}</span>
 <span>由 Lamp 导出</span>
 </footer>
 </article>`
 }
 
-function renderScene(scene: ScriptHtmlScene): string {
+type ScriptRowType = ScriptBlockType | 'parenthetical'
+
+function renderScene(scene: ScriptHtmlScene, american: boolean): string {
   const visible = scene.blocks.filter(
     block => block.text.trim().length > 0 || (block.type === 'shot' && Boolean(block.shot)),
   )
@@ -141,10 +216,14 @@ function renderScene(scene: ScriptHtmlScene): string {
 
   const hasHeading = visible.some(block => block.type === 'scene')
   const title = scene.title.trim()
-
-  const rows = visible.map((block, index) => renderRow(block.type, block.text, {
-    startsRun: block.type === 'dialogue' && visible[index - 1]?.type !== 'dialogue',
-    endsRun: block.type === 'dialogue' && visible[index + 1]?.type !== 'dialogue',
+  const types = visible.map<ScriptRowType>(block =>
+    american && block.type === 'dialogue' && isParentheticalScriptText(block.text)
+      ? 'parenthetical'
+      : block.type,
+  )
+  const rows = visible.map((block, index) => renderRow(types[index] ?? block.type, block.text, {
+    startsRun: types[index] === 'dialogue' && types[index - 1] !== 'dialogue',
+    endsRun: types[index] === 'dialogue' && types[index + 1] !== 'dialogue',
     shot: block.type === 'shot'
       ? block.shot
       : undefined,
@@ -168,7 +247,7 @@ interface DialogueCue {
   shot?: ShotType
 }
 
-function renderRow(type: ScriptBlockType, text: string, cue: DialogueCue = {}): string {
+function renderRow(type: ScriptRowType, text: string, cue: DialogueCue = {}): string {
   const classes = [
     'row',
     type,
@@ -192,7 +271,10 @@ function renderRow(type: ScriptBlockType, text: string, cue: DialogueCue = {}): 
   return `<div class="${classes.join(' ')}">${renderMarker(type)}<p class="text ${type}">${badge}${content}</p></div>`
 }
 
-function renderMarker(type: ScriptBlockType): string {
+function renderMarker(type: ScriptRowType): string {
+  if (type === 'parenthetical') {
+    return ''
+  }
   const icon = BLOCK_ICON[type]
   if (icon) {
     return `<span class="mark" aria-hidden="true"><span class="mark-inner"><span class="chip"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">${icon}</svg></span></span></span>`

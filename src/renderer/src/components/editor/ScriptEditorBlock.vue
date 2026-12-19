@@ -7,10 +7,10 @@
  * Speaker runs draw an accent rail in the 20px gutter, and the gutter icon identifies the block type.
  */
 
-import type { ScriptBlock, ShotType } from '@shared/types'
+import type { ScriptBlock, ScriptFormat, ShotType } from '@shared/types'
 import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
 import { SCRIPT_BLOCK_ICONS } from '@renderer/utils/script-block-meta'
-import { parseSceneHeading } from '@shared/utils/script-blocks'
+import { isParentheticalScriptText, parseSceneHeading } from '@shared/utils/script-blocks'
 import { X } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,6 +20,7 @@ import ShotBadge from './ShotBadge.vue'
 const props = defineProps<{
   block: ScriptBlock
   index: number
+  format: ScriptFormat
   sceneNumber: number
   autoSceneNumber: string
   focused: boolean
@@ -51,7 +52,17 @@ const field = ref<HTMLTextAreaElement | null>(null)
 const headingField = ref<{ focusSlot: (slot: SceneHeadingSlot, options?: { presets?: boolean }) => Promise<void> } | null>(null)
 
 const structured = computed(() => props.block.type === 'scene')
-const showGutter = computed(() => props.block.plain !== true)
+const american = computed(() => props.format === 'american')
+const iconless = computed(() =>
+  props.block.type === 'character'
+  || props.block.type === 'dialogue',
+)
+const showGutter = computed(() => {
+  if (props.block.plain === true) {
+    return false
+  }
+  return !american.value || !iconless.value
+})
 const shotBadge = computed<ShotType | null>(() => {
   if (props.block.type !== 'shot' || !props.block.shot) {
     return null
@@ -68,13 +79,86 @@ interface BlockLayout {
 }
 
 const LAYOUT_TEXT = 'text-[0.9rem] leading-[1.9]'
+const AMERICAN_TEXT = 'font-courier text-[0.92rem] leading-[1.9] [&_textarea]:translate-y-[0.09em]'
 
 const layout = computed<BlockLayout>(() => {
   if (props.block.plain === true) {
     return {
-      row: `text-ink ${LAYOUT_TEXT}`,
+      row: american.value
+        ? `${AMERICAN_TEXT} pl-7 text-ink`
+        : `text-ink ${LAYOUT_TEXT}`,
       field: '',
       mark: 'none',
+    }
+  }
+  if (american.value) {
+    switch (props.block.type) {
+      case 'scene':
+        return {
+          row: `${AMERICAN_TEXT} font-bold tracking-[0.02em] text-ink uppercase`,
+          field: '',
+          mark: 'number',
+        }
+      case 'shot':
+        return {
+          row: `${AMERICAN_TEXT} text-ink`,
+          field: '',
+          mark: 'glyph',
+        }
+      case 'action':
+        return {
+          row: `${AMERICAN_TEXT} text-ink`,
+          field: '',
+          mark: 'glyph',
+        }
+      case 'character':
+        return {
+          row: `${AMERICAN_TEXT} px-7 text-center font-bold text-ink uppercase`,
+          field: 'text-center',
+          mark: 'blank',
+        }
+      case 'dialogue':
+        return isParentheticalScriptText(props.block.text)
+          ? {
+              row: `${AMERICAN_TEXT} px-[21%] text-center text-ink italic`,
+              field: 'text-center',
+              mark: 'elbow',
+            }
+          : {
+              row: `${AMERICAN_TEXT} px-[21%] text-center text-ink`,
+              field: 'text-center',
+              mark: 'elbow',
+            }
+      case 'transition':
+        return {
+          row: `${AMERICAN_TEXT} font-bold text-ink uppercase`,
+          field: 'text-right',
+          mark: 'none',
+        }
+      case 'sound':
+        return {
+          row: `${AMERICAN_TEXT} text-muted italic`,
+          field: '',
+          mark: 'icon',
+        }
+      case 'subtitle':
+        return {
+          row: `${AMERICAN_TEXT} text-ink-soft uppercase`,
+          field: '',
+          mark: 'icon',
+        }
+      case 'note':
+        return {
+          row: `${AMERICAN_TEXT} text-muted italic`,
+          field: '',
+          mark: 'icon',
+        }
+      default:
+        return {
+          row: `${AMERICAN_TEXT} text-muted`,
+          field: '',
+          mark: 'blank',
+        }
     }
   }
   switch (props.block.type) {
@@ -450,6 +534,8 @@ function onKeydown(event: KeyboardEvent): void {
         :text="props.block.text"
         :auto-number="props.autoSceneNumber"
         :stored-parts="props.block.heading"
+        :format="props.format"
+        :class="american ? 'font-courier uppercase [&_input]:tracking-normal' : ''"
         @update:text="(value, parts) => emit('update:text', value, parts)"
         @focus="emit('focus', props.index)"
         @next="emit('next', props.index)"

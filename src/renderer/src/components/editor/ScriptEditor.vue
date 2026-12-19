@@ -17,6 +17,7 @@ import SceneDurationEstimate from '@renderer/components/workbench/SceneDurationE
 import { useCharacterHover } from '@renderer/composables/useCharacterHover'
 import { useScreenplayEditor } from '@renderer/composables/useScreenplayEditor'
 import { injectScriptAiBridge } from '@renderer/composables/useScriptAiBridge'
+import { useScriptFormat } from '@renderer/composables/useScriptFormat'
 import { useScriptLiveScene } from '@renderer/composables/useScriptLiveScene'
 import { useToast } from '@renderer/composables/useToast'
 import { scriptCueSpans, scriptSpeakerKey } from '@renderer/utils/script-cue'
@@ -32,7 +33,7 @@ import {
 import { estimateScriptDuration } from '@shared/utils/script-duration'
 import { useEventListener } from '@vueuse/core'
 import { Clock } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ScriptCharacterMenu from './ScriptCharacterMenu.vue'
 import ScriptEditorBlock from './ScriptEditorBlock.vue'
@@ -120,6 +121,7 @@ const {
 })
 
 const liveScene = useScriptLiveScene(props.scriptId)
+const { format: scriptFormat } = useScriptFormat(toRef(props, 'scriptId'))
 
 watch([sceneId, charCount], () => {
   liveScene.value = { sceneId: sceneId.value || null, chars: charCount.value }
@@ -155,6 +157,16 @@ const autoNumbers = computed<string[]>(() => {
     return auto
   })
 })
+
+function americanSpacing(block: ScriptBlock, previous: ScriptBlock | undefined, position: number): string {
+  if (scriptFormat.value !== 'american' || position === 0) {
+    return ''
+  }
+  if (block.type === 'dialogue' && (previous?.type === 'character' || previous?.type === 'dialogue')) {
+    return ''
+  }
+  return 'mt-[1em]'
+}
 
 function focusBlock(index: number, caret: number | 'start' | 'end', slot?: SceneHeadingSlot): void {
   focusTarget.value = {
@@ -1023,12 +1035,14 @@ defineExpose({ flush })
       <div v-else class="space-y-4" data-script-body @pointerdown="startBlockRange">
         <div v-for="group in blockGroups" :key="group.key" class="space-y-1.5">
           <Card :padded="false" class="px-4 py-4 sm:px-6 sm:py-5">
-            <div class="space-y-1">
+            <div :class="scriptFormat === 'american' ? 'space-y-0' : 'space-y-1'">
               <ScriptEditorBlock
-                v-for="{ block, index } in group.items"
+                v-for="({ block, index }, position) in group.items"
                 :key="block.id"
                 :block="block"
                 :index="index"
+                :format="scriptFormat"
+                :class="americanSpacing(block, group.items[position - 1]?.block, position)"
                 :scene-number="props.sceneNumber"
                 :auto-scene-number="autoNumbers[index] ?? ''"
                 :focused="activeIndex === index"

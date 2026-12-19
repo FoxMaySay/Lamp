@@ -91,6 +91,12 @@
         "emptyScript": "No scenes to export yet",
         "fileNameSelected": "{count} selected"
       },
+      "format": {
+        "title": "Script format",
+        "chinese": "Chinese screenplay",
+        "american": "American screenplay",
+        "hint": "Only changes the editor and export layout; stored script content stays the same."
+      },
       "background": {
         "title": "Background",
         "light": "Light",

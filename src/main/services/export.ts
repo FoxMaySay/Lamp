@@ -10,11 +10,13 @@ import type {
   ScriptBlock,
   ScriptExportDto,
   ScriptExportInput,
+  ScriptFormat,
   ScriptKind,
 } from '@shared/types'
 import type { LocalStore } from '../data/store'
 import {
   DEFAULT_SCRIPT_KIND,
+  isScriptFormat,
   isScriptKind,
   SCRIPT_WATERMARK_MAX_LENGTH,
 } from '@shared/types'
@@ -61,6 +63,9 @@ export async function getScriptExport(
 
   if (input.format === 'html') {
     const watermark = input.watermark.trim().slice(0, SCRIPT_WATERMARK_MAX_LENGTH)
+    const format: ScriptFormat = isScriptFormat(input.scriptFormat)
+      ? input.scriptFormat
+      : 'chinese'
     return {
       format: 'html',
       name: script.name,
@@ -70,6 +75,7 @@ export async function getScriptExport(
         scenes,
         charCount: scenes.reduce((sum, scene) => sum + countScriptBlockChars(scene.blocks), 0),
         watermark,
+        format,
       }),
     }
   }

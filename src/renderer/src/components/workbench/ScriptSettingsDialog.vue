@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * Writing settings dialog mounted on the workbench shell: appearance, live script stats, export and
- * archive entries. It closes itself before opening the export dialog so the two modals never stack.
+ * Writing settings dialog mounted on the workbench shell: script format, appearance, live script
+ * stats, export and archive entries. It closes itself before opening the export dialog so the two
+ * modals never stack.
  *
- * Appearance writes the global `.dark` / `.eyecare` theme (never remembered per script); the
+ * Appearance writes the global `.dark` / `.eyecare` theme (never remembered per script); script
+ * format is a per-script rendering preference whose default follows the interface locale. The
  * body character count swaps the edited scene's persisted count for its live draft count.
  */
 
@@ -13,6 +15,7 @@ import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useScriptExportPanel } from '@renderer/composables/useScriptExportPanel'
+import { useScriptFormat } from '@renderer/composables/useScriptFormat'
 import { useScriptLiveScene } from '@renderer/composables/useScriptLiveScene'
 import { useScriptSettingsPanel } from '@renderer/composables/useScriptSettingsPanel'
 import { useToast } from '@renderer/composables/useToast'
@@ -30,6 +33,7 @@ const open = useScriptSettingsPanel()
 const exportOpen = useScriptExportPanel()
 const toast = useToast()
 const live = computed(() => useScriptLiveScene(scriptId.value).value)
+const { model: scriptFormat } = useScriptFormat(scriptId)
 const archiving = ref(false)
 
 function openExport(): void {
@@ -102,6 +106,17 @@ const backgroundOptions = computed(() => [
   },
 ])
 
+const formatOptions = computed(() => [
+  {
+    value: 'chinese',
+    label: t('script.shell.format.chinese'),
+  },
+  {
+    value: 'american',
+    label: t('script.shell.format.american'),
+  },
+])
+
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
 
 const liveStats = computed(() => {
@@ -164,6 +179,20 @@ const metrics = computed(() => [
           :options="backgroundOptions"
           :aria-label="t('script.shell.background.title')"
         />
+      </section>
+
+      <section class="space-y-2.5 border-t border-line pt-4">
+        <h3 class="text-[12.5px] font-semibold text-ink">
+          {{ t('script.shell.format.title') }}
+        </h3>
+        <SegmentedControl
+          v-model="scriptFormat"
+          :options="formatOptions"
+          :aria-label="t('script.shell.format.title')"
+        />
+        <p class="text-[11.5px] leading-5 text-muted">
+          {{ t('script.shell.format.hint') }}
+        </p>
       </section>
 
       <section class="space-y-3 border-t border-line pt-4">

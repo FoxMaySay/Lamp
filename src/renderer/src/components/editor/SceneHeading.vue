@@ -7,16 +7,18 @@
  * cells, and Backspace in an empty cell steps backward or asks the parent to remove the block.
  */
 
-import type { SceneHeadingParts, SceneHeadingSlot } from '@shared/utils/script-blocks'
+import type { AppLocale, ScriptFormat } from '@shared/types'
+import type { SceneHeadingParts, SceneHeadingPreset, SceneHeadingSlot } from '@shared/utils/script-blocks'
 import type { Ref } from 'vue'
 import {
   composeSceneHeading,
   parseSceneHeading,
-  SCENE_SHOT_PRESETS,
-  SCENE_TIME_PRESETS,
+  SCENE_SHOT_PRESET_OPTIONS,
+  SCENE_TIME_PRESET_OPTIONS,
+  sceneHeadingPresets,
 } from '@shared/utils/script-blocks'
 import { ChevronsUpDown } from 'lucide-vue-next'
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SceneHeadingPresets from './SceneHeadingPresets.vue'
 
@@ -27,6 +29,7 @@ const props = defineProps<{
   text: string
   autoNumber: string
   storedParts?: SceneHeadingParts | null
+  format?: ScriptFormat
 }>()
 
 const emit = defineEmits<{
@@ -52,9 +55,9 @@ const slotFields: Record<SlotKey, Ref<HTMLInputElement | null>> = {
   time: timeField,
 }
 
-const presets: Record<PresetSlot, readonly string[]> = {
-  shot: SCENE_SHOT_PRESETS,
-  time: SCENE_TIME_PRESETS,
+const presetOptions: Record<PresetSlot, readonly SceneHeadingPreset[]> = {
+  shot: SCENE_SHOT_PRESET_OPTIONS,
+  time: SCENE_TIME_PRESET_OPTIONS,
 }
 
 const draft = ref<SceneHeadingParts>(parseSceneHeading(props.text, props.storedParts))
@@ -63,7 +66,39 @@ const highlighted = ref(0)
 let presetBackup = ''
 let pulseFirst = false
 let numberSettled = Boolean(draft.value.number)
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+const activeLocale = computed<AppLocale>(() =>
+  locale.value === 'en' || props.format === 'american'
+    ? 'en'
+    : 'zh',
+)
+
+const presets = computed<Record<PresetSlot, readonly string[]>>(() => ({
+  shot: sceneHeadingPresets('shot', activeLocale.value),
+  time: sceneHeadingPresets('time', activeLocale.value),
+}))
+
+function presetLabel(option: SceneHeadingPreset): string {
+  return activeLocale.value === 'en'
+    ? option.en
+    : option.zh
+}
+
+function presetIndex(slot: PresetSlot, value: string): number {
+  const list = presets.value[slot]
+  const exact = list.indexOf(value)
+  if (exact >= 0) {
+    return exact
+  }
+  const lookup = value.trim().toLowerCase()
+  const matched = presetOptions[slot].find(option =>
+    option.zh.toLowerCase() === lookup || option.en.toLowerCase() === lookup,
+  )
+  return matched
+    ? list.indexOf(presetLabel(matched))
+    : -1
+}
 
 watch(() => props.text, (text) => {
   if (composeSceneHeading(draft.value) === text.trim()) {
@@ -96,7 +131,7 @@ function fillNumber(): void {
 function openPresets(slot: PresetSlot): void {
   presetBackup = draft.value[slot]
   openSlot.value = slot
-  const index = presets[slot].indexOf(draft.value[slot])
+  const index = presetIndex(slot, draft.value[slot])
   pulseFirst = index < 0
   highlighted.value = index < 0
     ? 0
@@ -108,7 +143,7 @@ function closePresets(): void {
 }
 
 function choosePreset(slot: PresetSlot, index: number): void {
-  const value = presets[slot][index]
+  const value = presets.value[slot][index]
   if (value === undefined) {
     return
   }
@@ -127,11 +162,11 @@ function cyclePreset(slot: PresetSlot, delta: -1 | 1): void {
     pulseFirst = false
   }
   else {
-    const total = presets[slot].length
+    const total = presets.value[slot].length
     highlighted.value = (highlighted.value + delta + total) % total
   }
 
-  const value = presets[slot][highlighted.value]
+  const value = presets.value[slot][highlighted.value]
   if (value === undefined) {
     return
   }
@@ -299,7 +334,7 @@ defineExpose({ focusSlot })
       />
       <SceneHeadingPresets
         :open="openSlot === 'shot'"
-        :items="SCENE_SHOT_PRESETS"
+        :items="presets.shot"
         :highlighted="highlighted"
         @choose="choosePreset('shot', $event)"
         @highlight="highlighted = $event"
@@ -344,7 +379,7 @@ defineExpose({ focusSlot })
       />
       <SceneHeadingPresets
         :open="openSlot === 'time'"
-        :items="SCENE_TIME_PRESETS"
+        :items="presets.time"
         :highlighted="highlighted"
         @choose="choosePreset('time', $event)"
         @highlight="highlighted = $event"

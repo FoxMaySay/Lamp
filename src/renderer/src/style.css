@@ -147,6 +147,7 @@
 @theme inline {
   --font-sans: system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, monospace;
+  --font-courier: 'Courier Prime', 'Courier New', Courier, monospace;
   --font-display: system-ui, sans-serif;
 
   --color-canvas: var(--canvas);
