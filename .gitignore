@@ -103,3 +103,6 @@ Temporary Items
 .nova/
 *.sublime-workspace
 *.sublime-project
+
+# ---------- Local Windows ACL recovery logs ----------
+.acl-recovery/

@@ -103,7 +103,7 @@ const emptyMessage = computed(() => {
       {{ emptyMessage }}
     </div>
 
-    <div v-else class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-0.5">
+    <div v-else class="-mx-1 -my-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-1 py-1">
       <div
         v-for="skill in filtered"
         :key="skill.id"

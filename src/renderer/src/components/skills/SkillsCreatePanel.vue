@@ -116,7 +116,7 @@ function clearDraft(): void {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto pr-0.5">
+  <div class="-mx-1 -my-1 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-1 py-1">
     <div class="flex items-start gap-2.5">
       <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-soft-foreground">
         <Plus class="size-[18px]" :stroke-width="1.8" />

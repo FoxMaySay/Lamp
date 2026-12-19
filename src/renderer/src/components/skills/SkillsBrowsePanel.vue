@@ -58,7 +58,7 @@ function isOperating(item: SkillCatalogEntryDto): boolean {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
+  <div class="-mx-1 -my-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-1">
     <div class="relative">
       <Search
         class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
