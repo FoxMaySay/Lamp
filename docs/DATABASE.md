@@ -1,6 +1,6 @@
 # 数据库架构
 
-> 本文描述 lamp 本地持久化层（SQLite）的存储位置、连接配置、表结构、字段属性、索引及读写策略。实现代码见 `src/main/data/schema.ts` 与 `src/main/data/store.ts`。
+> 本文描述 lamp 本地持久化层（SQLite）的存储位置、连接配置、表结构、字段属性、索引及读写策略。实现代码见 `src/main/data/migrations/`（按领域分类）与 `src/main/data/store.ts`。
 
 ## 1. 总体设计
 
@@ -372,7 +372,7 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 
 ### 3.2 完整 DDL
 
-与 `src/main/data/schema.ts` 保持一致：
+与 `src/main/data/migrations/` 下各分类文件保持一致：
 
 ```sql
 CREATE TABLE IF NOT EXISTS scripts (
@@ -571,9 +571,20 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
   ON skills(lower(handle)) WHERE handle IS NOT NULL;
 ```
 
-### 3.3 v5 / v6 / v7 / v8 / v9 迁移
+### 3.3 迁移组织方式
 
-低版本数据库打开时按 `V5_ADDED_COLUMNS` 逐列检查并 `ALTER TABLE ADD COLUMN` 补齐：`script_ai_edits.message_id`、`skills.handle` / `ai_exposed` / `ai_pinned` / `arguments_hint` / `invocation` / `scope`；随后统一执行幂等索引脚本 `INDEX_SQL`，并把 `user_version` 写为 9。v6 新增 `notes` 表，由 `SCHEMA_SQL` 的 `CREATE TABLE IF NOT EXISTS` 在打开时自动补建；v7 按 `V7_ADDED_COLUMNS` 为 `notes` 补齐 `pinned` 列；v8 按 `V8_ADDED_COLUMNS` 为 `scripts` 补齐 `deleted_at` 列；v9 按 `V9_ADDED_COLUMNS` 为 `script_characters` 补齐 `speech_style` 与 `image` 列（旧角色默认为空串，原 `description` 继续作为人物小传保留），并新增 `script_character_relations` 表。
+项目尚未正式上线，不按版本号拆分迁移文件，而是按领域分类存放在 `src/main/data/migrations/`，每次打开数据库时幂等执行：
+
+| 文件 | 分类 | 内容 |
+| --- | --- | --- |
+| `script.ts` | 剧本域 | `scripts`、`script_outlines`、`script_scenes`、`script_props`、`script_storyboards` 及索引 |
+| `characters.ts` | 人物域 | `script_characters`、`script_character_relations` 及索引 |
+| `ai.ts` | AI 域 | `script_ai_conversations`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`、`script_ai_edits` 及索引 |
+| `skills.ts` | 技能库 | `skills` 及句柄唯一索引 |
+| `settings.ts` | 设置与便签 | `app_preferences`、`app_profile`、`notes` |
+| `index.ts` | 汇总 | 拼接各分类的表与索引 SQL，并维护 `SCHEMA_VERSION` 与兼容列清单 |
+
+每个分类文件导出 `TABLES_SQL`（`CREATE TABLE IF NOT EXISTS`）、`INDEXES_SQL`（`CREATE INDEX IF NOT EXISTS`）与 `RECONCILED_COLUMNS`（该分类中为兼容未上线前本地旧库而需补齐的列）。打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`，随后把 `user_version` 写为 `SCHEMA_VERSION`（9）并执行全部索引脚本。后续新增表或列直接改对应分类文件，不再追加 v10 / v11 之类的版本迁移。
 
 ## 4. 读写与持久化策略
 

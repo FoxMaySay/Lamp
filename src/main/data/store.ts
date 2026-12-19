@@ -28,7 +28,7 @@ import { nowIso } from '@shared/utils/date'
 import { deriveSkillHandle, uniqueSkillHandle } from '@shared/utils/skill-handle'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
-import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS, V7_ADDED_COLUMNS, V8_ADDED_COLUMNS, V9_ADDED_COLUMNS } from './schema'
+import { INDEX_SQL, RECONCILED_COLUMNS, SCHEMA_SQL, SCHEMA_VERSION } from './migrations'
 
 export interface ScriptSceneRecord {
   id: string
@@ -475,29 +475,9 @@ export class LocalStore {
       if (version > SCHEMA_VERSION) {
         throw new Error(`数据库版本 ${version} 高于当前应用支持的 ${SCHEMA_VERSION}`)
       }
+      for (const [table, column, definition] of RECONCILED_COLUMNS)
+        ensureColumn(db, table, column, definition)
       if (version < SCHEMA_VERSION) {
-        if (version < 3) {
-          db.exec(`
-            DROP TABLE IF EXISTS security_audit;
-            DELETE FROM app_preferences WHERE key LIKE 'security.%';
-          `)
-        }
-        if (version < 5) {
-          for (const [table, column, definition] of V5_ADDED_COLUMNS)
-            ensureColumn(db, table, column, definition)
-        }
-        if (version < 7) {
-          for (const [table, column, definition] of V7_ADDED_COLUMNS)
-            ensureColumn(db, table, column, definition)
-        }
-        if (version < 8) {
-          for (const [table, column, definition] of V8_ADDED_COLUMNS)
-            ensureColumn(db, table, column, definition)
-        }
-        if (version < 9) {
-          for (const [table, column, definition] of V9_ADDED_COLUMNS)
-            ensureColumn(db, table, column, definition)
-        }
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }
       db.exec(INDEX_SQL)
