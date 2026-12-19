@@ -6,11 +6,11 @@
  * upward, so the panel stays the single place that talks to the chat composable.
  */
 
-import type { ScriptAiMessage } from '@renderer/types/script-ai'
+import type { ScriptAiMessage, ScriptAiSkillUse } from '@renderer/types/script-ai'
 import Button from '@renderer/components/ui/Button.vue'
 import { useToast } from '@renderer/composables/useToast'
-import { CircleStop, Copy } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { ChevronDown, CircleStop, Copy, WandSparkles } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AiMarkdown from './AiMarkdown.vue'
 import AiProposalPreview from './AiProposalPreview.vue'
@@ -44,6 +44,25 @@ const retryLabel = computed(() => props.message.content.trim() !== ''
   ? t('script.editor.ai.regenerate')
   : t('script.editor.ai.retry'))
 const retryCount = computed(() => props.message.usage?.retryCount ?? 0)
+const calledSkills = computed(() => props.message.context?.calledSkills ?? [])
+const expandedSkillId = ref('')
+const expandedSkill = computed(() =>
+  props.message.skills?.find(skill => skill.id === expandedSkillId.value) ?? null,
+)
+
+function skillChipText(skill: ScriptAiSkillUse): string {
+  const handle = skill.handle || skill.label
+  return skill.args
+    ? `/${handle} · ${skill.args}`
+    : `/${handle}`
+}
+
+function toggleSkillDetails(id: string): void {
+  expandedSkillId.value = expandedSkillId.value === id
+    ? ''
+    : id
+}
+
 const terminalNote = computed(() => props.message.status === 'aborted'
   ? t('script.editor.ai.stopped')
   : t('script.editor.ai.interrupted', { count: props.message.content.trim().length }))
@@ -67,18 +86,35 @@ async function copy(): Promise<void> {
 
 <template>
   <div class="flex flex-col" :class="isUser ? 'items-end' : 'items-stretch'">
-    <div v-if="isUser && message.skills?.length" class="mb-1 flex flex-wrap justify-end gap-1">
-      <span
+    <div v-if="isUser && message.skills?.length" class="mb-1 flex max-w-[85%] flex-wrap justify-end gap-1">
+      <button
         v-for="skill in message.skills"
         :key="skill.id"
-        class="rounded-md bg-accent-soft px-1.5 py-0.5 text-[12px] font-semibold text-accent-soft-foreground"
+        type="button"
+        class="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[12px] font-semibold text-accent-soft-foreground transition-opacity hover:opacity-80"
+        :aria-expanded="expandedSkillId === skill.id"
+        :title="skill.label"
+        @click="toggleSkillDetails(skill.id)"
       >
-        {{ skill.label }}
-      </span>
+        <span class="truncate">{{ skillChipText(skill) }}</span>
+        <ChevronDown
+          class="size-3 shrink-0 transition-transform"
+          :class="expandedSkillId === skill.id ? 'rotate-180' : ''"
+          :stroke-width="1.8"
+          aria-hidden="true"
+        />
+      </button>
+    </div>
+
+    <div
+      v-if="isUser && expandedSkill"
+      class="mt-1 ml-auto max-w-[85%] rounded-lg border border-line bg-surface-2 px-2.5 py-2 text-[12px] leading-relaxed whitespace-pre-wrap break-words text-ink-soft"
+    >
+      {{ expandedSkill.expanded }}
     </div>
 
     <p
-      v-if="isUser"
+      v-if="isUser && message.content.trim() !== ''"
       class="ml-auto max-w-[85%] rounded-xl bg-accent-soft px-3 py-2 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words text-ink"
     >
       {{ message.content }}
@@ -150,6 +186,22 @@ async function copy(): Promise<void> {
       <p v-if="!isUser && retryCount > 0" class="mt-2 text-[11.5px] text-muted">
         {{ $t('script.editor.ai.retried', { count: retryCount }) }}
       </p>
+
+      <div
+        v-if="calledSkills.length > 0"
+        class="mt-2 flex flex-wrap items-center gap-1 text-[11.5px] text-muted"
+      >
+        <WandSparkles class="size-3 shrink-0" :stroke-width="1.8" aria-hidden="true" />
+        <span>{{ $t('script.editor.ai.calledSkillsLabel') }}</span>
+        <span
+          v-for="skill in calledSkills"
+          :key="skill.handle"
+          class="rounded-md border border-line bg-surface px-1.5 py-0.5 font-medium text-ink-soft"
+          :title="skill.label"
+        >
+          /{{ skill.handle }}
+        </span>
+      </div>
 
       <div v-if="canCopy" class="mt-2 flex items-center">
         <button

@@ -7,7 +7,6 @@
  * writing page no longer aborts a reply, and remounting restores it from the snapshot.
  */
 
-import type { AiSkill } from '@renderer/composables/useScriptAiSkills'
 import type {
   ScriptAiApplyResult,
   ScriptAiBridge,
@@ -22,11 +21,11 @@ import type {
   AiChatAttachInput,
   AiChatAttachResult,
   AiChatEvent,
+  AiChatSkillRef,
   AiChatSnapshot,
   ScriptAiConversationDto,
   ScriptAiMessageDto,
   ScriptAiProposalDto,
-  ScriptAiSkillSnapshot,
 } from '@shared/types'
 import { scriptAiErrorKeyByName, scriptAiErrorName, subscribeAiChatEvents } from '@renderer/utils/ai-chat-transport'
 import { createScriptAiClient } from '@renderer/utils/script-ai-api'
@@ -48,15 +47,6 @@ export interface ScriptAiChatOptions {
 type ScriptAiSendResult = { ok: true, queued?: boolean } | { ok: false, reason: ScriptAiSendFailure }
 
 const MAX_BUFFERED_EVENTS = 2000
-
-function toSkillSnapshots(skills: AiSkill[]): ScriptAiSkillSnapshot[] {
-  return skills.map(skill => ({
-    id: skill.id,
-    label: skill.label,
-    handle: skill.handle,
-    prompt: skill.prompt,
-  }))
-}
 
 function mapProposal(proposal: ScriptAiProposalDto): ScriptAiProposal {
   const mapped: ScriptAiProposal = {
@@ -124,8 +114,25 @@ function applySnapshotFields(message: ScriptAiMessage, snapshot: AiChatSnapshot)
   message.errorKey = snapshot.errorName
     ? scriptAiErrorKeyByName(snapshot.errorName)
     : undefined
+  if (snapshot.calledSkills && snapshot.calledSkills.length > 0) {
+    message.context = {
+      ...(message.context ?? {}),
+      calledSkills: snapshot.calledSkills.map(skill => ({ ...skill })),
+    }
+  }
   message.retrying = undefined
   message.updatedAt = new Date().toISOString()
+}
+
+function sendFailureReason(error: unknown): ScriptAiSendFailure {
+  const name = scriptAiErrorName(error)
+  if (name === 'AI_CHAT_BUSY')
+    return 'busy'
+  if (name === 'AI_SKILL_EXPANDED_TOO_LONG')
+    return 'skill-too-long'
+  if (name === 'SKILL_NOT_FOUND')
+    return 'skill-missing'
+  return 'failed'
 }
 
 export function useScriptAiChat(options: ScriptAiChatOptions) {
@@ -244,6 +251,20 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       case 'usage':
         message.usage = { ...event.usage }
         break
+      case 'skill': {
+        const calledSkills = message.context?.calledSkills ?? []
+        const label = event.label ?? event.handle
+        if (!calledSkills.some(skill => skill.handle.toLowerCase() === event.handle.toLowerCase())) {
+          message.context = {
+            ...(message.context ?? {}),
+            calledSkills: [
+              ...calledSkills,
+              { handle: event.handle, label },
+            ],
+          }
+        }
+        break
+      }
       case 'retry':
         message.status = 'streaming'
         message.retrying = {
@@ -427,7 +448,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
 
   async function startTurnFromSnapshots(
     text: string,
-    skills: ScriptAiSkillSnapshot[],
+    skills: AiChatSkillRef[],
     context: { sceneId: string, selectionBlockIds: string[] },
   ): Promise<ScriptAiSendResult> {
     sending.value = true
@@ -454,9 +475,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     catch (error) {
       return {
         ok: false,
-        reason: scriptAiErrorName(error) === 'AI_CHAT_BUSY'
-          ? 'busy'
-          : 'failed',
+        reason: sendFailureReason(error),
       }
     }
     finally {
@@ -464,9 +483,14 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
     }
   }
 
-  async function send(payload: { text: string, skills: AiSkill[] }): Promise<ScriptAiSendResult> {
+  async function send(payload: { text: string, skills: AiChatSkillRef[] }): Promise<ScriptAiSendResult> {
     const text = payload.text.trim()
-    const skills = toSkillSnapshots(payload.skills)
+    const skills = payload.skills.map(skill => ({
+      id: skill.id,
+      ...(skill.args
+        ? { args: skill.args }
+        : {}),
+    }))
     if (text === '' && skills.length === 0)
       return { ok: false, reason: 'empty' }
 
@@ -496,9 +520,7 @@ export function useScriptAiChat(options: ScriptAiChatOptions) {
       catch (error) {
         return {
           ok: false,
-          reason: scriptAiErrorName(error) === 'AI_CHAT_BUSY'
-            ? 'busy'
-            : 'failed',
+          reason: sendFailureReason(error),
         }
       }
     }

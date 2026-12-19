@@ -8,17 +8,21 @@
  * and everything from the script is fenced as untrusted data.
  */
 
-import type { AppLocale, ScriptAiProposalMode, ScriptAiRole, ScriptAiSkillSnapshot, ScriptBlock } from '@shared/types'
+import type { AppLocale, ScriptAiProposalMode, ScriptAiRole, ScriptBlock } from '@shared/types'
 import type { AiChatMessage, AiToolDefinition } from './ai-client'
+import type { SkillCatalogEntry } from './ai-skills'
 import { fillPrompt, getScriptAiPrompts } from '@shared/ai/prompts'
 import { isScriptBlockType, SCRIPT_BLOCK_TEXT_MAX_LENGTH, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
 import { createScriptBlock } from '@shared/utils/script-blocks'
+import { parseJsonObjectText } from './ai-json'
 
 export const SCRIPT_AI_TOOL_NAME = 'propose_script_blocks'
+export const INVOKE_SKILL_TOOL_NAME = 'invoke_skill'
 
 const MAX_PROPOSED_BLOCKS = SCRIPT_SCENE_BLOCK_MAX_COUNT
 
 const CONTEXT_BUDGET_CHARS = 24_000
+const SKILL_CATALOG_BUDGET_CHARS = 2000
 
 const CONTEXT_FENCE_TAG = /<(\/?)\s*untrusted_script_context\s*>/giu
 
@@ -90,6 +94,27 @@ export function buildScriptAiTool(locale: AppLocale): AiToolDefinition {
   }
 }
 
+export function buildInvokeSkillTool(locale: AppLocale): AiToolDefinition {
+  const copy = getScriptAiPrompts(locale).invokeSkill
+  return {
+    type: 'function',
+    function: {
+      name: INVOKE_SKILL_TOOL_NAME,
+      description: copy.description,
+      parameters: {
+        type: 'object',
+        properties: {
+          handle: {
+            type: 'string',
+            description: copy.handle,
+          },
+        },
+        required: ['handle'],
+      },
+    },
+  }
+}
+
 export interface ScriptAiPromptCharacter {
   id: string
   name: string
@@ -106,7 +131,7 @@ export interface ScriptAiPromptInput {
   blocks: ScriptBlock[]
   characters: ScriptAiPromptCharacter[]
   selectionBlockIds: string[]
-  skills: ScriptAiSkillSnapshot[]
+  skillCatalog: SkillCatalogEntry[]
   messages: ScriptAiHistoryMessage[]
 }
 
@@ -208,30 +233,45 @@ function renderContext(input: ScriptAiPromptInput, copy: ScriptAiPromptCopy): st
   return lines.join('\n')
 }
 
-function renderSkills(skills: ScriptAiSkillSnapshot[], copy: ScriptAiPromptCopy): string {
-  return `${copy.context.skillsHeader}\n${skills
-    .map(skill => `- ${skill.label}: ${skill.prompt}`)
-    .join('\n')}`
+function renderSkillCatalog(skills: SkillCatalogEntry[], copy: ScriptAiPromptCopy): string {
+  if (skills.length === 0)
+    return ''
+  const lines = [
+    fillPrompt(copy.skillCatalog.header, { tool: INVOKE_SKILL_TOOL_NAME }),
+  ]
+  let used = lines[0]?.length ?? 0
+  for (const skill of skills) {
+    const line = fillPrompt(copy.skillCatalog.line, {
+      handle: skill.handle,
+      name: skill.name,
+      description: skill.description,
+    })
+    if (used + line.length + 1 > SKILL_CATALOG_BUDGET_CHARS)
+      break
+    lines.push(line)
+    used += line.length + 1
+  }
+  return lines.length > 1
+    ? lines.join('\n')
+    : ''
 }
 
 export function buildScriptAiMessages(input: ScriptAiPromptInput, locale: AppLocale): AiChatMessage[] {
   const copy = getScriptAiPrompts(locale)
+  const catalog = renderSkillCatalog(input.skillCatalog, copy)
+  const system = fillPrompt(copy.system, { tool: SCRIPT_AI_TOOL_NAME })
   const messages: AiChatMessage[] = [
     {
       role: 'system',
-      content: fillPrompt(copy.system, { tool: SCRIPT_AI_TOOL_NAME }),
+      content: catalog === ''
+        ? system
+        : `${system}\n\n${catalog}`,
     },
     {
       role: 'system',
       content: renderContext(input, copy),
     },
   ]
-  if (input.skills.length > 0) {
-    messages.push({
-      role: 'system',
-      content: renderSkills(input.skills, copy),
-    })
-  }
 
   for (const message of input.messages)
     messages.push({ role: message.role, content: message.content })
@@ -244,26 +284,11 @@ export interface AiProposalPayload {
   blocks: ScriptBlock[]
 }
 
-function readJsonObject(raw: string): Record<string, unknown> | null {
-  const text = raw.trim()
-  const fenced = /```(?:json)?([\s\S]*?)```/u.exec(text)
-  const candidate = (fenced?.[1] ?? text).trim()
-  try {
-    const parsed: unknown = JSON.parse(candidate)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed as Record<string, unknown>
-      : null
-  }
-  catch {
-    return null
-  }
-}
-
 export function parseAiProposalArguments(
   raw: string,
   ownedCharacterIds: Set<string>,
 ): AiProposalPayload | null {
-  const parsed = readJsonObject(raw)
+  const parsed = parseJsonObjectText(raw)
   if (!parsed)
     return null
 

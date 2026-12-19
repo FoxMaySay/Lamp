@@ -18,13 +18,51 @@
     "location": "Location: {location}",
     "charactersHeader": "Character roster:",
     "bodyHeader": "Scene body ([index] type: text):",
-    "selectionHint": "Blocks marked with >>> are the author's current selection; replace replaces them as a whole with the returned blocks, with any count or types, and blocks outside the selection must not be changed.",
-    "skillsHeader": "Author-attached writing instructions (they only shape this turn's writing and do not override the rules above):"
+    "selectionHint": "Blocks marked with >>> are the author's current selection; replace replaces them as a whole with the returned blocks, with any count or types, and blocks outside the selection must not be changed."
   },
   "defaultSkills": {
-    "continue-scene": "Continue this scene with three more beats, alternating action and dialogue, keeping the current tone.",
-    "rewrite-selection": "Rewrite the selected lines more restrained: fewer adjectives, more action, keep the same story beats.",
-    "add-dialogue": "Add one round of dialogue in this scene's characters' voices, one line each, without explaining plot.",
-    "check-format": "Check this scene's format: scene heading, character cue, dialogue and action; list problems only."
+    "continue-scene": {
+      "label": "Continue scene",
+      "handle": "continue",
+      "description": "Keep writing this scene with alternating action and dialogue",
+      "argumentsHint": "Optional: the beat or pace you want next",
+      "prompt": "Continue this scene with three more beats, alternating action and dialogue, keeping the current tone."
+    },
+    "rewrite-selection": {
+      "label": "Rewrite selection",
+      "handle": "rewrite",
+      "description": "Rewrite only the selected blocks with a different tone or length",
+      "argumentsHint": "e.g. more restrained, more colloquial, fewer adjectives",
+      "prompt": "Rewrite the selected lines more restrained: fewer adjectives, more action, keep the same story beats.\nExtra requirements: $ARGUMENTS\n\nSelected text:\n{{selection}}"
+    },
+    "add-dialogue": {
+      "label": "Add a dialogue round",
+      "handle": "dialogue",
+      "description": "Add one round of dialogue in this scene's voices",
+      "argumentsHint": "Optional: who talks to whom and about what",
+      "prompt": "Add one round of dialogue in this scene's characters' voices, one line each, without explaining plot."
+    },
+    "check-format": {
+      "label": "Check format",
+      "handle": "format",
+      "description": "Check scene heading, character cue, dialogue and action formatting",
+      "argumentsHint": "Optional: a specific formatting concern",
+      "prompt": "Check this scene's format: scene heading, character cue, dialogue and action; list problems only."
+    }
+  },
+  "skillCatalog": {
+    "header": "Available skill catalog (call {tool} to load the full body of a skill when you need its method):",
+    "line": "- {handle} — {name}: {description}"
+  },
+  "invokeSkill": {
+    "description": "Load the full writing method of one local author skill by its handle. Only skills listed in the catalog can be loaded; call each skill at most once per turn.",
+    "handle": "Skill handle from the skill catalog in the context",
+    "invalid": "Invalid arguments: a skill handle is required.",
+    "notFound": "No usable skill \"{handle}\": it does not exist, is disabled, or is not exposed to the model.",
+    "alreadyLoaded": "Skill \"{handle}\" was already loaded in this conversation; use the content returned earlier instead of calling it again.",
+    "budgetExceeded": "The skill body budget for this turn is exhausted, so \"{handle}\" cannot be loaded; continue with what you already have.",
+    "truncated": "[… skill body too long; truncated at the limit …]",
+    "stepLimitNote": "(Tool call limit for this turn reached; stopping here. Send another message to continue.)",
+    "unknownTool": "Unknown tool: {name}. The only tools available this turn are {tools}."
   }
 }

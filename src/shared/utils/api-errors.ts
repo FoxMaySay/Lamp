@@ -36,6 +36,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
   INVALID_AI_INPUT: 'AI 请求格式无效',
   AI_INPUT_TOO_LONG: 'AI 对话内容超出上限',
   AI_OUTPUT_INVALID: 'AI 返回结果无法解析',
+  AI_SKILL_EXPANDED_TOO_LONG: '技能展开后的内容超出上限',
   AI_RATE_LIMITED: 'AI 接口调用过于频繁',
   AI_TIMEOUT: 'AI 请求超时',
   AI_UPSTREAM_ERROR: 'AI 服务暂时不可用',

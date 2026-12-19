@@ -11,6 +11,14 @@ import zh from './locales/zh.json'
 
 export type ScriptAiDefaultSkillId = 'continue-scene' | 'rewrite-selection' | 'add-dialogue' | 'check-format'
 
+export interface DefaultAiSkillPromptCopy {
+  label: string
+  handle: string
+  description: string
+  argumentsHint: string
+  prompt: string
+}
+
 export interface ScriptAiPromptCopy {
   system: string
   continueInstruction: string
@@ -32,9 +40,23 @@ export interface ScriptAiPromptCopy {
     charactersHeader: string
     bodyHeader: string
     selectionHint: string
-    skillsHeader: string
   }
-  defaultSkills: Record<ScriptAiDefaultSkillId, string>
+  defaultSkills: Record<ScriptAiDefaultSkillId, DefaultAiSkillPromptCopy>
+  skillCatalog: {
+    header: string
+    line: string
+  }
+  invokeSkill: {
+    description: string
+    handle: string
+    invalid: string
+    notFound: string
+    alreadyLoaded: string
+    budgetExceeded: string
+    truncated: string
+    stepLimitNote: string
+    unknownTool: string
+  }
 }
 
 const PROMPT_BUNDLES: Record<AppLocale, ScriptAiPromptCopy> = {

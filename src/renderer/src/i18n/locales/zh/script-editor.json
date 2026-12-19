@@ -200,7 +200,7 @@
           "cancel": "取消",
           "noMatches": "没有匹配的 skill",
           "empty": "还没有 skill",
-          "emptyHint": "存几条常写的说法，置顶后就会出现在面板里。",
+          "emptyHint": "写作技能库里的技能都在这里；改好句柄、置顶与模型暴露后，AI 对话下次发送就会用最新内容。",
           "nameLabel": "名称",
           "namePlaceholder": "例如：对白写短一点",
           "handleLabel": "调用",
@@ -230,30 +230,35 @@
             "handleTaken": "调用名重复",
             "missing": "这个 skill 已经不在了。",
             "pinLimit": "最多置顶 {max} 个 skill，先取消一个。",
-            "limit": "最多存 {max} 个 skill。"
-          }
-        },
-        "defaultSkills": {
-          "continue-scene": {
-            "label": "续写本场",
-            "handle": "续写"
+            "descriptionTooLong": "说明最多 {max} 个字。",
+            "argumentsHintTooLong": "参数提示最多 {max} 个字。",
+            "failed": "保存失败，请稍后重试。"
           },
-          "rewrite-selection": {
-            "label": "改写选区",
-            "handle": "改写"
-          },
-          "add-dialogue": {
-            "label": "补一轮对白",
-            "handle": "对白"
-          },
-          "check-format": {
-            "label": "检查格式",
-            "handle": "格式"
-          }
+          "descriptionLabel": "一句话说明（可选）",
+          "descriptionPlaceholder": "例如：把选中的台词改得更克制，少解释",
+          "argumentsHintLabel": "参数提示（可选）",
+          "argumentsHintPlaceholder": "例如：更克制、更口语、少形容词",
+          "argumentsHintInline": "参数：{hint}",
+          "variablesHint": "正文可用 $ARGUMENTS（全部参数）、$1…$9（按空格拆分的位置参数）、{{selection}}（当前选区文字）、{{scene_title}}、{{scene_location}}。",
+          "invocationLabel": "谁可以调用",
+          "invocationUser": "仅作者 / 菜单",
+          "invocationModel": "仅模型按需调用",
+          "invocationBoth": "作者与模型都可以",
+          "exposedLabel": "暴露给模型（AI 暴露）",
+          "exposedBadge": "AI 可用",
+          "disabledBadge": "已停用",
+          "exposedHint": "开启后这条技能会出现在模型目录里，模型可在需要时调用 invoke_skill 读取正文。",
+          "exposedUserHint": "仅作者调用时不向模型暴露目录，也不会被模型自主加载。",
+          "exposedModelHint": "仅模型调用时必须暴露：目录里只出现句柄、名称与描述，正文按需加载。",
+          "coreLocked": "核心技能的正文与名称随应用提供，不能修改；这里只能调整它的触发方式、参数提示与 AI 暴露。"
         },
         "interrupted": "生成已中断，已保留 {count} 字。",
         "errorBusy": "上一条回复还在生成，请稍后或先停止。",
-        "errorSessionMissing": "这个对话已不存在，请刷新历史会话。"
+        "errorSessionMissing": "这个对话已不存在，请刷新历史会话。",
+        "calledSkillsLabel": "已调用技能",
+        "errorSkillTooLong": "这条 skill 展开后太长了，精简正文或参数后再试。",
+        "errorSkillMissing": "这条 skill 已不存在或不可调用，检查 Skills 后重试。",
+        "skillsLoadFailed": "读取 skill 列表失败，请稍后重试。"
       }
     }
   }

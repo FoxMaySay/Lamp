@@ -187,7 +187,7 @@ scripts (1)
 | `avatar` | TEXT | 否 | `''` | `NOT NULL` | 头像 Data URL，空串表示无头像 |
 | `updated_at` | TEXT | 是 | `NULL` | — | 最近保存时间（ISO-8601） |
 
-### 2.9 `skills`（写作技能库）
+### 2.9 `skills`（统一技能库：写作技能 + AI 对话技能）
 
 | 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -202,14 +202,14 @@ scripts (1)
 | `content_hash` | TEXT | 否 | — | `NOT NULL` | 正文 SHA-256 十六进制摘要 |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
-| `handle` | TEXT | 是 | `NULL` | 唯一索引 `lower(handle)`（忽略大小写，`NULL` 不参与） | AI 对话 `/handle` 调用名，v5 新增，Phase 2 启用 |
-| `ai_exposed` | INTEGER | 否 | `0` | `CHECK (ai_exposed IN (0, 1))` | 是否暴露给 AI 技能目录，v5 新增 |
-| `ai_pinned` | INTEGER | 否 | `0` | `CHECK (ai_pinned IN (0, 1))` | 是否置顶到 AI 面板，v5 新增 |
-| `arguments_hint` | TEXT | 否 | `''` | `NOT NULL` | 参数提示，v5 新增 |
-| `invocation` | TEXT | 否 | `'both'` | `CHECK (invocation IN ('user', 'model', 'both'))` | 触发方式：用户 / 模型 / 两者，v5 新增 |
-| `scope` | TEXT | 否 | `'global'` | `NOT NULL` | 技能适用范围预留列，v5 新增 |
+| `handle` | TEXT | 是 | `NULL` | 唯一索引 `lower(handle)`（忽略大小写，`NULL` 不参与） | 技能调用名：用户 `/handle` 与模型 `invoke_skill` 共用；加载时自动为缺失句柄补齐 |
+| `ai_exposed` | INTEGER | 否 | `0` | `CHECK (ai_exposed IN (0, 1))` | 是否暴露给 AI 技能目录（模型可发现并按需加载正文） |
+| `ai_pinned` | INTEGER | 否 | `0` | `CHECK (ai_pinned IN (0, 1))` | 是否置顶到 AI 面板快捷位（最多 4 个） |
+| `arguments_hint` | TEXT | 否 | `''` | `NOT NULL` | 参数提示（输入框 `/` 菜单与技能管理弹窗展示），上限 120 字符 |
+| `invocation` | TEXT | 否 | `'both'` | `CHECK (invocation IN ('user', 'model', 'both'))` | 触发方式：用户 / 模型 / 两者；`user` 强制不暴露，`model` 强制暴露 |
+| `scope` | TEXT | 否 | `'global'` | `NOT NULL` | 技能适用范围预留列 |
 
-首次打开空库时由 `CORE_SKILL_SEEDS` 写入两条核心技能，并在 `app_preferences` 记录 `store.coreSkillsSeeded = 1`。
+首次打开空库时由 `CORE_SKILL_SEEDS` 写入两条核心技能，并在 `app_preferences` 记录 `store.coreSkillsSeeded = 1`。首次加载时还会按当前界面语言由 `getDefaultAiSkillSeeds` 写入 4 条默认 AI 技能（`id` 前缀 `ai-default:`，置顶、暴露、`invocation='both'`），记录 `skills.aiDefaultsSeeded = 1`；旧版 `lamp:ai-skills:v1` 中的用户自建技能由渲染层经 `skills:import-ai-legacy` 一次性导入（按名称与句柄去重后跳过冲突项），导入后原 localStorage 保留为只读备份。核心技能与内置目录安装技能的 `handle` 取 `catalogId`，自定义技能缺省时由名称生成唯一句柄。
 
 ### 2.10 `app_preferences`（主进程偏好）
 
@@ -272,8 +272,8 @@ AI 助手生成的剧本块提案。`pending` 记录携带生成时的场景修�
 | `status` | TEXT | 否 | — | `NOT NULL`，`CHECK (status IN ('queued', 'streaming', 'interrupted', 'done', 'aborted', 'error'))` | 消息状态；应用启动时把遗留 `streaming` 置为 `interrupted` |
 | `reply_to_id` | TEXT | 是 | `NULL` | — | 助手消息对应的用户消息 ID |
 | `error_name` | TEXT | 是 | `NULL` | — | 失败时的稳定错误名（`ApiErrorName`） |
-| `context_json` | TEXT | 否 | `'{}'` | `NOT NULL` | 本轮上下文清单：`sceneId` / `selectionBlockIds` / `baseRevision` / `refs` 等 |
-| `skills_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 本轮挂载的 skill 快照数组 |
+| `context_json` | TEXT | 否 | `'{}'` | `NOT NULL` | 本轮上下文清单：`sceneId` / `selectionBlockIds` / `baseRevision` / `refs` / `continuedFrom` / `calledSkills`（本轮模型经 `invoke_skill` 加载的技能） |
+| `skills_json` | TEXT | 否 | `'[]'` | `NOT NULL` | 用户消息挂载技能的展开记录 `[{id, handle, label, args?, expanded}]`：保留技能引用、原始参数与展开后正文；发送时由主进程按 id 从 `skills` 表读取并展开模板变量 |
 | `usage_json` | TEXT | 是 | `NULL` | — | token 用量（Phase 4 启用） |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601） |
@@ -511,7 +511,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 
 ### 4.1 加载
 
-- 首次访问时打开数据库、应用 Schema，然后把剧本域与设置域的表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构，外加资料、偏好、技能与 AI 改稿记录），本次进程内复用。若 `skills` 为空且未写入种子标记，会补写核心技能。
+- 首次访问时打开数据库、应用 Schema，然后把剧本域与设置域的表读入内存聚合对象（`StoreFile`，即一个剧本及其场次/人物/道具/分镜/大纲的嵌套结构，外加资料、偏好、技能与 AI 改稿记录），本次进程内复用。若 `skills` 为空且未写入种子标记，会补写核心技能；若存在缺失句柄的技能则按名称/目录 id 生成唯一句柄，并按 `skills.aiDefaultsSeeded` 补写当前语言的默认 AI 技能。
 - AI 会话表（`script_ai_conversations`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`）**不进入** `StoreFile`：由 `AiSessionStore` 复用同一 `DatabaseSync` 连接按需读写，避免每次流式落盘重写整个剧本图，也避免剧本保存把会话数据清掉。
 - 场次按 `(sort_order, id)`、人物/道具按 `(created_at, id)`、分镜按 `(sort_order, id)` 顺序还原。
 - `blocks_json` 解析失败时按空数组处理，不阻断启动。
@@ -553,5 +553,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_handle
 | `aiEdits[]` | `script_ai_edits` |
 | `profile` | `app_profile`（单行 `id = 1`，无记录时为 `null`） |
 | `preferences` | `app_preferences`（键值对） |
-| `skills[]` | `skills`（新 AI 列为 v5 预留，当前未写入） |
+| `skills[]` | `skills`（含句柄与 AI 暴露/置顶/参数提示/触发方式列；读写走同一全图重写） |
 | （不在 `StoreFile` 中） | `script_ai_conversations` / `script_ai_messages` / `script_ai_runs` / `script_ai_compactions`，由 `AiSessionStore` 直接读写 |

@@ -10,10 +10,17 @@
 import type { AiConfigDto } from '@shared/types'
 import { DomainError } from './errors'
 
-export interface AiChatMessage {
-  role: 'system' | 'user' | 'assistant'
-  content: string
+export interface AiToolCall {
+  id: string
+  name: string
+  arguments: string
 }
+
+export type AiChatMessage
+  = | { role: 'system', content: string }
+    | { role: 'user', content: string }
+    | { role: 'assistant', content: string, toolCalls?: AiToolCall[] }
+    | { role: 'tool', toolCallId: string, name?: string, content: string }
 
 export interface AiToolDefinition {
   type: 'function'
@@ -74,6 +81,15 @@ function upstreamError(status: number, retryAfterMs?: number): DomainError {
   if (status === 429)
     return new DomainError('AI_RATE_LIMITED', details)
   return new DomainError('AI_UPSTREAM_ERROR', details)
+}
+
+function isToolUnsupportedError(status: number, body: string): boolean {
+  if (status !== 400 && status !== 404 && status !== 422 && status !== 501)
+    return false
+  const lower = body.toLowerCase()
+  if (!lower.includes('tool') && !lower.includes('function'))
+    return false
+  return /not supported|unsupported|does not support|doesn't support|not allowed|not permitted|unrecognized|unknown|unexpected|extra inputs|invalid/u.test(lower)
 }
 
 function networkError(cause: unknown): DomainError {
@@ -173,7 +189,17 @@ async function openStream(
   if (!response.ok) {
     const headerDelay = parseRetryAfter(response.headers.get('retry-after'))
     const body = await readErrorBody(response)
-    throw upstreamError(response.status, headerDelay ?? retryAfterFromBody(body))
+    const retryAfterMs = headerDelay ?? retryAfterFromBody(body)
+    if (request.tools && request.tools.length > 0 && isToolUnsupportedError(response.status, body)) {
+      throw new DomainError('AI_UPSTREAM_ERROR', {
+        status: response.status,
+        reason: 'tools-unsupported',
+        ...(retryAfterMs !== undefined
+          ? { retryAfterMs }
+          : {}),
+      })
+    }
+    throw upstreamError(response.status, retryAfterMs)
   }
   if (!response.body)
     throw new DomainError('AI_UPSTREAM_ERROR', { reason: 'empty-body' })
@@ -272,6 +298,38 @@ function anthropicEndpoint(baseUrl: string): string {
   return `${trimmed}/v1/messages`
 }
 
+function toOpenAiMessages(messages: AiChatMessage[]): Record<string, unknown>[] {
+  return messages.map((message) => {
+    if (message.role === 'assistant') {
+      if (message.toolCalls && message.toolCalls.length > 0) {
+        return {
+          role: 'assistant',
+          content: message.content === ''
+            ? null
+            : message.content,
+          tool_calls: message.toolCalls.map(call => ({
+            id: call.id,
+            type: 'function',
+            function: {
+              name: call.name,
+              arguments: call.arguments,
+            },
+          })),
+        }
+      }
+      return { role: 'assistant', content: message.content }
+    }
+    if (message.role === 'tool') {
+      return {
+        role: 'tool',
+        tool_call_id: message.toolCallId,
+        content: message.content,
+      }
+    }
+    return { role: message.role, content: message.content }
+  })
+}
+
 interface OpenAiDelta {
   content?: unknown
   tool_calls?: Array<{
@@ -288,7 +346,7 @@ async function* streamOpenAi(
 ): AsyncGenerator<AiStreamChunk> {
   const body: Record<string, unknown> = {
     model: config.model,
-    messages: request.messages,
+    messages: toOpenAiMessages(request.messages),
     stream: true,
     max_tokens: MAX_OUTPUT_TOKENS,
     temperature: TEMPERATURE,
@@ -355,24 +413,87 @@ interface AnthropicContentDelta {
   partial_json?: unknown
 }
 
+interface AnthropicConversationEntry {
+  role: 'user' | 'assistant'
+  content: Record<string, unknown>[]
+}
+
+function parseAnthropicToolInput(raw: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : {}
+  }
+  catch {
+    return {}
+  }
+}
+
+function toAnthropicMessages(messages: AiChatMessage[]): AnthropicConversationEntry[] {
+  const conversation: AnthropicConversationEntry[] = []
+  function pushBlocks(role: 'user' | 'assistant', blocks: Record<string, unknown>[]): void {
+    if (blocks.length === 0)
+      return
+    const last = conversation[conversation.length - 1]
+    if (last && last.role === role) {
+      last.content.push(...blocks)
+    }
+    else {
+      conversation.push({
+        role,
+        content: [...blocks],
+      })
+    }
+  }
+
+  for (const message of messages) {
+    if (message.role === 'system')
+      continue
+    if (message.role === 'user') {
+      pushBlocks('user', [
+        {
+          type: 'text',
+          text: message.content,
+        },
+      ])
+      continue
+    }
+    if (message.role === 'assistant') {
+      const blocks: Record<string, unknown>[] = []
+      if (message.content !== '')
+        blocks.push({ type: 'text', text: message.content })
+      for (const call of message.toolCalls ?? []) {
+        blocks.push({
+          type: 'tool_use',
+          id: call.id,
+          name: call.name,
+          input: parseAnthropicToolInput(call.arguments),
+        })
+      }
+      pushBlocks('assistant', blocks)
+      continue
+    }
+    pushBlocks('user', [
+      {
+        type: 'tool_result',
+        tool_use_id: message.toolCallId,
+        content: message.content,
+      },
+    ])
+  }
+  while (conversation[0]?.role === 'assistant')
+    conversation.shift()
+  return conversation
+}
+
 async function* streamAnthropic(
   config: AiConfigDto,
   request: AiStreamRequest,
   timer: IdleTimer,
 ): AsyncGenerator<AiStreamChunk> {
   const system = extractSystemPrompt(request.messages)
-  const conversation: Array<{ role: 'user' | 'assistant', content: string }> = []
-  for (const message of request.messages) {
-    if (message.role === 'system')
-      continue
-    const last = conversation[conversation.length - 1]
-    if (last && last.role === message.role)
-      last.content = `${last.content}\n\n${message.content}`
-    else
-      conversation.push({ role: message.role, content: message.content })
-  }
-  while (conversation[0]?.role === 'assistant')
-    conversation.shift()
+  const conversation = toAnthropicMessages(request.messages)
 
   const body: Record<string, unknown> = {
     model: config.model,

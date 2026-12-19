@@ -1,18 +1,21 @@
 /**
- * Legacy localStorage chat history (read-only backup) plus small per-script UI preferences.
+ * Legacy localStorage chat history and AI skill list (read-only backups) plus small UI preferences.
  *
- * History now lives in the main-process SQLite store; the old `lamp:script-chat:v1:*` payload is
- * only parsed once so it can be imported, then left untouched. Active conversation selection stays
- * in localStorage because it is pure UI state.
+ * History now lives in the main-process SQLite store; the old `lamp:script-chat:v1:*` payload and
+ * `lamp:ai-skills:v1` list are only parsed once so they can be imported, then left untouched.
+ * Active conversation selection stays in localStorage because it is pure UI state.
  */
 
-import type { ScriptAiMessageStatus, ScriptAiProposalMode, ScriptAiProposalStatus, ScriptAiRole, ScriptBlock } from '@shared/types'
+import type { AiLegacySkillInput, ScriptAiMessageStatus, ScriptAiProposalMode, ScriptAiProposalStatus, ScriptAiRole, ScriptBlock } from '@shared/types'
 import { isScriptBlockType, SCRIPT_SCENE_BLOCK_MAX_COUNT } from '@shared/types'
 
 const LEGACY_KEY_PREFIX = 'lamp:script-chat:v1:'
 const LEGACY_MIGRATED_PREFIX = 'lamp:script-chat:v1-migrated:'
+const LEGACY_AI_SKILLS_KEY = 'lamp:ai-skills:v1'
+const LEGACY_AI_SKILLS_MIGRATED_KEY = 'lamp:ai-skills:v1-migrated'
 const ACTIVE_CONVERSATION_PREFIX = 'lamp:script-ai-active:v1:'
 const STORE_VERSION = 1
+const MAX_LEGACY_AI_SKILLS = 64
 
 const MAX_CONVERSATIONS = 20
 const MAX_MESSAGES_PER_CONVERSATION = 60
@@ -25,7 +28,7 @@ export interface LegacyAiSkillSnapshot {
   id: string
   label: string
   handle: string
-  prompt: string
+  expanded: string
 }
 
 export interface LegacyAiProposal {
@@ -158,7 +161,7 @@ function readSkills(value: unknown): LegacyAiSkillSnapshot[] | undefined {
       id: String(skill.id),
       label: readString(skill.label, 60),
       handle: readString(skill.handle, 60),
-      prompt: readString(skill.prompt, 400),
+      expanded: readString(skill.prompt, 400),
     }))
   return skills.length > 0
     ? skills
@@ -318,6 +321,56 @@ export function writeActiveConversationId(scriptId: string, conversationId: stri
       localStorage.setItem(`${ACTIVE_CONVERSATION_PREFIX}${scriptId}`, conversationId)
     else
       localStorage.removeItem(`${ACTIVE_CONVERSATION_PREFIX}${scriptId}`)
+  }
+  catch {
+
+  }
+}
+
+export function readLegacyAiSkills(): AiLegacySkillInput[] {
+  try {
+    const raw = localStorage.getItem(LEGACY_AI_SKILLS_KEY)
+    if (!raw)
+      return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed))
+      return []
+    const skills: AiLegacySkillInput[] = []
+    for (const item of parsed.slice(0, MAX_LEGACY_AI_SKILLS)) {
+      if (!item || typeof item !== 'object' || Array.isArray(item))
+        continue
+      const record = item as Record<string, unknown>
+      if (typeof record.id !== 'string' || typeof record.label !== 'string' || typeof record.prompt !== 'string')
+        continue
+      skills.push({
+        id: record.id.slice(0, 100),
+        label: record.label.slice(0, 60),
+        handle: typeof record.handle === 'string'
+          ? record.handle.slice(0, 60)
+          : '',
+        prompt: record.prompt.slice(0, 8000),
+        pinned: record.pinned === true,
+      })
+    }
+    return skills
+  }
+  catch {
+    return []
+  }
+}
+
+export function isLegacyAiSkillsMigrated(): boolean {
+  try {
+    return localStorage.getItem(LEGACY_AI_SKILLS_MIGRATED_KEY) === '1'
+  }
+  catch {
+    return false
+  }
+}
+
+export function markLegacyAiSkillsMigrated(): void {
+  try {
+    localStorage.setItem(LEGACY_AI_SKILLS_MIGRATED_KEY, '1')
   }
   catch {
 

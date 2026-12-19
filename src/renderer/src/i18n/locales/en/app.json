@@ -331,7 +331,16 @@
           "builtin": "Built-in",
           "created": "Created locally",
           "imported": "Imported locally"
-        }
+        },
+        "handle": "Handle",
+        "invocation": "Invocation",
+        "invocations": {
+          "user": "Author only",
+          "model": "Model only",
+          "both": "Author and model"
+        },
+        "aiExposed": "AI exposed",
+        "aiPinned": "Pinned"
       },
       "confirmRemove": {
         "title": "Uninstall skill?",

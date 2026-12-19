@@ -26,17 +26,18 @@ import type {
   AiConfigDto,
   AiLegacyConversationInput,
   ApiErrorName,
+  ScriptAiCalledSkill,
   ScriptAiContextDto,
   ScriptAiConversationDto,
   ScriptAiMessageDto,
   ScriptAiMessageStatus,
   ScriptAiProposalDto,
   ScriptAiRetryMode,
-  ScriptAiSkillSnapshot,
+  ScriptAiSkillUse,
 } from '@shared/types'
 import type { BrowserWindow } from 'electron'
 import type { DatabaseSync } from 'node:sqlite'
-import type { LocalStore, ScriptSceneRecord } from '../data/store'
+import type { LocalStore, ScriptSceneRecord, StoreFile } from '../data/store'
 import type { AiChatTurnEvent } from './ai-chat'
 import type { ScriptAiHistoryMessage } from './ai-prompt'
 import { fillPrompt, getScriptAiPrompts } from '@shared/ai/prompts'
@@ -50,6 +51,7 @@ import { getAiConfig, resolveAiConfig } from './ai-config'
 import { clearAiEditMessageLinks, linkLegacyAiEditMessages } from './ai-edits'
 import { SCRIPT_AI_TOOL_NAME } from './ai-prompt'
 import { AiSessionStore } from './ai-session'
+import { buildSelectionText, renderSkillUserMessage, resolveSkillRefs } from './ai-skills'
 import { DomainError, toApiErrorPayload } from './errors'
 import { getAppLocale } from './locale'
 import { requireScene, requireScript } from './script-access'
@@ -73,7 +75,9 @@ interface ActiveRun {
   scriptId: string
   sceneId: string
   selectionBlockIds: string[]
-  skills: ScriptAiSkillSnapshot[]
+  skills: ScriptAiSkillUse[]
+  context: ScriptAiContextDto
+  calledSkills: ScriptAiCalledSkill[]
   config: AiConfigDto
   maxRetries: number
   controller: AbortController
@@ -95,7 +99,8 @@ interface StartRunInput {
   scriptId: string
   sceneId: string
   selectionBlockIds: string[]
-  skills: ScriptAiSkillSnapshot[]
+  skills: ScriptAiSkillUse[]
+  context: ScriptAiContextDto
   assistantMessageId: string
   config: AiConfigDto
   maxRetries: number
@@ -152,13 +157,22 @@ function buildHistory(messages: ScriptAiMessageDto[], throughMessageId: string):
   const slice = index >= 0
     ? messages.slice(0, index + 1)
     : messages
-  return slice
-    .map((message): ScriptAiHistoryMessage => ({
-      role: message.role,
-      content: message.content.trim() || message.skills?.map(skill => skill.label).join(' / ') || '',
-    }))
-    .filter(message => message.content !== '')
-    .slice(-HISTORY_LIMIT)
+  const result: ScriptAiHistoryMessage[] = []
+  for (const message of slice) {
+    if (message.role === 'user') {
+      const skills = message.skills ?? []
+      const content = skills.length > 0
+        ? renderSkillUserMessage(message.content, skills)
+        : message.content.trim()
+      if (content !== '')
+        result.push({ role: 'user', content })
+      continue
+    }
+    const content = message.content.trim()
+    if (content !== '')
+      result.push({ role: 'assistant', content })
+  }
+  return result.slice(-HISTORY_LIMIT)
 }
 
 function snapshotFromMessage(message: ScriptAiMessageDto, seq: number): AiChatSnapshot {
@@ -174,6 +188,9 @@ function snapshotFromMessage(message: ScriptAiMessageDto, seq: number): AiChatSn
       : {}),
     ...(message.usage
       ? { usage: message.usage }
+      : {}),
+    ...(message.context?.calledSkills?.length
+      ? { calledSkills: message.context.calledSkills }
       : {}),
   }
 }
@@ -235,6 +252,13 @@ export class AiRunner {
           attempt: event.attempt,
           maxRetries: event.maxRetries,
           delayMs: event.delayMs,
+        }
+      case 'skill':
+        return {
+          ...base,
+          type: 'skill',
+          handle: event.handle,
+          label: event.label,
         }
       case 'error':
         return {
@@ -379,6 +403,9 @@ export class AiRunner {
     const runId = uuid7()
     sessions.insertRun(runId, input.conversationId, input.assistantMessageId, nowIso())
     const initial = input.initialContent ?? ''
+    const calledSkills = [
+      ...(input.context.calledSkills ?? []),
+    ]
     const run: ActiveRun = {
       runId,
       conversationId: input.conversationId,
@@ -387,6 +414,13 @@ export class AiRunner {
       sceneId: input.sceneId,
       selectionBlockIds: input.selectionBlockIds,
       skills: input.skills,
+      context: {
+        ...input.context,
+        ...(calledSkills.length > 0
+          ? { calledSkills }
+          : {}),
+      },
+      calledSkills,
       config: input.config,
       maxRetries: input.maxRetries,
       controller: new AbortController(),
@@ -406,6 +440,21 @@ export class AiRunner {
     this.active.set(runId, run)
     void this.execute(run, input.history)
     return runId
+  }
+
+  private recordCalledSkill(run: ActiveRun, event: Extract<AiChatTurnEvent, { type: 'skill' }>): void {
+    if (run.finalized)
+      return
+    const lower = event.handle.toLowerCase()
+    if (!run.calledSkills.some(skill => skill.handle.toLowerCase() === lower)) {
+      run.calledSkills.push({ handle: event.handle, label: event.label })
+      run.context = {
+        ...run.context,
+        calledSkills: [...run.calledSkills],
+      }
+      this.requireSessions().updateMessageContext(run.assistantMessageId, run.context)
+    }
+    this.emit(run, event)
   }
 
   private waitRetryDelay(run: ActiveRun, delayMs: number): Promise<boolean> {
@@ -443,7 +492,7 @@ export class AiRunner {
           scriptId: run.scriptId,
           sceneId: run.sceneId,
           selectionBlockIds: run.selectionBlockIds,
-          skills: run.skills,
+          mountedSkills: run.skills,
           history,
           messageId: run.assistantMessageId,
           config: run.config,
@@ -453,6 +502,10 @@ export class AiRunner {
               return
             if (event.type === 'delta') {
               this.appendDelta(run, event.text)
+              return
+            }
+            if (event.type === 'skill') {
+              this.recordCalledSkill(run, event)
               return
             }
             run.proposal = event.proposal
@@ -535,11 +588,25 @@ export class AiRunner {
     return context
   }
 
+  private resolveTurnSkills(
+    state: StoreFile,
+    scene: ScriptSceneRecord,
+    selectionBlockIds: string[],
+    skillRefs: AiChatSendInput['skillRefs'],
+  ): ScriptAiSkillUse[] {
+    return resolveSkillRefs(state.skills, skillRefs, {
+      selection: buildSelectionText(normalizeStoredBlocks(scene.blocks), selectionBlockIds),
+      sceneTitle: scene.title,
+      sceneLocation: scene.location,
+    })
+  }
+
   private insertTurnMessages(
     input: AiChatSendInput,
     conversationId: string,
     context: ScriptAiContextDto,
     now: string,
+    skillUses: ScriptAiSkillUse[],
   ): { userMessage: ScriptAiMessageDto, assistantMessage: ScriptAiMessageDto } {
     const sessions = this.requireSessions()
     const userMessage = sessions.insertMessage({
@@ -549,7 +616,7 @@ export class AiRunner {
       content: input.text,
       status: 'done',
       context,
-      skills: input.skillRefs,
+      skills: skillUses,
       createdAt: now,
       updatedAt: now,
     })
@@ -619,6 +686,7 @@ export class AiRunner {
     const script = requireScript(state, input.scriptId)
     const scene = requireScene(script, input.sceneId)
     const config = await this.requireConfig()
+    const skillUses = this.resolveTurnSkills(state, scene, input.selectionBlockIds, input.skillRefs)
 
     let conversation: ScriptAiConversationDto
     if (input.conversationId) {
@@ -629,13 +697,13 @@ export class AiRunner {
         throw new DomainError('AI_CHAT_BUSY')
     }
     else {
-      const title = (input.text.slice(0, 20) || input.skillRefs[0]?.label || '').slice(0, AI_CONVERSATION_TITLE_MAX_LENGTH)
+      const title = (input.text.slice(0, 20) || skillUses[0]?.label || '').slice(0, AI_CONVERSATION_TITLE_MAX_LENGTH)
       conversation = sessions.createConversation(input.scriptId, title)
     }
 
     const now = nowIso()
     const context = this.buildTurnContext(input, scene)
-    const { userMessage, assistantMessage } = this.insertTurnMessages(input, conversation.id, context, now)
+    const { userMessage, assistantMessage } = this.insertTurnMessages(input, conversation.id, context, now, skillUses)
     sessions.touchConversation(conversation.id, now)
     const history = buildHistory(sessions.listMessages(conversation.id), userMessage.id)
     const runId = this.startRun({
@@ -643,7 +711,8 @@ export class AiRunner {
       scriptId: input.scriptId,
       sceneId: input.sceneId,
       selectionBlockIds: input.selectionBlockIds,
-      skills: input.skillRefs,
+      skills: skillUses,
+      context,
       assistantMessageId: assistantMessage.id,
       config,
       maxRetries: resolveMaxRetries(state.preferences),
@@ -665,6 +734,7 @@ export class AiRunner {
     const conversation = sessions.requireConversation(input.conversationId)
     if (conversation.scriptId !== input.scriptId)
       throw new DomainError('AI_SESSION_NOT_FOUND')
+    const skillUses = this.resolveTurnSkills(state, scene, input.selectionBlockIds, input.skillRefs)
     const now = nowIso()
     const context = this.buildTurnContext(input, scene)
     const userMessage = sessions.insertMessage({
@@ -674,7 +744,7 @@ export class AiRunner {
       content: input.text,
       status: 'queued',
       context,
-      skills: input.skillRefs,
+      skills: skillUses,
       createdAt: now,
       updatedAt: now,
     })
@@ -726,7 +796,6 @@ export class AiRunner {
     const now = nowIso()
     if (!sessions.promoteQueuedMessage(queued.id, now))
       return null
-    const userMessage = sessions.requireMessage(queued.id)
     const assistantMessage = sessions.insertMessage({
       id: uuid7(),
       conversationId,
@@ -738,6 +807,7 @@ export class AiRunner {
       createdAt: now,
       updatedAt: now,
     })
+    const userMessage = sessions.requireMessage(queued.id)
     sessions.touchConversation(conversationId, now)
     const history = buildHistory(sessions.listMessages(conversationId), queued.id)
     return this.startRun({
@@ -746,6 +816,7 @@ export class AiRunner {
       sceneId,
       selectionBlockIds: context.selectionBlockIds ?? [],
       skills: userMessage.skills ?? [],
+      context,
       assistantMessageId: assistantMessage.id,
       config,
       maxRetries,
@@ -770,6 +841,8 @@ export class AiRunner {
       snapshot.proposal = run.proposal
     if (run.retryCount > 0)
       snapshot.usage = { retryCount: run.retryCount }
+    if (run.calledSkills.length > 0)
+      snapshot.calledSkills = [...run.calledSkills]
     const result: AiChatAttachResult = {
       runId: run.runId,
       conversationId: run.conversationId,
@@ -906,6 +979,7 @@ export class AiRunner {
         sceneId,
         selectionBlockIds: userMessage.context?.selectionBlockIds ?? [],
         skills: userMessage.skills ?? [],
+        context: nextContext,
         assistantMessageId: target.id,
         config,
         maxRetries,
@@ -920,6 +994,11 @@ export class AiRunner {
     if (this.activeRunForConversation(conversation.id))
       throw new DomainError('AI_CHAT_BUSY')
     sessions.resetMessageForRetry(target.id, '', now)
+    const retryContext: ScriptAiContextDto = {
+      ...(target.context ?? userMessage.context ?? { sceneId }),
+    }
+    delete retryContext.calledSkills
+    sessions.updateMessageContext(target.id, retryContext)
     sessions.touchConversation(conversation.id, now)
     const history = buildHistory(sessions.listMessages(conversation.id), userMessage.id)
     const runId = this.startRun({
@@ -928,6 +1007,7 @@ export class AiRunner {
       sceneId,
       selectionBlockIds: userMessage.context?.selectionBlockIds ?? [],
       skills: userMessage.skills ?? [],
+      context: retryContext,
       assistantMessageId: target.id,
       config,
       maxRetries,

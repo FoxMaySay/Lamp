@@ -13,25 +13,28 @@ import type {
   AiChatQueueInput,
   AiChatRetryInput,
   AiChatSendInput,
+  AiChatSkillRef,
   AiChatStopInput,
   AiLegacyConversationInput,
   AiLegacyMessageInput,
   AiLegacyProposalInput,
+  AiLegacySkillInput,
   AiSessionsImportLegacyInput,
   ScriptAiMessageStatus,
   ScriptAiProposalMode,
   ScriptAiProposalStatus,
   ScriptAiRef,
   ScriptAiRole,
-  ScriptAiSkillSnapshot,
+  ScriptAiSkillUse,
   ScriptBlock,
+  SkillsImportAiLegacyInput,
 } from '@shared/types'
 import {
   AI_BLOCK_ID_MAX_LENGTH,
   AI_CHAT_MESSAGE_MAX_LENGTH,
   AI_CHAT_REFS_MAX,
   AI_CHAT_SELECTION_MAX,
-  AI_CHAT_SKILL_TEXT_MAX_LENGTH,
+  AI_CHAT_SKILL_ARGS_MAX_LENGTH,
   AI_CHAT_SKILLS_MAX,
   AI_CONVERSATION_TITLE_MAX_LENGTH,
   AI_RUN_ID_MAX_LENGTH,
@@ -47,6 +50,10 @@ const LEGACY_MESSAGES_MAX = 60
 const LEGACY_TITLE_MAX = 60
 const LEGACY_BLOCK_CHARS_MAX = 400
 const LEGACY_SKILLS_MAX = 12
+const LEGACY_AI_SKILLS_IMPORT_MAX = 64
+const LEGACY_AI_SKILL_LABEL_MAX = 60
+const LEGACY_AI_SKILL_HANDLE_MAX = 60
+const LEGACY_AI_SKILL_PROMPT_MAX = 8000
 
 function asRecord(value: unknown, field: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -82,34 +89,60 @@ export function parseConversationTitle(value: unknown): string {
   return value.trim().slice(0, AI_CONVERSATION_TITLE_MAX_LENGTH)
 }
 
-function readSkillSnapshot(item: unknown): ScriptAiSkillSnapshot {
+function readSkillRef(item: unknown): AiChatSkillRef {
   const record = asRecord(item, 'skillRefs')
-  const id = readId(record.id, 'skillRefs.id', 64)
-  const label = readText(record.label, 'skillRefs.label', 60, true)
-  const handle = readText(record.handle, 'skillRefs.handle', 60, true)
-  const prompt = readText(record.prompt, 'skillRefs.prompt', AI_CHAT_SKILL_TEXT_MAX_LENGTH, true)
+  const id = readId(record.id, 'skillRefs.id', 100)
   const args = record.args === undefined || record.args === null
     ? undefined
-    : readText(record.args, 'skillRefs.args', 2000, true)
+    : readText(record.args, 'skillRefs.args', AI_CHAT_SKILL_ARGS_MAX_LENGTH, true).trim()
   return {
     id,
-    label,
-    handle,
-    prompt,
-    ...(args !== undefined
+    ...(args
       ? { args }
       : {}),
   }
 }
 
-function readSkills(value: unknown): ScriptAiSkillSnapshot[] {
+function readSkills(value: unknown): AiChatSkillRef[] {
   if (value === undefined || value === null)
     return []
   if (!Array.isArray(value))
     throw new DomainError('INVALID_AI_INPUT', { field: 'skillRefs' })
   if (value.length > AI_CHAT_SKILLS_MAX)
     throw new DomainError('AI_INPUT_TOO_LONG', { field: 'skillRefs', max: AI_CHAT_SKILLS_MAX })
-  return value.map(readSkillSnapshot)
+  return value.map(readSkillRef)
+}
+
+export function parseAiLegacySkillImportInput(payload: unknown): SkillsImportAiLegacyInput {
+  const record = asRecord(payload, 'body')
+  if (!Array.isArray(record.skills))
+    throw new DomainError('INVALID_AI_INPUT', { field: 'skills' })
+  if (record.skills.length > LEGACY_AI_SKILLS_IMPORT_MAX)
+    throw new DomainError('AI_INPUT_TOO_LONG', { field: 'skills', max: LEGACY_AI_SKILLS_IMPORT_MAX })
+  const skills: AiLegacySkillInput[] = []
+  for (const item of record.skills) {
+    if (!item || typeof item !== 'object' || Array.isArray(item))
+      continue
+    const entry = item as Record<string, unknown>
+    if (typeof entry.id !== 'string' || entry.id === '' || entry.id.length > 100)
+      continue
+    if (typeof entry.label !== 'string' || typeof entry.prompt !== 'string')
+      continue
+    const label = entry.label.trim().slice(0, LEGACY_AI_SKILL_LABEL_MAX)
+    const prompt = entry.prompt.trim().slice(0, LEGACY_AI_SKILL_PROMPT_MAX)
+    if (!label || !prompt)
+      continue
+    skills.push({
+      id: entry.id,
+      label,
+      handle: typeof entry.handle === 'string'
+        ? entry.handle.trim().slice(0, LEGACY_AI_SKILL_HANDLE_MAX)
+        : '',
+      prompt,
+      pinned: entry.pinned === true,
+    })
+  }
+  return { skills }
 }
 
 function readSelection(value: unknown): string[] {
@@ -335,7 +368,7 @@ function readLegacyMessage(value: unknown): AiLegacyMessageInput | null {
     ? record.content.slice(0, AI_CHAT_MESSAGE_MAX_LENGTH)
     : ''
   const status = LEGACY_MESSAGE_STATUSES.find(candidate => candidate === record.status) ?? 'done'
-  let skills: ScriptAiSkillSnapshot[] | undefined
+  let skills: ScriptAiSkillUse[] | undefined
   if (Array.isArray(record.skills) && record.skills.length > 0) {
     skills = record.skills
       .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
@@ -343,13 +376,13 @@ function readLegacyMessage(value: unknown): AiLegacyMessageInput | null {
       .filter(item => typeof item.id === 'string' && item.id !== '')
       .map(item => ({
         id: String(item.id),
-        label: typeof item.label === 'string'
-          ? item.label.slice(0, 60)
-          : '',
         handle: typeof item.handle === 'string'
           ? item.handle.slice(0, 60)
           : '',
-        prompt: typeof item.prompt === 'string'
+        label: typeof item.label === 'string'
+          ? item.label.slice(0, 60)
+          : '',
+        expanded: typeof item.prompt === 'string'
           ? item.prompt.slice(0, LEGACY_BLOCK_CHARS_MAX)
           : '',
       }))

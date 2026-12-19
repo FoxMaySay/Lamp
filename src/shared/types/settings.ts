@@ -48,6 +48,33 @@ export const SKILL_NAME_MAX_LENGTH = 24
 export const SKILL_DESCRIPTION_MAX_LENGTH = 120
 export const SKILL_CONTENT_MAX_LENGTH = 20_000
 export const SKILL_IMPORT_RAW_MAX_LENGTH = 40_000
+export const SKILL_HANDLE_MAX_LENGTH = 24
+export const SKILL_ARGUMENTS_HINT_MAX_LENGTH = 120
+export const SKILL_AI_PINNED_MAX = 4
+
+export const SKILL_INVOCATIONS = ['user', 'model', 'both'] as const
+
+export type SkillInvocation = (typeof SKILL_INVOCATIONS)[number]
+
+export function isSkillInvocation(value: unknown): value is SkillInvocation {
+  return typeof value === 'string' && (SKILL_INVOCATIONS as readonly string[]).includes(value)
+}
+
+export function resolveSkillExposure(invocation: SkillInvocation, aiExposed: boolean): boolean {
+  if (invocation === 'user')
+    return false
+  if (invocation === 'model')
+    return true
+  return aiExposed
+}
+
+export function isUserInvocableSkill(skill: { enabled: boolean, invocation: SkillInvocation }): boolean {
+  return skill.enabled && skill.invocation !== 'model'
+}
+
+export function isModelInvocableSkill(skill: { enabled: boolean, aiExposed: boolean, invocation: SkillInvocation }): boolean {
+  return skill.enabled && skill.aiExposed && skill.invocation !== 'user'
+}
 
 export const SKILL_CATEGORIES = [
   'structure',
@@ -82,6 +109,12 @@ export interface SkillDto {
   source: SkillSource
   isCore: boolean
   contentHash: string
+  handle: string
+  aiExposed: boolean
+  aiPinned: boolean
+  argumentsHint: string
+  invocation: SkillInvocation
+  scope: string
   createdAt: string
   updatedAt: string
 }
@@ -107,10 +140,39 @@ export interface SkillCreateInput {
   description: string
   category: SkillCategory
   content: string
+  handle?: string
+  aiExposed?: boolean
+  aiPinned?: boolean
+  argumentsHint?: string
+  invocation?: SkillInvocation
+}
+
+export interface SkillUpdateInput {
+  name?: string
+  description?: string
+  category?: SkillCategory
+  content?: string
+  handle?: string
+  aiExposed?: boolean
+  aiPinned?: boolean
+  argumentsHint?: string
+  invocation?: SkillInvocation
 }
 
 export interface SkillImportInput extends SkillCreateInput {
   fileName: string
+}
+
+export interface AiLegacySkillInput {
+  id: string
+  label: string
+  handle: string
+  prompt: string
+  pinned: boolean
+}
+
+export interface SkillsImportAiLegacyInput {
+  skills: AiLegacySkillInput[]
 }
 
 export const STORAGE_CATEGORIES = [

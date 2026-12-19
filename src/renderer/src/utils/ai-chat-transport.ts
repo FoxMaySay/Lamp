@@ -15,6 +15,8 @@ const ERROR_KEYS: Record<string, string> = {
   AI_UPSTREAM_ERROR: 'script.editor.ai.errorUpstream',
   AI_INPUT_TOO_LONG: 'script.editor.ai.errorTooLong',
   AI_OUTPUT_INVALID: 'script.editor.ai.errorOutputInvalid',
+  AI_SKILL_EXPANDED_TOO_LONG: 'script.editor.ai.errorSkillTooLong',
+  SKILL_NOT_FOUND: 'script.editor.ai.errorSkillMissing',
   AI_SESSION_NOT_FOUND: 'script.editor.ai.errorSessionMissing',
   AI_CHAT_BUSY: 'script.editor.ai.errorBusy',
   SCRIPT_AI_EDIT_STALE: 'script.editor.ai.proposal.stale',

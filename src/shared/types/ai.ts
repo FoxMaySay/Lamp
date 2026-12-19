@@ -26,7 +26,7 @@ export const AI_CONFIG_LIMITS = {
 export const AI_CONVERSATION_TITLE_MAX_LENGTH = 60
 export const AI_CHAT_MESSAGE_MAX_LENGTH = 8000
 export const AI_CHAT_SKILLS_MAX = 12
-export const AI_CHAT_SKILL_TEXT_MAX_LENGTH = 400
+export const AI_CHAT_SKILL_ARGS_MAX_LENGTH = 2000
 export const AI_CHAT_SELECTION_MAX = 200
 export const AI_CHAT_REFS_MAX = 20
 export const AI_BLOCK_ID_MAX_LENGTH = 64
@@ -54,12 +54,22 @@ export type ScriptAiRunStatus = 'running' | 'done' | 'aborted' | 'error' | 'inte
 
 export type ScriptAiRetryMode = 'regenerate' | 'continue'
 
-export interface ScriptAiSkillSnapshot {
+export interface AiChatSkillRef {
   id: string
-  label: string
-  handle: string
-  prompt: string
   args?: string
+}
+
+export interface ScriptAiSkillUse {
+  id: string
+  handle: string
+  label: string
+  args?: string
+  expanded: string
+}
+
+export interface ScriptAiCalledSkill {
+  handle: string
+  label: string
 }
 
 export interface ScriptAiRef {
@@ -73,6 +83,7 @@ export interface ScriptAiContextDto {
   baseRevision?: string
   refs?: ScriptAiRef[]
   continuedFrom?: string
+  calledSkills?: ScriptAiCalledSkill[]
 }
 
 export interface ScriptAiUsageDto {
@@ -101,7 +112,7 @@ export interface ScriptAiMessageDto {
   status: ScriptAiMessageStatus
   replyToId?: string
   errorName?: string
-  skills?: ScriptAiSkillSnapshot[]
+  skills?: ScriptAiSkillUse[]
   proposal?: ScriptAiProposalDto
   usage?: ScriptAiUsageDto
   context?: ScriptAiContextDto
@@ -124,7 +135,7 @@ export interface AiChatSendInput {
   scriptId: string
   sceneId: string
   text: string
-  skillRefs: ScriptAiSkillSnapshot[]
+  skillRefs: AiChatSkillRef[]
   selectionBlockIds: string[]
   refs?: ScriptAiRef[]
 }
@@ -149,6 +160,7 @@ export interface AiChatSnapshot {
   errorName?: string
   proposal?: ScriptAiProposalDto
   usage?: ScriptAiUsageDto
+  calledSkills?: ScriptAiCalledSkill[]
 }
 
 export interface AiChatAttachResult {
@@ -182,7 +194,7 @@ export interface AiChatQueueInput {
   scriptId: string
   sceneId: string
   text: string
-  skillRefs: ScriptAiSkillSnapshot[]
+  skillRefs: AiChatSkillRef[]
   selectionBlockIds: string[]
   refs?: ScriptAiRef[]
 }
@@ -239,7 +251,7 @@ export interface AiLegacyMessageInput {
   createdAt: number
   status: ScriptAiMessageStatus
   replyTo?: string
-  skills?: ScriptAiSkillSnapshot[]
+  skills?: ScriptAiSkillUse[]
   proposal?: AiLegacyProposalInput
   errorKey?: string
 }

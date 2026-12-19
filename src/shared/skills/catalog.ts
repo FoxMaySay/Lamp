@@ -6,7 +6,10 @@
  * (Chinese) in both locales, the same way script text does.
  */
 
-import type { SkillCategory } from '../types/settings'
+import type { ScriptAiDefaultSkillId } from '../ai/prompts'
+import type { AppLocale } from '../types/app'
+import type { SkillCategory, SkillInvocation } from '../types/settings'
+import { getScriptAiPrompts } from '../ai/prompts'
 
 export interface SkillCatalogSeed {
   catalogId: string
@@ -205,3 +208,39 @@ export const SKILL_TEMPLATES: SkillTemplateSeed[] = SKILL_CATALOG_SEEDS.slice(0,
   category: seed.category,
   content: seed.content,
 }))
+
+export interface AiSkillSeed {
+  id: string
+  name: string
+  description: string
+  category: SkillCategory
+  content: string
+  handle: string
+  argumentsHint: string
+  aiExposed: boolean
+  aiPinned: boolean
+  invocation: SkillInvocation
+}
+
+const DEFAULT_AI_SKILL_CATEGORIES: Record<ScriptAiDefaultSkillId, SkillCategory> = {
+  'continue-scene': 'craft',
+  'rewrite-selection': 'dialogue',
+  'add-dialogue': 'dialogue',
+  'check-format': 'craft',
+}
+
+export function getDefaultAiSkillSeeds(locale: AppLocale): AiSkillSeed[] {
+  const defaults = getScriptAiPrompts(locale).defaultSkills
+  return (Object.keys(defaults) as ScriptAiDefaultSkillId[]).map(id => ({
+    id: `ai-default:${id}`,
+    name: defaults[id].label,
+    description: defaults[id].description,
+    category: DEFAULT_AI_SKILL_CATEGORIES[id],
+    content: defaults[id].prompt,
+    handle: defaults[id].handle,
+    argumentsHint: defaults[id].argumentsHint,
+    aiExposed: true,
+    aiPinned: true,
+    invocation: 'both',
+  }))
+}

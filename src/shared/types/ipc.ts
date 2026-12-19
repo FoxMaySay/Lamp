@@ -55,7 +55,9 @@ import type {
   SkillCreateInput,
   SkillDto,
   SkillImportInput,
+  SkillsImportAiLegacyInput,
   SkillsOverviewDto,
+  SkillUpdateInput,
   StorageOverviewDto,
   UpdateCheckResultDto,
   UpdateStateDto,
@@ -125,7 +127,9 @@ export interface SkillsApi {
   setEnabled: (skillId: string, enabled: boolean) => Promise<ApiResult<SkillDto>>
   installCatalog: (catalogId: string) => Promise<ApiResult<SkillDto>>
   create: (input: SkillCreateInput) => Promise<ApiResult<SkillDto>>
+  update: (skillId: string, input: SkillUpdateInput) => Promise<ApiResult<SkillDto>>
   importFile: (input: SkillImportInput) => Promise<ApiResult<SkillDto>>
+  importAiLegacy: (input: SkillsImportAiLegacyInput) => Promise<ApiResult<null>>
   remove: (skillId: string) => Promise<ApiResult<null>>
 }
 

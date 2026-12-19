@@ -10,19 +10,21 @@ import type { ScriptBlock } from '@shared/types'
 import type {
   ScriptAiMessageDto,
   ScriptAiProposalDto,
-  ScriptAiSkillSnapshot,
+  ScriptAiSkillUse,
 } from '@shared/types/ai'
 import type { Ref } from 'vue'
 
 export type {
   AiChatEvent,
+  AiChatSkillRef,
+  ScriptAiCalledSkill,
   ScriptAiContextDto,
   ScriptAiMessageStatus,
   ScriptAiProposalMode,
   ScriptAiProposalStatus,
   ScriptAiRetryMode,
   ScriptAiRole,
-  ScriptAiSkillSnapshot,
+  ScriptAiSkillUse,
   ScriptAiUsageDto,
 } from '@shared/types/ai'
 
@@ -57,10 +59,10 @@ export interface ScriptAiSceneContext {
 export interface ScriptAiQueuedMessage {
   id: string
   text: string
-  skills: ScriptAiSkillSnapshot[]
+  skills: ScriptAiSkillUse[]
 }
 
-export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene' | 'failed'
+export type ScriptAiSendFailure = 'empty' | 'busy' | 'no-editor' | 'no-scene' | 'skill-too-long' | 'skill-missing' | 'failed'
 
 export type ScriptAiApplyFailure = 'stale' | 'empty' | 'busy' | 'wrong-scene' | 'failed'
 

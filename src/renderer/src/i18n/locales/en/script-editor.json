@@ -200,7 +200,7 @@
           "cancel": "Cancel",
           "noMatches": "No matching skills",
           "empty": "No skills yet",
-          "emptyHint": "Save a few phrases you use often, then pin them to show up in the panel.",
+          "emptyHint": "Every skill in the library lives here; edit the handle, pin state and model exposure and the next AI message uses it right away.",
           "nameLabel": "Name",
           "namePlaceholder": "e.g. Keep dialogue short",
           "handleLabel": "Command",
@@ -230,30 +230,35 @@
             "handleTaken": "Command is already taken.",
             "missing": "That skill no longer exists.",
             "pinLimit": "You can pin at most {max} skills; unpin one first.",
-            "limit": "You can store at most {max} skills."
-          }
-        },
-        "defaultSkills": {
-          "continue-scene": {
-            "label": "Continue scene",
-            "handle": "continue"
+            "descriptionTooLong": "Description can be at most {max} characters.",
+            "argumentsHintTooLong": "Argument hint can be at most {max} characters.",
+            "failed": "Couldn't save. Try again in a moment."
           },
-          "rewrite-selection": {
-            "label": "Rewrite selection",
-            "handle": "rewrite"
-          },
-          "add-dialogue": {
-            "label": "Add a dialogue round",
-            "handle": "dialogue"
-          },
-          "check-format": {
-            "label": "Check format",
-            "handle": "format"
-          }
+          "descriptionLabel": "One-line description (optional)",
+          "descriptionPlaceholder": "e.g. Make selected dialogue more restrained and less explained",
+          "argumentsHintLabel": "Argument hint (optional)",
+          "argumentsHintPlaceholder": "e.g. more restrained, more colloquial, fewer adjectives",
+          "argumentsHintInline": "Arguments: {hint}",
+          "variablesHint": "The body can use $ARGUMENTS (all arguments), $1…$9 (whitespace-split positionals), {{selection}} (selected block text), {{scene_title}} and {{scene_location}}.",
+          "invocationLabel": "Who can invoke it",
+          "invocationUser": "Author / menu only",
+          "invocationModel": "Model on demand only",
+          "invocationBoth": "Author and model",
+          "exposedLabel": "Expose to model (AI exposed)",
+          "exposedBadge": "AI ready",
+          "disabledBadge": "Disabled",
+          "exposedHint": "When on, this skill appears in the model catalog and the model can load its body with invoke_skill when needed.",
+          "exposedUserHint": "Author-only skills stay out of the model catalog and are never loaded by the model.",
+          "exposedModelHint": "Model-only skills must be exposed: the catalog lists only handle, name and description, and the body loads on demand.",
+          "coreLocked": "Core skills ship with the app, so their body and name can't be edited; adjust invocation, argument hint and AI exposure here."
         },
         "interrupted": "Generation was interrupted. Kept {count} characters.",
         "errorBusy": "The previous reply is still generating. Wait or stop it first.",
-        "errorSessionMissing": "This conversation no longer exists. Refresh the history."
+        "errorSessionMissing": "This conversation no longer exists. Refresh the history.",
+        "calledSkillsLabel": "Skills used",
+        "errorSkillTooLong": "This skill expanded beyond the limit — trim its body or arguments and try again.",
+        "errorSkillMissing": "That skill no longer exists or can't be called. Check Skills and try again.",
+        "skillsLoadFailed": "Couldn't load the skill list. Try again later."
       }
     }
   }

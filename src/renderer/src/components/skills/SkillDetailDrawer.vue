@@ -100,6 +100,18 @@ const pills = computed<Pill[]>(() => {
         tone: 'accent',
       })
     }
+    if (skill.aiExposed) {
+      items.push({
+        text: t('app.skills.detail.aiExposed'),
+        tone: 'accent',
+      })
+    }
+    if (skill.aiPinned) {
+      items.push({
+        text: t('app.skills.detail.aiPinned'),
+        tone: 'accent',
+      })
+    }
     return items
   }
   if (target.type === 'catalog') {
@@ -155,6 +167,14 @@ const infoRows = computed<{ label: string, value: string }[]>(() => {
       {
         label: t('app.skills.detail.category'),
         value: t(`app.skills.categories.${skill.category}`),
+      },
+      {
+        label: t('app.skills.detail.handle'),
+        value: `/${skill.handle}`,
+      },
+      {
+        label: t('app.skills.detail.invocation'),
+        value: t(`app.skills.detail.invocations.${skill.invocation}`),
       },
       {
         label: t('app.skills.detail.hash'),

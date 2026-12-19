@@ -8,6 +8,7 @@
 
 import type {
   AiLegacyConversationInput,
+  ScriptAiCalledSkill,
   ScriptAiContextDto,
   ScriptAiConversationDto,
   ScriptAiEditStatus,
@@ -18,7 +19,7 @@ import type {
   ScriptAiProposalStatus,
   ScriptAiRef,
   ScriptAiRunStatus,
-  ScriptAiSkillSnapshot,
+  ScriptAiSkillUse,
   ScriptAiUsageDto,
   ScriptBlock,
   ScriptSceneHeadingParts,
@@ -77,7 +78,7 @@ export interface InsertMessageInput {
   replyToId?: string | null
   errorName?: string | null
   context?: ScriptAiContextDto
-  skills?: ScriptAiSkillSnapshot[]
+  skills?: ScriptAiSkillUse[]
   usage?: ScriptAiUsageDto | null
   createdAt?: string
   updatedAt?: string
@@ -128,19 +129,39 @@ function parseContext(raw: string): ScriptAiContextDto | undefined {
     context.refs = refs
   if (typeof parsed.continuedFrom === 'string' && parsed.continuedFrom !== '')
     context.continuedFrom = parsed.continuedFrom
+  if (Array.isArray(parsed.calledSkills)) {
+    const called: ScriptAiCalledSkill[] = []
+    for (const item of parsed.calledSkills) {
+      if (!isRecord(item) || typeof item.handle !== 'string')
+        continue
+      called.push({
+        handle: item.handle,
+        label: typeof item.label === 'string'
+          ? item.label
+          : item.handle,
+      })
+    }
+    if (called.length > 0)
+      context.calledSkills = called
+  }
   return Object.keys(context).length > 0
     ? context
     : undefined
 }
 
-function parseSkills(raw: string): ScriptAiSkillSnapshot[] | undefined {
+function parseSkills(raw: string): ScriptAiSkillUse[] | undefined {
   const parsed = parseJson(raw)
   if (!Array.isArray(parsed))
     return undefined
-  const skills: ScriptAiSkillSnapshot[] = []
+  const skills: ScriptAiSkillUse[] = []
   for (const item of parsed) {
     if (!isRecord(item) || typeof item.id !== 'string')
       continue
+    const expanded = typeof item.expanded === 'string'
+      ? item.expanded
+      : (typeof item.prompt === 'string'
+          ? item.prompt
+          : '')
     skills.push({
       id: item.id,
       label: typeof item.label === 'string'
@@ -149,9 +170,7 @@ function parseSkills(raw: string): ScriptAiSkillSnapshot[] | undefined {
       handle: typeof item.handle === 'string'
         ? item.handle
         : '',
-      prompt: typeof item.prompt === 'string'
-        ? item.prompt
-        : '',
+      expanded,
       ...(typeof item.args === 'string'
         ? { args: item.args }
         : {}),
@@ -269,6 +288,7 @@ export class AiSessionStore {
   private readonly promoteQueuedStmt: ReturnType<DatabaseSync['prepare']>
   private readonly deleteQueuedStmt: ReturnType<DatabaseSync['prepare']>
   private readonly updateRunSeqStmt: ReturnType<DatabaseSync['prepare']>
+  private readonly updateContextStmt: ReturnType<DatabaseSync['prepare']>
 
   constructor(db: DatabaseSync) {
     this.db = db
@@ -301,6 +321,7 @@ export class AiSessionStore {
       WHERE id = ? AND conversation_id = ? AND role = 'user' AND status = 'queued'
     `)
     this.updateRunSeqStmt = db.prepare('UPDATE script_ai_runs SET seq = ? WHERE id = ?')
+    this.updateContextStmt = db.prepare('UPDATE script_ai_messages SET context_json = ? WHERE id = ?')
   }
 
   private conversationRow(id: string): ConversationRow | undefined {
@@ -522,6 +543,10 @@ export class AiSessionStore {
 
   markMessageForContinue(id: string, context: ScriptAiContextDto, now = nowIso()): void {
     this.continueMessageStmt.run(JSON.stringify(context), now, id)
+  }
+
+  updateMessageContext(id: string, context: ScriptAiContextDto): void {
+    this.updateContextStmt.run(JSON.stringify(context), id)
   }
 
   findNextQueued(conversationId: string): ScriptAiMessageDto | null {

@@ -331,7 +331,16 @@
           "builtin": "内置技能",
           "created": "本地创建",
           "imported": "本机导入"
-        }
+        },
+        "handle": "调用名",
+        "invocation": "调用方式",
+        "invocations": {
+          "user": "仅作者",
+          "model": "仅模型",
+          "both": "作者与模型"
+        },
+        "aiExposed": "AI 可用",
+        "aiPinned": "已置顶"
       },
       "confirmRemove": {
         "title": "卸载技能？",

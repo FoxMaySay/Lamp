@@ -8,21 +8,24 @@
  */
 
 import type {
+  AppLocale,
   ProfileGenre,
   ScriptAiEditStatus,
   ScriptAiProposalMode,
   ScriptBlock,
   ScriptKind,
   SkillCategory,
+  SkillInvocation,
   SkillSource,
 } from '@shared/types'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { CORE_SKILL_SEEDS } from '@shared/skills/catalog'
-import { isScriptKind } from '@shared/types'
+import { CORE_SKILL_SEEDS, getDefaultAiSkillSeeds } from '@shared/skills/catalog'
+import { isAppLocale, isScriptKind } from '@shared/types'
 import { nowIso } from '@shared/utils/date'
+import { deriveSkillHandle, uniqueSkillHandle } from '@shared/utils/skill-handle'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
 import { INDEX_SQL, SCHEMA_SQL, SCHEMA_VERSION, V5_ADDED_COLUMNS } from './schema'
@@ -104,6 +107,12 @@ export interface SkillRecord {
   source: SkillSource
   isCore: boolean
   contentHash: string
+  handle: string
+  aiExposed: boolean
+  aiPinned: boolean
+  argumentsHint: string
+  invocation: SkillInvocation
+  scope: string
   createdAt: string
   updatedAt: string
 }
@@ -151,9 +160,85 @@ function createCoreSkillRecords(): SkillRecord[] {
     source: 'builtin' as const,
     isCore: seed.isCore,
     contentHash: sha256Hex(seed.content),
+    handle: seed.catalogId,
+    aiExposed: false,
+    aiPinned: false,
+    argumentsHint: '',
+    invocation: 'both' as const,
+    scope: 'global',
     createdAt: now,
     updatedAt: now,
   }))
+}
+
+function backfillSkillHandles(state: StoreFile): boolean {
+  const usedHandles = new Set(state.skills.filter(skill => skill.handle).map(skill => skill.handle.toLowerCase()))
+  let dirty = false
+  for (const skill of state.skills) {
+    if (skill.handle)
+      continue
+    const fallback = skill.id.startsWith('catalog:')
+      ? skill.id.slice('catalog:'.length)
+      : skill.id
+    skill.handle = uniqueSkillHandle(deriveSkillHandle(skill.name, fallback), usedHandles)
+    dirty = true
+  }
+  return dirty
+}
+
+function createDefaultAiSkillRecords(locale: AppLocale, existing: SkillRecord[], usedHandles: Set<string>): SkillRecord[] {
+  const now = nowIso()
+  const records: SkillRecord[] = []
+  for (const seed of getDefaultAiSkillSeeds(locale)) {
+    if (existing.some(skill => skill.id === seed.id))
+      continue
+    if (existing.some(skill => skill.name.toLowerCase() === seed.name.toLowerCase()))
+      continue
+    if (usedHandles.has(seed.handle.toLowerCase()))
+      continue
+    usedHandles.add(seed.handle.toLowerCase())
+    records.push({
+      id: seed.id,
+      name: seed.name,
+      description: seed.description,
+      category: seed.category,
+      content: seed.content,
+      enabled: true,
+      source: 'created',
+      isCore: false,
+      contentHash: sha256Hex(seed.content),
+      handle: seed.handle,
+      aiExposed: seed.aiExposed,
+      aiPinned: seed.aiPinned,
+      argumentsHint: seed.argumentsHint,
+      invocation: seed.invocation,
+      scope: 'global',
+      createdAt: now,
+      updatedAt: now,
+    })
+  }
+  return records
+}
+
+function seedDefaultAiSkills(state: StoreFile): boolean {
+  if (state.preferences['skills.aiDefaultsSeeded'] === '1')
+    return false
+  const storedLocale = state.preferences['app.locale']
+  const locale = isAppLocale(storedLocale)
+    ? storedLocale
+    : (app.getLocale().toLowerCase().startsWith('zh')
+        ? 'zh'
+        : 'en')
+  const usedHandles = new Set(state.skills.filter(skill => skill.handle).map(skill => skill.handle.toLowerCase()))
+  state.skills.push(...createDefaultAiSkillRecords(locale, state.skills, usedHandles))
+  state.preferences['skills.aiDefaultsSeeded'] = '1'
+  return true
+}
+
+function ensureSkillDefaults(state: StoreFile): boolean {
+  const handlesChanged = backfillSkillHandles(state)
+  const seeded = seedDefaultAiSkills(state)
+  return handlesChanged || seeded
 }
 
 const DB_FILE = 'lamp.db'
@@ -327,11 +412,15 @@ export class LocalStore {
     const db = this.initialize()
     this.db = db
     const state = readGraph(db)
+    let dirty = false
     if (state.skills.length === 0 && state.preferences['store.coreSkillsSeeded'] !== '1') {
       state.skills.push(...createCoreSkillRecords())
       state.preferences['store.coreSkillsSeeded'] = '1'
-      writeGraph(db, state)
+      dirty = true
     }
+    dirty = ensureSkillDefaults(state) || dirty
+    if (dirty)
+      writeGraph(db, state)
     this.state = state
     return state
   }
@@ -540,7 +629,8 @@ function readGraph(db: DatabaseSync): StoreFile {
   }
 
   const skills: SkillRecord[] = db.prepare(`
-    SELECT id, name, description, category, content, enabled, source, is_core, content_hash, created_at, updated_at
+    SELECT id, name, description, category, content, enabled, source, is_core, content_hash,
+      handle, ai_exposed, ai_pinned, arguments_hint, invocation, scope, created_at, updated_at
     FROM skills
     ORDER BY is_core DESC, created_at ASC, id ASC
   `).all().map(row => ({
@@ -553,6 +643,20 @@ function readGraph(db: DatabaseSync): StoreFile {
     source: text(row, 'source') as SkillSource,
     isCore: integer(row, 'is_core') === 1,
     contentHash: text(row, 'content_hash'),
+    handle: typeof row.handle === 'string'
+      ? row.handle
+      : '',
+    aiExposed: integer(row, 'ai_exposed') === 1,
+    aiPinned: integer(row, 'ai_pinned') === 1,
+    argumentsHint: typeof row.arguments_hint === 'string'
+      ? row.arguments_hint
+      : '',
+    invocation: (typeof row.invocation === 'string' && (row.invocation === 'user' || row.invocation === 'model' || row.invocation === 'both'))
+      ? row.invocation
+      : 'both',
+    scope: typeof row.scope === 'string' && row.scope !== ''
+      ? row.scope
+      : 'global',
     createdAt: text(row, 'created_at'),
     updatedAt: text(row, 'updated_at'),
   }))
@@ -752,9 +856,10 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
     `)
     const insertSkill = db.prepare(`
       INSERT INTO skills (
-        id, name, description, category, content, enabled, source, is_core, content_hash, created_at, updated_at
+        id, name, description, category, content, enabled, source, is_core, content_hash,
+        handle, ai_exposed, ai_pinned, arguments_hint, invocation, scope, created_at, updated_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     for (const [key, value] of Object.entries(state.preferences)) {
       insertPreference.run(key, value)
@@ -779,6 +884,12 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         skill.source,
         skill.isCore ? 1 : 0,
         skill.contentHash,
+        skill.handle,
+        skill.aiExposed ? 1 : 0,
+        skill.aiPinned ? 1 : 0,
+        skill.argumentsHint,
+        skill.invocation,
+        skill.scope,
         skill.createdAt,
         skill.updatedAt,
       )

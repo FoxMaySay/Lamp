@@ -34,6 +34,7 @@ export type ApiErrorName
     | 'INVALID_AI_INPUT'
     | 'AI_INPUT_TOO_LONG'
     | 'AI_OUTPUT_INVALID'
+    | 'AI_SKILL_EXPANDED_TOO_LONG'
     | 'AI_RATE_LIMITED'
     | 'AI_TIMEOUT'
     | 'AI_UPSTREAM_ERROR'

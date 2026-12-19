@@ -10,6 +10,7 @@
 
 import type { AiSkill } from '@renderer/composables/useScriptAiSkills'
 import type { ScriptAiBridge } from '@renderer/types/script-ai'
+import type { AiChatSkillRef } from '@shared/types'
 import AiComposer from '@renderer/components/ai/AiComposer.vue'
 import AiConversationDialog from '@renderer/components/ai/AiConversationDialog.vue'
 import AiMessageBubble from '@renderer/components/ai/AiMessageBubble.vue'
@@ -19,7 +20,7 @@ import { useScriptAiChat } from '@renderer/composables/useScriptAiChat'
 import { useScriptAiSkills } from '@renderer/composables/useScriptAiSkills'
 import { useToast } from '@renderer/composables/useToast'
 import { History, Plus, Sparkles, WandSparkles } from 'lucide-vue-next'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
@@ -27,9 +28,18 @@ const props = defineProps<{
   bridge: ScriptAiBridge
 }>()
 
-const { pinnedSkills } = useScriptAiSkills()
+const { pinnedSkills, refresh: refreshSkills } = useScriptAiSkills()
 const { t } = useI18n()
 const toast = useToast()
+
+onMounted(() => {
+  void refreshSkills().catch(() => {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.skillsLoadFailed'),
+    })
+  })
+})
 
 const {
   conversations,
@@ -110,7 +120,7 @@ watch(() => activeConversation.value?.id, async () => {
   scrollToLatest()
 })
 
-async function handleSend(payload: { text: string, skills: AiSkill[] }): Promise<void> {
+async function handleSend(payload: { text: string, skills: AiChatSkillRef[] }): Promise<void> {
   const result = await send(payload)
   if (result.ok) {
     composer.value?.clear()
@@ -135,6 +145,20 @@ async function handleSend(payload: { text: string, skills: AiSkill[] }): Promise
     toast.show({
       tone: 'error',
       title: t('script.editor.ai.errorBusy'),
+    })
+    return
+  }
+  if (result.reason === 'skill-too-long') {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.errorSkillTooLong'),
+    })
+    return
+  }
+  if (result.reason === 'skill-missing') {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.errorSkillMissing'),
     })
     return
   }

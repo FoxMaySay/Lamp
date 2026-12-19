@@ -11,6 +11,7 @@
 
 import type { AiSkill } from '@renderer/composables/useScriptAiSkills'
 import type { ScriptAiQueuedMessage } from '@renderer/types/script-ai'
+import type { AiChatSkillRef } from '@shared/types'
 import { useScriptAiSkills } from '@renderer/composables/useScriptAiSkills'
 import { ArrowUp, Square, WandSparkles, X } from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -25,13 +26,13 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  send: [payload: { text: string, skills: AiSkill[] }]
+  send: [payload: { text: string, skills: AiChatSkillRef[] }]
   stop: []
   removeQueued: [id: string]
   sendQueued: []
 }>()
 
-const { skills } = useScriptAiSkills()
+const { skills, userSkills } = useScriptAiSkills()
 const { t } = useI18n()
 
 const field = ref<HTMLDivElement | null>(null)
@@ -70,9 +71,11 @@ const hintText = computed(() => props.streaming
 const slashMatches = computed<AiSkill[]>(() => {
   const query = slashQuery.value.trim().toLowerCase()
   if (!query)
-    return skills.value
-  return skills.value.filter(skill =>
-    skill.handle.toLowerCase().includes(query) || skill.label.toLowerCase().includes(query),
+    return userSkills.value
+  return userSkills.value.filter(skill =>
+    skill.handle.toLowerCase().includes(query)
+    || skill.label.toLowerCase().includes(query)
+    || skill.description.toLowerCase().includes(query),
   )
 })
 
@@ -89,22 +92,66 @@ function readText(node: Node): string {
     : inner
 }
 
-function readDraft(): { text: string, skills: AiSkill[] } {
+type DraftSegment = { kind: 'text', text: string } | { kind: 'skill', skill: AiSkill }
+
+function readDraft(): { text: string, skills: AiChatSkillRef[] } {
   const root = field.value
   if (!root)
     return { text: '', skills: [] }
 
-  const picked: AiSkill[] = []
-  let text = ''
+  const segments: DraftSegment[] = []
+  let buffer = ''
+  const flush = (): void => {
+    if (buffer !== '') {
+      segments.push({ kind: 'text', text: buffer })
+      buffer = ''
+    }
+  }
   root.childNodes.forEach((node) => {
     const skill = node instanceof HTMLElement
       ? skillById.value.get(node.dataset.skillId ?? '')
       : undefined
-    if (skill)
-      picked.push(skill)
-    else
-      text += readText(node)
+    if (skill) {
+      flush()
+      segments.push({ kind: 'skill', skill })
+    }
+    else {
+      buffer += readText(node)
+    }
   })
+  flush()
+
+  const picked: AiChatSkillRef[] = []
+  let text = ''
+  let seenSkill = false
+  let currentSkill: AiSkill | null = null
+  let argsBuffer = ''
+  const commitSkill = (): void => {
+    if (!currentSkill)
+      return
+    const args = argsBuffer.trim()
+    picked.push({
+      id: currentSkill.id,
+      ...(args !== ''
+        ? { args }
+        : {}),
+    })
+    currentSkill = null
+    argsBuffer = ''
+  }
+  for (const segment of segments) {
+    if (segment.kind === 'skill') {
+      commitSkill()
+      currentSkill = segment.skill
+      seenSkill = true
+      continue
+    }
+    if (!seenSkill)
+      text += segment.text
+    else
+      argsBuffer += segment.text
+  }
+  commitSkill()
 
   return {
     text: text.trim(),
@@ -169,7 +216,11 @@ function createChip(skill: AiSkill): HTMLSpanElement {
   chip.contentEditable = 'false'
   chip.dataset.skillId = skill.id
   chip.textContent = `/${skill.handle}`
-  chip.title = `${skill.label}\n${skill.prompt}`
+  chip.title = [
+    skill.label,
+    skill.argumentsHint,
+    skill.prompt.slice(0, 240),
+  ].filter(Boolean).join('\n')
   return chip
 }
 
@@ -492,7 +543,7 @@ defineExpose({
                   <span
                     class="mt-0.5 block truncate text-[12px] leading-relaxed"
                     :class="index === slashIndex ? 'text-ink-soft' : 'text-muted'"
-                  >{{ skill.prompt }}</span>
+                  >{{ skill.argumentsHint || skill.description || skill.prompt }}</span>
                 </span>
               </button>
             </li>

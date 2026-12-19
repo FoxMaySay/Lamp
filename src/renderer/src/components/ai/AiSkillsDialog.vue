@@ -1,20 +1,25 @@
 <script setup lang="ts">
 /**
- * Skill management dialog: a list view (pin, search, create / edit / delete) and a form view shared
- * by create and edit.
+ * AI skill management dialog: lists the unified local skill library with AI fields (handle, pin,
+ * invocation, model exposure) and edits them through the skills IPC surface.
  *
- * Pinning is separate from CRUD, the panel only shows pinned entries, and deletion asks in place.
- * Data lives in local storage (see useScriptAiSkills); validation failures are shown in place.
+ * Up to four skills can be pinned as quick slots in the panel; the library itself has no small
+ * count cap. Validation failures are shown in place, and server failures surface inside the form.
  */
 
-import type { AiSkill, SkillValidationCode } from '@renderer/composables/useScriptAiSkills'
+import type { AiSkill, AiSkillDraft, SkillValidationCode } from '@renderer/composables/useScriptAiSkills'
+import type { SkillInvocation } from '@shared/types'
 import Button from '@renderer/components/ui/Button.vue'
 import Input from '@renderer/components/ui/Input.vue'
 import Modal from '@renderer/components/ui/Modal.vue'
+import Select from '@renderer/components/ui/Select.vue'
+import Switch from '@renderer/components/ui/Switch.vue'
 import Textarea from '@renderer/components/ui/Textarea.vue'
 import {
   isSkillHandleTaken,
   MAX_PINNED_SKILLS,
+  MAX_SKILL_ARGUMENTS_HINT,
+  MAX_SKILL_DESCRIPTION,
   MAX_SKILL_HANDLE,
   MAX_SKILL_LABEL,
   MAX_SKILL_PROMPT,
@@ -33,6 +38,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 const {
   skills,
   pinnedCount,
+  refresh,
   togglePin,
   addSkill,
   updateSkill,
@@ -46,31 +52,84 @@ const mode = ref<'list' | 'form'>('list')
 const editingId = ref('')
 const confirmingId = ref('')
 const expandedId = ref('')
+const saving = ref(false)
 
 const keyword = ref('')
 const label = ref('')
 const handle = ref('')
+const description = ref('')
 const body = ref('')
+const argumentsHint = ref('')
+const invocation = ref<SkillInvocation>('both')
+const exposed = ref(true)
 const errorCode = ref<SkillValidationCode | ''>('')
 const errorMax = ref<number | undefined>(undefined)
 const nameInput = ref<{ focus: () => void } | null>(null)
 
 const isEditing = computed(() => editingId.value !== '')
 
+const isEditingCore = computed(() =>
+  isEditing.value && skills.value.find(skill => skill.id === editingId.value)?.isCore === true,
+)
+
 const formattedHandle = computed(() => normalizeSkillHandle(handle.value))
 
 const handleTaken = computed(() => isSkillHandleTaken(skills.value, handle.value, editingId.value))
 
 const canSave = computed(() =>
-  label.value.trim() !== '' && formattedHandle.value !== '' && body.value.trim() !== '' && !handleTaken.value,
+  label.value.trim() !== ''
+  && formattedHandle.value !== ''
+  && body.value.trim() !== ''
+  && description.value.trim().length <= MAX_SKILL_DESCRIPTION
+  && argumentsHint.value.trim().length <= MAX_SKILL_ARGUMENTS_HINT
+  && !handleTaken.value,
 )
+
 const showSearch = computed(() => skills.value.length > 6)
 
 const filteredSkills = computed(() => {
-  const query = keyword.value.trim()
+  const query = keyword.value.trim().toLowerCase()
   if (!query)
     return skills.value
-  return skills.value.filter(skill => skill.label.includes(query) || skill.prompt.includes(query))
+  return skills.value.filter(skill =>
+    skill.label.toLowerCase().includes(query)
+    || skill.handle.toLowerCase().includes(query)
+    || skill.description.toLowerCase().includes(query)
+    || skill.prompt.toLowerCase().includes(query),
+  )
+})
+
+const invocationOptions = computed(() => [
+  {
+    value: 'user',
+    label: t('script.editor.ai.skillsDialog.invocationUser'),
+  },
+  {
+    value: 'model',
+    label: t('script.editor.ai.skillsDialog.invocationModel'),
+  },
+  {
+    value: 'both',
+    label: t('script.editor.ai.skillsDialog.invocationBoth'),
+  },
+])
+
+const invocationModel = computed({
+  get: () => invocation.value as string,
+  set: (value: string | undefined) => {
+    if (value === 'user' || value === 'model' || value === 'both')
+      invocation.value = value
+  },
+})
+
+const exposedDisabled = computed(() => invocation.value !== 'both')
+
+const exposedHint = computed(() => {
+  if (invocation.value === 'user')
+    return t('script.editor.ai.skillsDialog.exposedUserHint')
+  if (invocation.value === 'model')
+    return t('script.editor.ai.skillsDialog.exposedModelHint')
+  return t('script.editor.ai.skillsDialog.exposedHint')
 })
 
 const title = computed(() => {
@@ -84,6 +143,14 @@ const title = computed(() => {
 const errorText = computed(() => errorCode.value === ''
   ? ''
   : t(`script.editor.ai.skillsDialog.validation.${errorCode.value}`, { max: errorMax.value ?? 0 }))
+
+function invocationLabel(value: SkillInvocation): string {
+  if (value === 'user')
+    return t('script.editor.ai.skillsDialog.invocationUser')
+  if (value === 'model')
+    return t('script.editor.ai.skillsDialog.invocationModel')
+  return t('script.editor.ai.skillsDialog.invocationBoth')
+}
 
 function showFailure(code: SkillValidationCode, max?: number): void {
   errorCode.value = code
@@ -106,7 +173,11 @@ async function startCreate(): Promise<void> {
   editingId.value = ''
   label.value = ''
   handle.value = ''
+  description.value = ''
   body.value = ''
+  argumentsHint.value = ''
+  invocation.value = 'both'
+  exposed.value = true
   errorCode.value = ''
   await nextTick()
   nameInput.value?.focus()
@@ -117,7 +188,11 @@ async function startEdit(skill: AiSkill): Promise<void> {
   editingId.value = skill.id
   label.value = skill.label
   handle.value = skill.handle
+  description.value = skill.description
   body.value = skill.prompt
+  argumentsHint.value = skill.argumentsHint
+  invocation.value = skill.invocation
+  exposed.value = skill.exposed
   errorCode.value = ''
   await nextTick()
   nameInput.value?.focus()
@@ -127,37 +202,50 @@ function formatHandle(): void {
   handle.value = normalizeSkillHandle(handle.value)
 }
 
-function save(): void {
-  if (isEditing.value) {
-    const result = updateSkill(editingId.value, handle.value, label.value, body.value)
+async function save(): Promise<void> {
+  if (saving.value)
+    return
+  const draft: AiSkillDraft = {
+    label: label.value,
+    handle: handle.value,
+    description: description.value,
+    prompt: body.value,
+    argumentsHint: argumentsHint.value,
+    invocation: invocation.value,
+    exposed: exposed.value,
+  }
+  const editing = isEditing.value
+  saving.value = true
+  try {
+    const result = editing
+      ? await updateSkill(editingId.value, draft)
+      : await addSkill(draft)
     if (!result.ok) {
       showFailure(result.code, result.max)
       return
     }
     backToList()
+    if (editing) {
+      toast.show({
+        tone: 'success',
+        title: t('script.editor.ai.skillsDialog.updated'),
+      })
+      return
+    }
     toast.show({
       tone: 'success',
-      title: t('script.editor.ai.skillsDialog.updated'),
+      title: result.pinned === false
+        ? t('script.editor.ai.skillsDialog.addedUnpinned')
+        : t('script.editor.ai.skillsDialog.addedPinned'),
     })
-    return
   }
-
-  const result = addSkill(handle.value, label.value, body.value)
-  if (!result.ok) {
-    showFailure(result.code, result.max)
-    return
+  finally {
+    saving.value = false
   }
-  backToList()
-  toast.show({
-    tone: 'success',
-    title: result.pinned === false
-      ? t('script.editor.ai.skillsDialog.addedUnpinned')
-      : t('script.editor.ai.skillsDialog.addedPinned'),
-  })
 }
 
-function handlePin(id: string): void {
-  const result = togglePin(id)
+async function handlePin(id: string): Promise<void> {
+  const result = await togglePin(id)
   if (!result.ok) {
     toast.show({
       tone: 'error',
@@ -166,17 +254,35 @@ function handlePin(id: string): void {
   }
 }
 
-function confirmRemove(id: string): void {
-  removeSkill(id)
+async function confirmRemove(id: string): Promise<void> {
+  const removed = await removeSkill(id)
   confirmingId.value = ''
-  toast.show({
-    tone: 'success',
-    title: t('script.editor.ai.skillsDialog.deleted'),
-  })
+  toast.show(removed
+    ? {
+        tone: 'success',
+        title: t('script.editor.ai.skillsDialog.deleted'),
+      }
+    : {
+        tone: 'error',
+        title: translateFailure('failed'),
+      })
 }
 
-watch([label, handle, body], () => {
+watch([
+  label,
+  handle,
+  description,
+  body,
+  argumentsHint,
+], () => {
   errorCode.value = ''
+})
+
+watch(invocation, (value) => {
+  if (value === 'user')
+    exposed.value = false
+  else if (value === 'model')
+    exposed.value = true
 })
 
 watch(() => props.open, (open) => {
@@ -185,6 +291,12 @@ watch(() => props.open, (open) => {
   backToList()
   keyword.value = ''
   expandedId.value = ''
+  void refresh().catch(() => {
+    toast.show({
+      tone: 'error',
+      title: t('script.editor.ai.skillsLoadFailed'),
+    })
+  })
 })
 </script>
 
@@ -235,14 +347,34 @@ watch(() => props.open, (open) => {
                 {{ skill.label }}
                 <span class="ml-1.5 text-[12px] font-normal text-muted">/{{ skill.handle }}</span>
               </p>
+              <div class="mt-1 flex flex-wrap items-center gap-1">
+                <span class="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[10.5px] leading-4 text-muted">
+                  {{ invocationLabel(skill.invocation) }}
+                </span>
+                <span
+                  v-if="skill.invocation !== 'user' && skill.exposed"
+                  class="rounded-md border border-accent/30 bg-accent-soft px-1.5 py-0.5 text-[10.5px] leading-4 text-accent-soft-foreground"
+                >
+                  {{ $t('script.editor.ai.skillsDialog.exposedBadge') }}
+                </span>
+                <span
+                  v-if="!skill.enabled"
+                  class="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[10.5px] leading-4 text-muted"
+                >
+                  {{ $t('script.editor.ai.skillsDialog.disabledBadge') }}
+                </span>
+              </div>
               <button
                 type="button"
-                class="mt-0.5 block w-full cursor-pointer text-left text-[13px] leading-relaxed text-ink-soft transition-colors hover:text-ink"
+                class="mt-1 block w-full cursor-pointer text-left text-[13px] leading-relaxed text-ink-soft transition-colors hover:text-ink"
                 :aria-expanded="expandedId === skill.id"
                 @click="expandedId = expandedId === skill.id ? '' : skill.id"
               >
-                <span :class="expandedId === skill.id ? 'block' : 'line-clamp-2'">{{ skill.prompt }}</span>
+                <span :class="expandedId === skill.id ? 'block whitespace-pre-wrap' : 'line-clamp-2'">{{ skill.prompt }}</span>
               </button>
+              <p v-if="skill.argumentsHint" class="mt-1 truncate text-[12px] text-muted">
+                {{ $t('script.editor.ai.skillsDialog.argumentsHintInline', { hint: skill.argumentsHint }) }}
+              </p>
             </div>
 
             <div class="flex shrink-0 items-center gap-1">
@@ -273,6 +405,7 @@ watch(() => props.open, (open) => {
                   <Pencil class="size-3.5" :stroke-width="1.8" aria-hidden="true" />
                 </button>
                 <button
+                  v-if="!skill.isCore"
                   type="button"
                   class="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-danger"
                   :aria-label="$t('script.editor.ai.skillsDialog.deleteAriaLabel', { name: skill.label })"
@@ -301,6 +434,9 @@ watch(() => props.open, (open) => {
     </div>
 
     <form v-else @submit.prevent="save">
+      <p v-if="isEditingCore" class="mb-4 rounded-lg border border-line bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-muted">
+        {{ $t('script.editor.ai.skillsDialog.coreLocked') }}
+      </p>
       <label class="block text-[12.5px] font-medium text-ink-soft" for="script-ai-skill-name">
         {{ $t('script.editor.ai.skillsDialog.nameLabel') }}
       </label>
@@ -311,6 +447,7 @@ watch(() => props.open, (open) => {
         class="mt-2"
         :placeholder="$t('script.editor.ai.skillsDialog.namePlaceholder')"
         :maxlength="MAX_SKILL_LABEL"
+        :disabled="isEditingCore"
       />
 
       <label class="mt-4 block text-[12.5px] font-medium text-ink-soft" for="script-ai-skill-handle">
@@ -325,6 +462,7 @@ watch(() => props.open, (open) => {
           :placeholder="$t('script.editor.ai.skillsDialog.handlePlaceholder')"
           :maxlength="MAX_SKILL_HANDLE"
           :invalid="handleTaken"
+          :disabled="isEditingCore"
           @blur="formatHandle"
         />
       </div>
@@ -337,6 +475,18 @@ watch(() => props.open, (open) => {
         </template>
       </p>
 
+      <label class="mt-4 block text-[12.5px] font-medium text-ink-soft" for="script-ai-skill-description">
+        {{ $t('script.editor.ai.skillsDialog.descriptionLabel') }}
+      </label>
+      <Input
+        id="script-ai-skill-description"
+        v-model="description"
+        class="mt-2"
+        :placeholder="$t('script.editor.ai.skillsDialog.descriptionPlaceholder')"
+        :maxlength="MAX_SKILL_DESCRIPTION"
+        :disabled="isEditingCore"
+      />
+
       <label class="mt-4 block text-[12.5px] font-medium text-ink-soft" for="script-ai-skill-prompt">
         {{ $t('script.editor.ai.skillsDialog.instructionLabel') }}
       </label>
@@ -344,10 +494,55 @@ watch(() => props.open, (open) => {
         id="script-ai-skill-prompt"
         v-model="body"
         class="mt-2"
-        :rows="4"
+        :rows="6"
         :maxlength="MAX_SKILL_PROMPT"
         :placeholder="$t('script.editor.ai.skillsDialog.instructionPlaceholder')"
+        :disabled="isEditingCore"
       />
+      <p class="mt-1.5 text-[12px] leading-relaxed text-muted">
+        {{ $t('script.editor.ai.skillsDialog.variablesHint') }}
+      </p>
+
+      <label class="mt-4 block text-[12.5px] font-medium text-ink-soft" for="script-ai-skill-args-hint">
+        {{ $t('script.editor.ai.skillsDialog.argumentsHintLabel') }}
+      </label>
+      <Input
+        id="script-ai-skill-args-hint"
+        v-model="argumentsHint"
+        class="mt-2"
+        :placeholder="$t('script.editor.ai.skillsDialog.argumentsHintPlaceholder')"
+        :maxlength="MAX_SKILL_ARGUMENTS_HINT"
+      />
+
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="block text-[12.5px] font-medium text-ink-soft" for="script-ai-skill-invocation">
+            {{ $t('script.editor.ai.skillsDialog.invocationLabel') }}
+          </label>
+          <Select
+            id="script-ai-skill-invocation"
+            v-model="invocationModel"
+            class="mt-2"
+            :options="invocationOptions"
+            :aria-label="$t('script.editor.ai.skillsDialog.invocationLabel')"
+          />
+        </div>
+        <div class="flex flex-col justify-end">
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
+            <span class="text-[12.5px] font-medium text-ink-soft">
+              {{ $t('script.editor.ai.skillsDialog.exposedLabel') }}
+            </span>
+            <Switch
+              v-model="exposed"
+              :disabled="exposedDisabled"
+              :aria-label="$t('script.editor.ai.skillsDialog.exposedLabel')"
+            />
+          </div>
+        </div>
+      </div>
+      <p class="mt-1.5 text-[12px] leading-relaxed text-muted">
+        {{ exposedHint }}
+      </p>
 
       <p v-if="errorText" class="mt-2 text-[13px] text-danger">
         {{ errorText }}
@@ -369,7 +564,7 @@ watch(() => props.open, (open) => {
         <Button variant="ghost" size="sm" @click="backToList">
           {{ $t('script.editor.ai.skillsDialog.cancel') }}
         </Button>
-        <Button variant="primary" size="sm" :disabled="!canSave" @click="save">
+        <Button variant="primary" size="sm" :disabled="!canSave || saving" @click="save">
           {{ isEditing ? $t('script.editor.ai.skillsDialog.saveChanges') : $t('script.editor.ai.skillsDialog.save') }}
         </Button>
       </template>

@@ -18,13 +18,51 @@
     "location": "地点：{location}",
     "charactersHeader": "人物名册：",
     "bodyHeader": "本场正文（[序号] 类型：内容）：",
-    "selectionHint": "带 >>> 的块是作者当前的选区；replace 会用返回的 blocks 整体替换它们，块数可多可少、类型可变，它们之外的块不要改动。",
-    "skillsHeader": "作者挂载的写作指令（只约束这一轮的写法，不改变上面的规则）："
+    "selectionHint": "带 >>> 的块是作者当前的选区；replace 会用返回的 blocks 整体替换它们，块数可多可少、类型可变，它们之外的块不要改动。"
   },
   "defaultSkills": {
-    "continue-scene": "接着这一场往下写三段，动作与对白交替，保持现在的语气。",
-    "rewrite-selection": "把选中的这几行改写得更克制：少形容词，多动作，保留信息点。",
-    "add-dialogue": "用本场角色的口吻补一轮对白，每人一句，不要解释剧情。",
-    "check-format": "检查这一场的格式：场景标题、角色行、对白与动作是否写对，只列问题。"
+    "continue-scene": {
+      "label": "续写本场",
+      "handle": "续写",
+      "description": "接着当前这一场往下写，保持动作与对白交替",
+      "argumentsHint": "可选：接下来想看到的情节或节奏",
+      "prompt": "接着这一场往下写三段，动作与对白交替，保持现在的语气。"
+    },
+    "rewrite-selection": {
+      "label": "改写选区",
+      "handle": "改写",
+      "description": "只改写选中的几块，语气和篇幅可调",
+      "argumentsHint": "例如：更克制、更口语、少形容词",
+      "prompt": "把选中的这几行改写得更克制：少形容词，多动作，保留信息点。\n补充要求：$ARGUMENTS\n\n选中的原文：\n{{selection}}"
+    },
+    "add-dialogue": {
+      "label": "补一轮对白",
+      "handle": "对白",
+      "description": "用本场人物口吻补一轮来回对白",
+      "argumentsHint": "可选：谁和谁、想谈什么",
+      "prompt": "用本场角色的口吻补一轮对白，每人一句，不要解释剧情。"
+    },
+    "check-format": {
+      "label": "检查格式",
+      "handle": "格式",
+      "description": "检查场景标题、角色行、对白与动作格式",
+      "argumentsHint": "可选：特别想检查的格式问题",
+      "prompt": "检查这一场的格式：场景标题、角色行、对白与动作是否写对，只列问题。"
+    }
+  },
+  "skillCatalog": {
+    "header": "可用技能目录（需要某条技能的完整做法时，调用 {tool} 加载它的正文）：",
+    "line": "- {handle} — {name}：{description}"
+  },
+  "invokeSkill": {
+    "description": "按调用名加载一条作者本地技能库里的完整写作方法。目录里列出的技能才可加载；每条技能一轮只需调用一次。",
+    "handle": "技能调用名，取自上下文里的技能目录",
+    "invalid": "调用参数无效：需要传入技能调用名 handle。",
+    "notFound": "没有找到可用的技能「{handle}」：它不存在、已停用或未向模型开放。",
+    "alreadyLoaded": "本次对话已经加载过技能「{handle}」，请直接使用之前返回的内容，不要重复调用。",
+    "budgetExceeded": "本轮技能正文注入已达上限，无法继续加载「{handle}」；请基于已有内容和技能目录完成回复。",
+    "truncated": "[… 技能正文过长，已按上限截断 …]",
+    "stepLimitNote": "（本轮工具调用次数已达上限，先停在这里；需要继续可以再发一条消息。）",
+    "unknownTool": "未知工具：{name}。本轮可用的工具只有 {tools}。"
   }
 }

@@ -30,6 +30,7 @@ import type {
   ScriptUpdateInput,
   SkillCreateInput,
   SkillImportInput,
+  SkillUpdateInput,
 } from '@shared/types'
 import type { BrowserWindow } from 'electron'
 import type { LocalStore } from './data/store'
@@ -46,6 +47,7 @@ import {
   parseAiChatRetryInput,
   parseAiChatSendInput,
   parseAiChatStopInput,
+  parseAiLegacySkillImportInput,
   parseConversationTitle,
   parseLegacyImportInput,
 } from './services/ai-input'
@@ -72,10 +74,12 @@ import {
 import {
   createSkill,
   getSkillsOverview,
+  importLegacyAiSkills,
   importSkill,
   installCatalogSkill,
   removeSkill,
   setSkillEnabled,
+  updateSkill,
 } from './services/skills'
 import { compactStorage, getStorageOverview } from './services/storage'
 import {
@@ -196,7 +200,11 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
   handle('skills:set-enabled', (skillId, enabled) => setSkillEnabled(store, String(skillId), enabled === true))
   handle('skills:install-catalog', catalogId => installCatalogSkill(store, String(catalogId)))
   handle('skills:create', input => createSkill(store, asInput<SkillCreateInput>(input)))
+  handle('skills:update', (skillId, input) =>
+    updateSkill(store, requiredId(skillId, 'skillId'), asInput<SkillUpdateInput>(input)))
   handle('skills:import', input => importSkill(store, asInput<SkillImportInput>(input)))
+  handle('skills:import-ai-legacy', payload =>
+    importLegacyAiSkills(store, parseAiLegacySkillImportInput(payload).skills))
   handle('skills:remove', skillId => removeSkill(store, String(skillId)))
 
   handle('ai-config:get', () => getAiConfig(store))
