@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Inline script name editor at the top of the workbench sidebar.
+ * Inline script name editor at the top of the project home page.
  *
  * Enter or blur saves through the same shared name rule as the workspace dialogs; Escape restores
  * the stored name. Failures stay inline so the user can correct the name without reopening.
@@ -12,7 +12,7 @@ import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { ApiError, call } from '@renderer/lib/api'
 import { SCRIPT_NAME_MAX_LENGTH } from '@shared/types'
 import { checkScriptName } from '@shared/utils/script-name'
-import { Pencil } from 'lucide-vue-next'
+import { FileText, Pencil } from 'lucide-vue-next'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -141,18 +141,24 @@ function onBlur(): void {
   <div class="min-w-0">
     <template v-if="editing">
       <div class="space-y-1">
-        <Input
-          ref="input"
-          v-model="draft"
-          :maxlength="SCRIPT_NAME_MAX_LENGTH"
-          :disabled="saving"
-          :invalid="Boolean(displayError)"
-          :aria-label="t('script.shell.nameEditor.inputAriaLabel')"
-          class="h-8 rounded-lg px-2.5 text-[13px]"
-          @keydown.enter.prevent="submit"
-          @keydown.esc.prevent="cancel"
-          @blur="onBlur"
-        />
+        <div class="flex items-center gap-2">
+          <FileText class="size-4 shrink-0 text-muted" :stroke-width="1.8" />
+          <span class="shrink-0 text-[14px] text-muted">
+            {{ t('script.shell.nameEditor.label') }}
+          </span>
+          <Input
+            ref="input"
+            v-model="draft"
+            :maxlength="SCRIPT_NAME_MAX_LENGTH"
+            :disabled="saving"
+            :invalid="Boolean(displayError)"
+            :aria-label="t('script.shell.nameEditor.inputAriaLabel')"
+            class="h-10 min-w-0 flex-1 rounded-lg px-3 text-[18px] font-semibold"
+            @keydown.enter.prevent="submit"
+            @keydown.esc.prevent="cancel"
+            @blur="onBlur"
+          />
+        </div>
         <p class="px-1 font-mono text-[10.5px] text-muted">
           {{ hint }}
         </p>
@@ -165,15 +171,19 @@ function onBlur(): void {
     <button
       v-else
       type="button"
-      class="group flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-fill"
+      class="group flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-fill"
       :title="t('script.shell.nameEditor.buttonTitle')"
       :aria-label="t('script.shell.nameEditor.buttonAriaLabel')"
       @click="startEdit"
     >
-      <span class="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">
+      <FileText class="size-4 shrink-0 text-muted" :stroke-width="1.8" />
+      <span class="shrink-0 text-[14px] text-muted">
+        {{ t('script.shell.nameEditor.label') }}
+      </span>
+      <span class="min-w-0 flex-1 truncate text-[20px] font-semibold text-ink">
         {{ detail?.name }}
       </span>
-      <Pencil class="size-3.5 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100" :stroke-width="1.8" />
+      <Pencil class="size-4 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100" :stroke-width="1.8" />
     </button>
   </div>
 </template>

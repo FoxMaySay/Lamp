@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * Left column of the screenplay workbench: back link, inline script name, page navigation and the
- * scene board.
+ * Left column of the screenplay workbench: back link, page navigation and the scene board.
  */
 
 import type { Component } from 'vue'
@@ -11,7 +10,6 @@ import { ArrowLeft, Clapperboard, Film, House, ListTree, PenLine, Users } from '
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import WorkbenchNameEditor from './WorkbenchNameEditor.vue'
 import WorkbenchSceneBoard from './WorkbenchSceneBoard.vue'
 
 interface NavItem {
@@ -43,17 +41,17 @@ const navItems = computed<NavItem[]>(() => {
       path: `${base}/write`,
     },
     {
+      name: 'workbench-outline',
+      labelKey: 'script.shell.sidebar.outline',
+      icon: ListTree,
+      path: `${base}/outline`,
+    },
+    {
       name: 'workbench-characters',
       labelKey: 'script.shell.sidebar.characters',
       icon: Users,
       path: `${base}/characters`,
       matchNested: true,
-    },
-    {
-      name: 'workbench-outline',
-      labelKey: 'script.shell.sidebar.outline',
-      icon: ListTree,
-      path: `${base}/outline`,
     },
     {
       name: 'workbench-storyboard',
@@ -95,10 +93,6 @@ function backToWorkspace(): void {
       <ArrowLeft class="size-3.5" :stroke-width="1.8" />
       {{ t('script.shell.common.backToWorkspace') }}
     </Button>
-
-    <div class="mt-3">
-      <WorkbenchNameEditor />
-    </div>
 
     <nav class="mt-4 flex flex-col gap-0.5" :aria-label="t('script.shell.sidebar.navAriaLabel')">
       <RouterLink

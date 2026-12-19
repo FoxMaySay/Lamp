@@ -49,8 +49,15 @@ function toStats(script: ScriptRecord): ScriptStatsDto {
   return {
     outlineChars: script.outline?.contentChars ?? 0,
     characterCount: script.characters.length,
-    propCount: script.props.length,
+    dialogueCount: script.scenes.reduce(
+      (total, scene) => total + scene.blocks.filter(block => block.type === 'dialogue').length,
+      0,
+    ),
     sceneCount: script.scenes.length,
+    sceneBlockCount: script.scenes.reduce(
+      (total, scene) => total + scene.blocks.filter(block => block.type === 'scene').length,
+      0,
+    ),
     locationCount: new Set(
       script.scenes
         .map(scene => scene.location.trim())

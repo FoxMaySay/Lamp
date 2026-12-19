@@ -7,7 +7,6 @@
 import type { ScriptListDto } from '@shared/types'
 import Badge from '@renderer/components/ui/Badge.vue'
 import { trashDaysLeft } from '@shared/utils/script-trash'
-import { FileText, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -55,16 +54,12 @@ const charCount = computed(() => numberFormat.value.format(props.script.scriptCh
       :aria-label="t('workspace.card.open', { name: script.name })"
     />
 
-    <div class="pointer-events-none relative z-10 grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted">
-      <Trash2 v-if="script.deletedAt !== null" class="size-4" :stroke-width="1.8" />
-      <FileText v-else class="size-4" :stroke-width="1.8" />
-    </div>
+    <p class="pointer-events-none relative z-10 max-w-[34%] shrink-0 truncate text-[13.5px] font-medium text-ink">
+      {{ script.name }}
+    </p>
 
     <div class="pointer-events-none relative z-10 min-w-0 flex-1 space-y-1">
       <div class="flex items-center gap-2">
-        <p class="truncate text-[13.5px] font-medium text-ink">
-          {{ script.name }}
-        </p>
         <Badge variant="neutral">
           {{ t(`workspace.kind.${script.kind}`) }}
         </Badge>

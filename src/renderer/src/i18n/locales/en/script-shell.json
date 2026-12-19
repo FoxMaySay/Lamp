@@ -26,6 +26,7 @@
         "characters": "Characters"
       },
       "nameEditor": {
+        "label": "Script name: ",
         "inputAriaLabel": "Script name",
         "buttonTitle": "Click to rename",
         "buttonAriaLabel": "Rename script",
@@ -109,11 +110,12 @@
         "infoTitle": "Project details",
         "createdAt": "Created",
         "updatedAt": "Last updated",
+        "sceneCount": "Scenes",
+        "sceneBlockCount": "Scene headings",
         "outlineChars": "Outline characters",
         "characterCount": "Characters",
-        "propCount": "Props",
+        "dialogueCount": "Dialogue lines",
         "scriptChars": "Body characters",
-        "infoHint": "Click the script name at the top of the left column to rename it. Bios, relationships and speech styles live on the Characters page.",
         "entriesTitle": "Pages",
         "entries": {
           "write": {

@@ -133,8 +133,9 @@ export interface ScriptUpdateInput {
 export interface ScriptStatsDto {
   outlineChars: number
   characterCount: number
-  propCount: number
+  dialogueCount: number
   sceneCount: number
+  sceneBlockCount: number
   locationCount: number
   storyboardCount: number
   scriptChars: number

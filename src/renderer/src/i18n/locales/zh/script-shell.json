@@ -26,6 +26,7 @@
         "characters": "角色"
       },
       "nameEditor": {
+        "label": "剧本名称：",
         "inputAriaLabel": "剧本名称",
         "buttonTitle": "点击改名",
         "buttonAriaLabel": "修改剧本名称",
@@ -109,11 +110,12 @@
         "infoTitle": "项目信息",
         "createdAt": "创建时间",
         "updatedAt": "最近更新",
+        "sceneCount": "场次数量",
+        "sceneBlockCount": "场景数量",
         "outlineChars": "大纲字数",
         "characterCount": "人物个数",
-        "propCount": "道具个数",
+        "dialogueCount": "对话个数",
         "scriptChars": "剧本正文字数",
-        "infoHint": "剧本名可以点左栏顶部直接修改；人物小传、人物关系与语言风格在角色页维护。",
         "entriesTitle": "页面入口",
         "entries": {
           "write": {

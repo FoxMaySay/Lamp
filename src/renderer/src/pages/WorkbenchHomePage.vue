@@ -10,6 +10,7 @@ import type { Component } from 'vue'
 import Button from '@renderer/components/ui/Button.vue'
 import Card from '@renderer/components/ui/Card.vue'
 import WorkbenchDeleteDialog from '@renderer/components/workbench/WorkbenchDeleteDialog.vue'
+import WorkbenchNameEditor from '@renderer/components/workbench/WorkbenchNameEditor.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
@@ -57,16 +58,24 @@ const infoRows = computed(() => {
       value: numberFormat.value.format(current.stats.outlineChars),
     },
     {
+      label: t('script.shell.overview.scriptChars'),
+      value: numberFormat.value.format(current.stats.scriptChars),
+    },
+    {
+      label: t('script.shell.overview.sceneCount'),
+      value: numberFormat.value.format(current.stats.sceneCount),
+    },
+    {
+      label: t('script.shell.overview.sceneBlockCount'),
+      value: numberFormat.value.format(current.stats.sceneBlockCount ?? 0),
+    },
+    {
       label: t('script.shell.overview.characterCount'),
       value: numberFormat.value.format(current.stats.characterCount),
     },
     {
-      label: t('script.shell.overview.propCount'),
-      value: numberFormat.value.format(current.stats.propCount),
-    },
-    {
-      label: t('script.shell.overview.scriptChars'),
-      value: numberFormat.value.format(current.stats.scriptChars),
+      label: t('script.shell.overview.dialogueCount'),
+      value: numberFormat.value.format(current.stats.dialogueCount ?? 0),
     },
   ]
 })
@@ -158,6 +167,8 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <div v-if="detail" class="mx-auto flex max-w-4xl flex-col gap-6 px-8 py-8">
+    <WorkbenchNameEditor />
+
     <Card class="flex flex-col gap-4">
       <h2 class="text-[13px] font-semibold text-ink">
         {{ t('script.shell.overview.infoTitle') }}
@@ -176,9 +187,6 @@ async function confirmDelete(): Promise<void> {
           </dd>
         </div>
       </dl>
-      <p class="text-[11.5px] leading-5 text-muted">
-        {{ t('script.shell.overview.infoHint') }}
-      </p>
     </Card>
 
     <section class="space-y-3">
