@@ -417,6 +417,39 @@ export class LocalStore {
     return result
   }
 
+  /**
+   * Writes a single preference row without rewriting the rest of the graph, for frequent callers
+   * such as window bounds persistence.
+   */
+  async setPreference(key: string, value: string): Promise<void> {
+    const state = await this.read()
+    const previous = state.preferences[key]
+    if (previous === value) {
+      return
+    }
+    const db = this.requireDb()
+    state.preferences[key] = value
+    try {
+      db.prepare(`
+        INSERT INTO app_preferences (key, value)
+        VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+      `).run(key, value)
+    }
+    catch (cause) {
+      if (previous === undefined) {
+        delete state.preferences[key]
+      }
+      else {
+        state.preferences[key] = previous
+      }
+      throw new DomainError('STORE_WRITE_FAILED', {
+        path: this.filePath,
+        cause: describe(cause),
+      })
+    }
+  }
+
   async flush(): Promise<void> {
     this.close()
   }

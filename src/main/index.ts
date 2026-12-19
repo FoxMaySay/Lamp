@@ -14,12 +14,49 @@ import { LocalStore } from './data/store'
 import { registerIpcHandlers } from './ipc'
 import { AiRunner } from './services/ai-runner'
 import { purgeExpiredTrash } from './services/script'
+import {
+  getRestoreBounds,
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  parseWindowState,
+  saveWindowState,
+} from './services/window-state'
 
 const store = new LocalStore()
 
 let mainWindow: BrowserWindow | null = null
 let flushing = false
+let pendingWindowStateSave: Promise<void> = Promise.resolve()
+let windowStateTimer: ReturnType<typeof setTimeout> | null = null
+const WINDOW_STATE_SAVE_DELAY = 300
 const aiRunner = new AiRunner(store, () => mainWindow)
+
+function clearWindowStateTimer(): void {
+  if (windowStateTimer) {
+    clearTimeout(windowStateTimer)
+    windowStateTimer = null
+  }
+}
+
+function persistWindowState(win: BrowserWindow | null): Promise<void> {
+  clearWindowStateTimer()
+  if (!win || win.isDestroyed()) {
+    return pendingWindowStateSave
+  }
+  pendingWindowStateSave = saveWindowState(store, win)
+    .catch((cause) => {
+      console.error('[main] 保存窗口状态失败：', cause)
+    })
+  return pendingWindowStateSave
+}
+
+function scheduleWindowStateSave(win: BrowserWindow): void {
+  clearWindowStateTimer()
+  windowStateTimer = setTimeout(() => {
+    windowStateTimer = null
+    void persistWindowState(win)
+  }, WINDOW_STATE_SAVE_DELAY)
+}
 
 function isInternalUrl(target: string): boolean {
   if (target.startsWith('file://')) {
@@ -41,12 +78,14 @@ async function handleExternalNavigation(url: string): Promise<void> {
   }
 }
 
-function createWindow(): void {
+async function createWindow(): Promise<void> {
+  const preferences = (await store.read()).preferences
+  const windowState = parseWindowState(preferences)
+  const restoreBounds = getRestoreBounds(windowState)
   mainWindow = new BrowserWindow({
-    width: 1080,
-    height: 760,
-    minWidth: 880,
-    minHeight: 620,
+    ...restoreBounds,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#fafafa',
@@ -60,8 +99,37 @@ function createWindow(): void {
     },
   })
 
-  mainWindow.on('ready-to-show', () => mainWindow?.show())
+  const scheduleSave = (): void => {
+    if (mainWindow) {
+      scheduleWindowStateSave(mainWindow)
+    }
+  }
+  mainWindow.on('resize', scheduleSave)
+  mainWindow.on('move', scheduleSave)
+  mainWindow.on('maximize', scheduleSave)
+  mainWindow.on('unmaximize', scheduleSave)
+  mainWindow.on('enter-full-screen', scheduleSave)
+  mainWindow.on('leave-full-screen', scheduleSave)
+
+  mainWindow.on('ready-to-show', () => {
+    if (!mainWindow) {
+      return
+    }
+    if (windowState?.maximized) {
+      mainWindow.maximize()
+    }
+    mainWindow.show()
+    if (windowState?.fullscreen) {
+      mainWindow.setFullScreen(true)
+    }
+  })
+  mainWindow.on('close', () => {
+    if (!flushing && mainWindow) {
+      void persistWindowState(mainWindow)
+    }
+  })
   mainWindow.on('closed', () => {
+    clearWindowStateTimer()
     mainWindow = null
   })
 
@@ -106,11 +174,13 @@ app.whenReady().then(async () => {
     console.error('[main] 清理过期回收站失败：', cause)
   }
   registerIpcHandlers(store, aiRunner, () => mainWindow)
-  createWindow()
+  await createWindow()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow()
+      void createWindow().catch((cause) => {
+        console.error('[main] 创建窗口失败：', cause)
+      })
     }
   })
 }).catch((cause) => {
@@ -131,6 +201,7 @@ app.on('before-quit', (event) => {
   flushing = true
   event.preventDefault()
   void aiRunner.shutdown()
+    .then(() => persistWindowState(mainWindow))
     .then(() => store.flush())
     .catch((cause) => {
       console.error('[main] 退出前写入本地数据失败：', cause)
