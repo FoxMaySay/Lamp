@@ -11,6 +11,7 @@ import Button from '@renderer/components/ui/Button.vue'
 import Field from '@renderer/components/ui/Field.vue'
 import Input from '@renderer/components/ui/Input.vue'
 import Modal from '@renderer/components/ui/Modal.vue'
+import LocationCombobox from '@renderer/components/workbench/LocationCombobox.vue'
 import { SCRIPT_SCENE_LOCATION_MAX_LENGTH, SCRIPT_SCENE_TITLE_MAX_LENGTH } from '@shared/types'
 import { checkScriptLine } from '@shared/utils/script-text'
 import { Loader2 } from 'lucide-vue-next'
@@ -19,8 +20,10 @@ import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   open: boolean
+  mode?: 'create' | 'edit'
   initialTitle: string
   initialLocation: string
+  locations?: readonly string[]
   loading: boolean
   error: string
 }>()
@@ -59,6 +62,10 @@ const localError = computed(() => {
 })
 
 const displayError = computed(() => localError.value || props.error)
+const titleKey = computed(() => (props.mode === 'create'
+  ? 'script.shell.scenes.createTitle'
+  : 'script.shell.scenes.editTitle'))
+const locationSuggestions = computed(() => props.locations ?? [])
 
 watch([title, location], () => {
   if (props.open) {
@@ -102,7 +109,7 @@ function submit(): void {
 <template>
   <Modal
     :open="open"
-    :title="t('script.shell.scenes.editTitle')"
+    :title="t(titleKey)"
     size="sm"
     :dismissible="!loading"
     :close="!loading"
@@ -121,12 +128,15 @@ function submit(): void {
         />
       </Field>
       <Field for-id="workbench-scene-location" :label="t('script.shell.scenes.fieldLocation')">
-        <Input
+        <LocationCombobox
           id="workbench-scene-location"
-          v-model="location"
+          :model-value="location"
+          :locations="locationSuggestions"
+          :placeholder="t('script.shell.scenes.locationPlaceholder')"
           :maxlength="SCRIPT_SCENE_LOCATION_MAX_LENGTH"
           :disabled="loading"
-          @keydown.enter.prevent="submit"
+          @update:model-value="location = $event"
+          @submit="submit"
         />
       </Field>
 

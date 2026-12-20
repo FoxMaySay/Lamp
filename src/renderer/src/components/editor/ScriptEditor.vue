@@ -12,7 +12,7 @@
  */
 
 import type { ScriptAiScope } from '@renderer/types/script-ai'
-import type { ScriptBlock, ScriptBlockType, ScriptCharacterDto, ScriptCharacterRosterEntry, ScriptSceneDto, ShotType } from '@shared/types'
+import type { ScriptBlock, ScriptBlockType, ScriptCharacterDto, ScriptCharacterRosterEntry, ScriptLocationDto, ScriptSceneDto, ShotType } from '@shared/types'
 import type { SceneHeadingSlot } from '@shared/utils/script-blocks'
 import CharacterHoverPreview from '@renderer/components/characters/CharacterHoverPreview.vue'
 import Button from '@renderer/components/ui/Button.vue'
@@ -54,6 +54,7 @@ const props = defineProps<{
   body: ScriptSceneDto | null
   roster: ScriptCharacterRosterEntry[]
   characters: ScriptCharacterDto[]
+  locations: ScriptLocationDto[]
 }>()
 
 const emit = defineEmits<{
@@ -1112,6 +1113,7 @@ defineExpose({ flush })
                 :cue="cueSpans[index] ?? null"
                 :hover-character-id="speakerRefs[index]?.characterId ?? null"
                 :hover-character-name="speakerRefs[index]?.name ?? ''"
+                :locations="props.locations.map(location => location.name)"
                 @update:text="(text, heading) => setBlockText(index, text, heading)"
                 @enter="handleEnter"
                 @toggle-type="openSwitcher"

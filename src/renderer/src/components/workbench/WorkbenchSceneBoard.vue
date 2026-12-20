@@ -9,11 +9,12 @@
 
 import type { ScriptSceneSummaryDto } from '@shared/types'
 import Input from '@renderer/components/ui/Input.vue'
+import SceneEditDialog from '@renderer/components/workbench/SceneEditDialog.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
+import { useScriptLocations } from '@renderer/composables/useScriptLocations'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
 import { SCRIPT_SCENE_TITLE_MAX_LENGTH } from '@shared/types'
-import { defaultSceneTitle } from '@shared/utils/script-blocks'
 import { checkScriptLine } from '@shared/utils/script-text'
 import { Pencil, Plus } from 'lucide-vue-next'
 import { computed, nextTick, ref } from 'vue'
@@ -25,8 +26,12 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const { detail, scriptId, refresh } = useScriptDetail()
+const { locations } = useScriptLocations(scriptId)
 
-const creating = ref(false)
+const dialogOpen = ref(false)
+const dialogBusy = ref(false)
+const dialogError = ref('')
+const createTitle = ref('')
 const editingId = ref<string | null>(null)
 const draft = ref('')
 const saving = ref(false)
@@ -34,6 +39,7 @@ const error = ref('')
 const renameInput = ref<InstanceType<typeof Input> | null>(null)
 
 const scenes = computed(() => detail.value?.scenes ?? [])
+const locationNames = computed(() => locations.value.map(location => location.name))
 
 const currentSceneId = computed(() => {
   if (route.name !== 'workbench-write') {
@@ -57,16 +63,46 @@ function indexLabel(index: number): string {
   return String(index + 1).padStart(2, '0')
 }
 
-async function createScene(): Promise<void> {
-  if (creating.value) {
+// New scenes on the board are named after the script, e.g. "让子弹飞第01场次".
+function defaultBoardSceneTitle(number: number): string {
+  const name = detail.value?.name.trim() ?? ''
+  const ordinal = `第${String(number).padStart(2, '0')}场次`
+  const title = name
+    ? `${name}${ordinal}`
+    : ordinal
+  return title.slice(0, SCRIPT_SCENE_TITLE_MAX_LENGTH)
+}
+
+function openCreate(): void {
+  if (dialogBusy.value) {
     return
   }
-  creating.value = true
+  createTitle.value = defaultBoardSceneTitle(scenes.value.length + 1)
+  dialogError.value = ''
+  dialogOpen.value = true
+}
+
+function closeCreate(): void {
+  if (dialogBusy.value) {
+    return
+  }
+  dialogOpen.value = false
+  dialogError.value = ''
+}
+
+async function submitCreate(payload: { title: string, location: string }): Promise<void> {
+  if (dialogBusy.value) {
+    return
+  }
+  dialogBusy.value = true
+  dialogError.value = ''
   try {
     const scene = await call(window.api.scenes.create(scriptId.value, {
-      title: defaultSceneTitle(scenes.value.length + 1),
+      title: payload.title,
+      location: payload.location,
     }))
     await refresh()
+    dialogOpen.value = false
     toast.show({
       tone: 'success',
       title: t('script.shell.write.createToast'),
@@ -74,13 +110,14 @@ async function createScene(): Promise<void> {
     await router.push(sceneLink(scene.id))
   }
   catch {
+    dialogError.value = t('script.editor.sceneBoard.createFailed')
     toast.show({
       tone: 'error',
       title: t('script.editor.sceneBoard.createFailed'),
     })
   }
   finally {
-    creating.value = false
+    dialogBusy.value = false
   }
 }
 
@@ -180,10 +217,10 @@ function onRenameBlur(): void {
       <button
         type="button"
         class="grid size-6 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="creating"
+        :disabled="dialogBusy"
         :title="t('script.editor.sceneBoard.addScene')"
         :aria-label="t('script.editor.sceneBoard.addScene')"
-        @click="createScene"
+        @click="openCreate"
       >
         <Plus class="size-3.5" :stroke-width="1.8" />
       </button>
@@ -196,8 +233,8 @@ function onRenameBlur(): void {
       <button
         type="button"
         class="mt-1.5 cursor-pointer text-[12px] font-medium text-accent-soft-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="creating"
-        @click="createScene"
+        :disabled="dialogBusy"
+        @click="openCreate"
       >
         {{ t('script.editor.sceneBoard.createFirst') }}
       </button>
@@ -266,4 +303,16 @@ function onRenameBlur(): void {
       </div>
     </nav>
   </section>
+
+  <SceneEditDialog
+    :open="dialogOpen"
+    mode="create"
+    :initial-title="createTitle"
+    initial-location=""
+    :locations="locationNames"
+    :loading="dialogBusy"
+    :error="dialogError"
+    @update:open="(value) => { if (!value) closeCreate() }"
+    @submit="submitCreate"
+  />
 </template>

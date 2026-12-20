@@ -47,6 +47,8 @@ import type {
   ScriptExportDto,
   ScriptExportInput,
   ScriptListDto,
+  ScriptLocationDto,
+  ScriptLocationUpdateInput,
   ScriptOutlineDto,
   ScriptOutlineUpdateInput,
   ScriptSceneCreateInput,
@@ -57,6 +59,8 @@ import type {
   ScriptStoryboardCreateInput,
   ScriptStoryboardDto,
   ScriptUpdateInput,
+  ScriptWorldviewDto,
+  ScriptWorldviewUpdateInput,
 } from './script'
 import type {
   ProfileDto,
@@ -122,6 +126,16 @@ export interface CharactersApi {
 export interface OutlineApi {
   get: (scriptId: string) => Promise<ApiResult<ScriptOutlineDto>>
   save: (scriptId: string, input: ScriptOutlineUpdateInput) => Promise<ApiResult<ScriptOutlineDto>>
+}
+
+export interface WorldviewApi {
+  get: (scriptId: string) => Promise<ApiResult<ScriptWorldviewDto>>
+  save: (scriptId: string, input: ScriptWorldviewUpdateInput) => Promise<ApiResult<ScriptWorldviewDto>>
+}
+
+export interface LocationsApi {
+  list: (scriptId: string) => Promise<ApiResult<ScriptLocationDto[]>>
+  update: (scriptId: string, locationId: string, input: ScriptLocationUpdateInput) => Promise<ApiResult<ScriptLocationDto>>
 }
 
 export interface StoryboardsApi {
@@ -213,6 +227,8 @@ export interface ElectronApi {
   scenes: ScenesApi
   characters: CharactersApi
   outline: OutlineApi
+  worldview: WorldviewApi
+  locations: LocationsApi
   storyboards: StoryboardsApi
   files: FilesApi
   notes: NotesApi

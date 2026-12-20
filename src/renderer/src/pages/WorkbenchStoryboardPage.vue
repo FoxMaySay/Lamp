@@ -12,6 +12,7 @@ import Button from '@renderer/components/ui/Button.vue'
 import ConfirmDialog from '@renderer/components/ui/ConfirmDialog.vue'
 import EmptyState from '@renderer/components/ui/EmptyState.vue'
 import StoryboardSceneGroup from '@renderer/components/workbench/StoryboardSceneGroup.vue'
+import WorkbenchPageHeader from '@renderer/components/workbench/WorkbenchPageHeader.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
@@ -131,7 +132,9 @@ async function confirmDelete(): Promise<void> {
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-4xl flex-col gap-6 px-8 py-8">
+  <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
+    <WorkbenchPageHeader :title="t('script.shell.storyboard.title')" />
+
     <EmptyState
       v-if="scenes.length === 0"
       :title="t('script.shell.storyboard.emptyTitle')"

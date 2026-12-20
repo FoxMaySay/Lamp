@@ -31,6 +31,7 @@ const props = defineProps<{
   autoNumber: string
   storedParts?: SceneHeadingParts | null
   format?: ScriptFormat
+  locations?: readonly string[]
 }>()
 
 const emit = defineEmits<{
@@ -65,10 +66,15 @@ const draft = ref<SceneHeadingParts>(parseSceneHeading(props.text, props.storedP
 const openSlot = ref<PresetSlot | null>(null)
 const highlighted = ref(0)
 let presetBackup = ''
+let placeBackup = ''
 let pulseFirst = false
+const placeOpen = ref(false)
+const placeHighlighted = ref(0)
 let numberSettled = Boolean(draft.value.number)
 let suppressAutofill = false
 const { t, locale } = useI18n()
+
+const locationOptions = computed<readonly string[]>(() => props.locations ?? [])
 
 const activeLocale = computed<AppLocale>(() =>
   locale.value === 'en' || props.format === 'american'
@@ -144,6 +150,57 @@ function closePresets(): void {
   openSlot.value = null
 }
 
+function closePlaces(): void {
+  placeOpen.value = false
+}
+
+function openPlaces(): void {
+  if (locationOptions.value.length === 0) {
+    return
+  }
+  closePresets()
+  placeBackup = draft.value.place
+  placeOpen.value = true
+  const index = locationOptions.value.indexOf(draft.value.place.trim())
+  placeHighlighted.value = index >= 0
+    ? index
+    : 0
+}
+
+function choosePlace(index: number): void {
+  const value = locationOptions.value[index]
+  if (value === undefined) {
+    return
+  }
+  draft.value = { ...draft.value, place: value }
+  commit()
+  closePlaces()
+  moveSlot('place', 1)
+}
+
+function cyclePlace(delta: -1 | 1): void {
+  const list = locationOptions.value
+  if (list.length === 0) {
+    return
+  }
+  if (!placeOpen.value) {
+    openPlaces()
+  }
+  const current = list.indexOf(draft.value.place.trim())
+  const next = current < 0
+    ? (delta > 0
+        ? 0
+        : list.length - 1)
+    : (current + delta + list.length) % list.length
+  placeHighlighted.value = next
+  const value = list[next]
+  if (value === undefined) {
+    return
+  }
+  draft.value = { ...draft.value, place: value }
+  commit()
+}
+
 function choosePreset(slot: PresetSlot, index: number): void {
   const value = presets.value[slot][index]
   if (value === undefined) {
@@ -190,10 +247,17 @@ async function focusSlot(slot: SlotKey, options: { presets?: boolean, autofill?:
   suppressAutofill = false
   node.setSelectionRange(node.value.length, node.value.length)
   if (!options.presets) {
+    closePlaces()
     closePresets()
     return
   }
   await nextTick()
+  if (slot === 'place') {
+    if (!placeOpen.value && document.activeElement === node) {
+      openPlaces()
+    }
+    return
+  }
   if (openSlot.value === null && document.activeElement === node) {
     openPresets(slot as PresetSlot)
   }
@@ -207,7 +271,7 @@ function moveSlot(slot: SlotKey, delta: -1 | 1): void {
     }
     return
   }
-  void focusSlot(next, { presets: next === 'shot' || next === 'time' })
+  void focusSlot(next, { presets: next === 'shot' || next === 'time' || next === 'place' })
 }
 
 function onSlotInput(slot: SlotKey, event: Event): void {
@@ -219,6 +283,7 @@ function onSlotInput(slot: SlotKey, event: Event): void {
     node.value = value
   }
   closePresets()
+  closePlaces()
   draft.value = { ...draft.value, [slot]: value }
   commit()
 }
@@ -229,6 +294,12 @@ function onSlotFocus(): void {
 }
 
 function onSlotClick(slot: SlotKey): void {
+  if (slot === 'place') {
+    if (!placeOpen.value) {
+      openPlaces()
+    }
+    return
+  }
   if (slot !== 'shot' && slot !== 'time') {
     return
   }
@@ -239,6 +310,7 @@ function onSlotClick(slot: SlotKey): void {
 
 function onSlotBlur(): void {
   closePresets()
+  closePlaces()
 }
 
 function onSlotKeydown(slot: SlotKey, event: KeyboardEvent): void {
@@ -275,7 +347,28 @@ function onSlotKeydown(slot: SlotKey, event: KeyboardEvent): void {
     return
   }
 
+  if (slot === 'place' && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    if (locationOptions.value.length === 0) {
+      return
+    }
+    event.preventDefault()
+    cyclePlace(event.key === 'ArrowDown'
+      ? 1
+      : -1)
+    return
+  }
+
   if (event.key === 'Escape') {
+    if (slot === 'place') {
+      if (!placeOpen.value) {
+        return
+      }
+      event.preventDefault()
+      draft.value = { ...draft.value, place: placeBackup }
+      commit()
+      closePlaces()
+      return
+    }
     if (!presetSlot || openSlot.value !== presetSlot) {
       return
     }
@@ -348,19 +441,37 @@ defineExpose({ focusSlot })
       />
     </div>
 
-    <input
-      ref="placeField"
-      :value="draft.place"
-      type="text"
-      :placeholder="t('script.editor.sceneHeading.place')"
-      :aria-label="t('script.editor.sceneHeading.place')"
-      class="min-w-[7em] max-w-[18em] flex-1"
-      :class="slotClass"
-      @input="onSlotInput('place', $event)"
-      @focus="onSlotFocus"
-      @blur="onSlotBlur"
-      @keydown="onSlotKeydown('place', $event)"
-    >
+    <div class="relative min-w-[7em] max-w-[18em] flex-1">
+      <input
+        ref="placeField"
+        :value="draft.place"
+        type="text"
+        :placeholder="t('script.editor.sceneHeading.place')"
+        :aria-label="t('script.editor.sceneHeading.place')"
+        aria-haspopup="listbox"
+        :aria-expanded="placeOpen"
+        class="w-full"
+        :class="[slotClass, locationOptions.length > 0 ? 'pr-4' : '']"
+        @input="onSlotInput('place', $event)"
+        @focus="onSlotFocus"
+        @blur="onSlotBlur"
+        @click="onSlotClick('place')"
+        @keydown="onSlotKeydown('place', $event)"
+      >
+      <ChevronsUpDown
+        v-if="locationOptions.length > 0"
+        class="pointer-events-none absolute top-1/2 right-1 size-3 -translate-y-1/2 text-muted"
+        :stroke-width="1.8"
+        aria-hidden="true"
+      />
+      <SceneHeadingPresets
+        :open="placeOpen && locationOptions.length > 0"
+        :items="locationOptions"
+        :highlighted="placeHighlighted"
+        @choose="choosePlace"
+        @highlight="placeHighlighted = $event"
+      />
+    </div>
 
     <div class="relative shrink-0">
       <input

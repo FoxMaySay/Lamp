@@ -5,7 +5,7 @@
  * surfaces failures with toast, and flushes the editor before loading the previous scene heading.
  */
 
-import type { ScriptCharacterDto, ScriptCharacterRosterEntry, ScriptSceneDto, ScriptSceneSummaryDto } from '@shared/types'
+import type { ScriptCharacterDto, ScriptCharacterRosterEntry, ScriptLocationDto, ScriptSceneDto, ScriptSceneSummaryDto } from '@shared/types'
 import type { ComputedRef, Ref } from 'vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
@@ -23,6 +23,7 @@ export interface ScriptWriteSceneState {
   sceneBody: Ref<ScriptSceneDto | null>
   roster: Ref<ScriptCharacterRosterEntry[]>
   characters: Ref<ScriptCharacterDto[]>
+  locations: Ref<ScriptLocationDto[]>
   handleCreated: (sceneId: string) => Promise<void>
   handleSaved: () => void
   handleCharactersChanged: () => void
@@ -95,6 +96,7 @@ export function useScriptWriteScene(options: {
 
   const roster = ref<ScriptCharacterRosterEntry[]>([])
   const characters = ref<ScriptCharacterDto[]>([])
+  const locations = ref<ScriptLocationDto[]>([])
 
   async function reloadRoster(): Promise<void> {
     try {
@@ -117,9 +119,19 @@ export function useScriptWriteScene(options: {
     }
   }
 
+  async function reloadLocations(): Promise<void> {
+    try {
+      locations.value = await call(window.api.locations.list(scriptId.value))
+    }
+    catch {
+      locations.value = []
+    }
+  }
+
   watch(scriptId, () => {
     void reloadRoster()
     void reloadCharacters()
+    void reloadLocations()
   }, { immediate: true })
 
   const previousHeading = ref<string | null>(null)
@@ -166,6 +178,7 @@ export function useScriptWriteScene(options: {
   function handleSaved(): void {
     void refresh()
     void reloadRoster()
+    void reloadLocations()
   }
 
   function handleCharactersChanged(): void {
@@ -181,6 +194,7 @@ export function useScriptWriteScene(options: {
     sceneBody,
     roster,
     characters,
+    locations,
     handleCreated,
     handleSaved,
     handleCharactersChanged,

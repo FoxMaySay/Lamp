@@ -30,6 +30,7 @@ const {
   sceneBody,
   roster,
   characters,
+  locations,
   handleCreated,
   handleSaved,
   handleCharactersChanged,
@@ -54,6 +55,7 @@ onBeforeRouteLeave(async () => {
       :body="sceneBody"
       :roster="roster"
       :characters="characters"
+      :locations="locations"
       class="flex-1"
       @saved="handleSaved"
       @created="handleCreated"

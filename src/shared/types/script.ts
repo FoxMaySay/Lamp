@@ -34,6 +34,7 @@ export const SCRIPT_SCENE_CONTENT_MAX_LENGTH = 200_000
 export const SCRIPT_BLOCK_TEXT_MAX_LENGTH = 2_000
 export const SCRIPT_SCENE_BLOCK_MAX_COUNT = 2_000
 export const SCRIPT_OUTLINE_MAX_LENGTH = 100_000
+export const SCRIPT_WORLDVIEW_MAX_LENGTH = 100_000
 export const SCRIPT_DESCRIPTION_MAX_LENGTH = 2_000
 export const SCRIPT_SPEECH_STYLE_MAX_LENGTH = 2_000
 export const SCRIPT_RELATION_LABEL_MAX_LENGTH = 40
@@ -201,6 +202,30 @@ export interface ScriptOutlineDto {
 
 export interface ScriptOutlineUpdateInput {
   content: string
+}
+
+export interface ScriptWorldviewDto {
+  content: string
+  charCount: number
+  updatedAt: string | null
+}
+
+export interface ScriptWorldviewUpdateInput {
+  content: string
+}
+
+export interface ScriptLocationDto {
+  id: string
+  scriptId: string
+  name: string
+  description: string
+  sceneCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ScriptLocationUpdateInput {
+  description: string
 }
 
 export interface ScriptSceneDto {

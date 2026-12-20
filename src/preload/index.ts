@@ -44,10 +44,14 @@ import type {
   ScriptDto,
   ScriptExportDto,
   ScriptListDto,
+  ScriptLocationDto,
+  ScriptLocationUpdateInput,
   ScriptOutlineDto,
   ScriptSceneDto,
   ScriptSceneSummaryDto,
   ScriptStoryboardDto,
+  ScriptWorldviewDto,
+  ScriptWorldviewUpdateInput,
   SkillCreateInput,
   SkillDto,
   SkillImportInput,
@@ -119,6 +123,17 @@ const api: ElectronApi = {
   outline: {
     get: scriptId => invoke<ScriptOutlineDto>('outline:get', scriptId),
     save: (scriptId, input) => invoke<ScriptOutlineDto>('outline:save', scriptId, input),
+  },
+
+  worldview: {
+    get: scriptId => invoke<ScriptWorldviewDto>('worldview:get', scriptId),
+    save: (scriptId, input: ScriptWorldviewUpdateInput) => invoke<ScriptWorldviewDto>('worldview:save', scriptId, input),
+  },
+
+  locations: {
+    list: scriptId => invoke<ScriptLocationDto[]>('locations:list', scriptId),
+    update: (scriptId, locationId, input: ScriptLocationUpdateInput) =>
+      invoke<ScriptLocationDto>('locations:update', scriptId, locationId, input),
   },
 
   storyboards: {

@@ -39,10 +39,10 @@
     "modeAppend": "追加到本场结尾",
     "modeReplace": "替换作者选区",
     "statusPending": "待作者确认",
-    "statusApplied": "已写入本场（内容已体现在场景正文中，无需重复输出）",
+    "statusApplied": "已写入本场（内容已体现在场次正文中，无需重复输出）",
     "statusUndone": "作者已撤销这次写入",
     "statusDismissed": "作者已忽略这次提案",
-    "statusStale": "已失效（场景或选区已变化）",
+    "statusStale": "已失效（场次或选区已变化）",
     "skillBodyOmitted": "[较早加载的技能 /{handle} 正文已省略；如仍需使用请重新调用 invoke_skill]"
   },
   "compaction": {

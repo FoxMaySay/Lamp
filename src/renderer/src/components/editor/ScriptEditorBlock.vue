@@ -30,6 +30,7 @@ const props = defineProps<{
   cue: { start: boolean, end: boolean } | null
   hoverCharacterId: string | null
   hoverCharacterName: string
+  locations?: readonly string[]
 }>()
 
 const emit = defineEmits<{
@@ -349,7 +350,7 @@ function focusSelf(): void {
     : !parts.place
         ? 'place'
         : 'time'
-  void headingField.value?.focusSlot(slot, { presets: slot !== 'place' })
+  void headingField.value?.focusSlot(slot, { presets: true })
 }
 
 function transitionIndex(text: string): number {
@@ -637,6 +638,7 @@ function onKeydown(event: KeyboardEvent): void {
         :auto-number="props.autoSceneNumber"
         :stored-parts="props.block.heading"
         :format="props.format"
+        :locations="props.locations ?? []"
         :class="american ? 'font-courier uppercase [&_input]:tracking-normal' : ''"
         @update:text="(value, parts) => emit('update:text', value, parts)"
         @focus="emit('focus', props.index)"

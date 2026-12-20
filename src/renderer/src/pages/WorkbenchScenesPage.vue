@@ -14,7 +14,9 @@ import ConfirmDialog from '@renderer/components/ui/ConfirmDialog.vue'
 import EmptyState from '@renderer/components/ui/EmptyState.vue'
 import IconButton from '@renderer/components/ui/IconButton.vue'
 import SceneEditDialog from '@renderer/components/workbench/SceneEditDialog.vue'
+import WorkbenchPageHeader from '@renderer/components/workbench/WorkbenchPageHeader.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
+import { useScriptLocations } from '@renderer/composables/useScriptLocations'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
 import { summarizeScriptSceneCast } from '@shared/utils/script-cast'
@@ -26,6 +28,7 @@ import {
   Clapperboard,
   Pencil,
   PenLine,
+  Plus,
   Trash2,
   UserRound,
 } from 'lucide-vue-next'
@@ -43,6 +46,8 @@ const { t, locale } = useI18n()
 const router = useRouter()
 const toast = useToast()
 const { detail, scriptId, refresh } = useScriptDetail()
+const { locations, load: loadLocations } = useScriptLocations(scriptId)
+const locationNames = computed(() => locations.value.map(location => location.name))
 
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
 const scenes = computed(() => detail.value?.scenes ?? [])
@@ -151,39 +156,67 @@ async function moveScene(index: number, delta: number): Promise<void> {
 }
 
 const editTarget = ref<ScriptSceneSummaryDto | null>(null)
+const dialogOpen = ref(false)
+const dialogMode = ref<'create' | 'edit'>('edit')
 const editBusy = ref(false)
 const editError = ref('')
 
+function openCreate(): void {
+  dialogMode.value = 'create'
+  editTarget.value = null
+  dialogOpen.value = true
+  editError.value = ''
+  editBusy.value = false
+}
+
 function openEdit(scene: ScriptSceneSummaryDto): void {
+  dialogMode.value = 'edit'
   editError.value = ''
   editTarget.value = scene
+  dialogOpen.value = true
 }
 
 function closeEdit(): void {
   if (editBusy.value) {
     return
   }
+  dialogOpen.value = false
   editTarget.value = null
   editError.value = ''
 }
 
 async function submitEdit(payload: { title: string, location: string }): Promise<void> {
+  if (editBusy.value) {
+    return
+  }
   const target = editTarget.value
-  if (!target || editBusy.value) {
+  if (dialogMode.value === 'edit' && !target) {
     return
   }
   editBusy.value = true
   editError.value = ''
   try {
-    await call(window.api.scenes.update(scriptId.value, target.id, {
-      title: payload.title,
-      location: payload.location,
-    }))
+    if (dialogMode.value === 'create') {
+      await call(window.api.scenes.create(scriptId.value, {
+        title: payload.title,
+        location: payload.location,
+      }))
+    }
+    else if (target) {
+      await call(window.api.scenes.update(scriptId.value, target.id, {
+        title: payload.title,
+        location: payload.location,
+      }))
+    }
     await refresh()
+    void loadLocations()
+    dialogOpen.value = false
     editTarget.value = null
     toast.show({
       tone: 'success',
-      title: t('script.shell.scenes.updateToast'),
+      title: dialogMode.value === 'create'
+        ? t('script.shell.scenes.createToast')
+        : t('script.shell.scenes.updateToast'),
     })
   }
   catch (cause) {
@@ -195,11 +228,15 @@ async function submitEdit(payload: { title: string, location: string }): Promise
         editError.value = t('script.shell.scenes.errorTooLong')
       }
       else {
-        editError.value = t('script.shell.scenes.saveError')
+        editError.value = dialogMode.value === 'create'
+          ? t('script.shell.scenes.createError')
+          : t('script.shell.scenes.saveError')
       }
     }
     else {
-      editError.value = t('script.shell.scenes.saveError')
+      editError.value = dialogMode.value === 'create'
+        ? t('script.shell.scenes.createError')
+        : t('script.shell.scenes.saveError')
     }
   }
   finally {
@@ -260,7 +297,16 @@ async function confirmDelete(): Promise<void> {
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-4xl flex-col gap-6 px-8 py-8">
+  <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
+    <WorkbenchPageHeader :title="t('script.shell.scenes.title')">
+      <template #actions>
+        <Button variant="primary" size="sm" @click="openCreate">
+          <Plus class="size-3.5" :stroke-width="1.8" />
+          {{ t('script.shell.scenes.new') }}
+        </Button>
+      </template>
+    </WorkbenchPageHeader>
+
     <EmptyState
       v-if="scenes.length === 0"
       :title="t('script.shell.scenes.emptyTitle')"
@@ -391,9 +437,11 @@ async function confirmDelete(): Promise<void> {
     </Card>
 
     <SceneEditDialog
-      :open="editTarget !== null"
+      :open="dialogOpen"
+      :mode="dialogMode"
       :initial-title="editTarget?.title ?? ''"
       :initial-location="editTarget?.location ?? ''"
+      :locations="locationNames"
       :loading="editBusy"
       :error="editError"
       @update:open="(value) => { if (!value) closeEdit() }"

@@ -3,7 +3,7 @@
     "editor": {
       "blockTypes": {
         "scene": {
-          "label": "场景",
+          "label": "场景标题",
           "hint": "内外景·地点"
         },
         "action": {
@@ -55,7 +55,7 @@
       },
       "block": {
         "placeholderPlain": "输入文字，或按 Tab 选指定格式",
-        "closeScene": "关闭场景",
+        "closeScene": "清除场景标题",
         "linkedCharacter": "已关联人物"
       },
       "shot": {

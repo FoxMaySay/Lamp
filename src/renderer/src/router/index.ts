@@ -14,10 +14,12 @@ import SkillsPage from '@renderer/pages/SkillsPage.vue'
 import WorkbenchCharacterPage from '@renderer/pages/WorkbenchCharacterPage.vue'
 import WorkbenchCharactersPage from '@renderer/pages/WorkbenchCharactersPage.vue'
 import WorkbenchHomePage from '@renderer/pages/WorkbenchHomePage.vue'
+import WorkbenchLocationsPage from '@renderer/pages/WorkbenchLocationsPage.vue'
 import WorkbenchOutlinePage from '@renderer/pages/WorkbenchOutlinePage.vue'
 import WorkbenchScenesPage from '@renderer/pages/WorkbenchScenesPage.vue'
 import WorkbenchShotsPage from '@renderer/pages/WorkbenchShotsPage.vue'
 import WorkbenchStoryboardPage from '@renderer/pages/WorkbenchStoryboardPage.vue'
+import WorkbenchWorldviewPage from '@renderer/pages/WorkbenchWorldviewPage.vue'
 import WorkbenchWritePage from '@renderer/pages/WorkbenchWritePage.vue'
 import WorkspacePage from '@renderer/pages/WorkspacePage.vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
@@ -104,6 +106,18 @@ export const router = createRouter({
           name: 'workbench-outline',
           component: WorkbenchOutlinePage,
           meta: { titleKey: 'script.shell.sidebar.outline' },
+        },
+        {
+          path: 'worldview',
+          name: 'workbench-worldview',
+          component: WorkbenchWorldviewPage,
+          meta: { titleKey: 'script.shell.sidebar.worldview' },
+        },
+        {
+          path: 'locations',
+          name: 'workbench-locations',
+          component: WorkbenchLocationsPage,
+          meta: { titleKey: 'script.shell.sidebar.locations' },
         },
         {
           path: 'storyboard',

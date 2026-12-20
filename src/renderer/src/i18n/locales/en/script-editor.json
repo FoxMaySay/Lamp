@@ -3,7 +3,7 @@
     "editor": {
       "blockTypes": {
         "scene": {
-          "label": "Scene",
+          "label": "Scene heading",
           "hint": "INT./EXT. · Location"
         },
         "action": {
@@ -55,7 +55,7 @@
       },
       "block": {
         "placeholderPlain": "Type something, or press Tab to choose a format",
-        "closeScene": "Close scene",
+        "closeScene": "Clear scene heading",
         "linkedCharacter": "Character linked"
       },
       "shot": {

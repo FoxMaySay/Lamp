@@ -21,9 +21,11 @@
         "home": "Project home",
         "write": "Writing",
         "outline": "Outline",
+        "worldview": "Worldview",
         "storyboard": "Storyboard",
         "scenes": "Scenes",
-        "characters": "Characters"
+        "characters": "Characters",
+        "locations": "Locations"
       },
       "nameEditor": {
         "label": "Script name: ",
@@ -151,6 +153,14 @@
             "title": "Outline",
             "description": "Start with the backbone: logline and acts."
           },
+          "worldview": {
+            "title": "Worldview",
+            "description": "Set the era, rules and taboos."
+          },
+          "locations": {
+            "title": "Locations",
+            "description": "Turn recurring settings into location cards."
+          },
           "storyboard": {
             "title": "Storyboard",
             "description": "Break each scene into shootable shots."
@@ -191,11 +201,53 @@
         "saveError": "Couldn't save. Please try again.",
         "saveToast": "Outline saved."
       },
+      "worldview": {
+        "title": "Worldview",
+        "description": "Set the rules and tone of the world first: era, social order, power system and taboos that cannot be broken. The worldview is saved locally with the script.",
+        "loadError": "Couldn't load the worldview. Please try again.",
+        "saveButton": "Save worldview",
+        "placeholder": "For example: The story takes place in a near-future harbor city. Whenever heavy fog rolls in, the old clock tower stops for a minute…",
+        "textareaAriaLabel": "Worldview",
+        "charCount": "{count} characters",
+        "dirty": "Unsaved changes · Press Cmd/Ctrl + S to save",
+        "clean": "Saved locally",
+        "leaveTitle": "Leave this page?",
+        "leaveMessage": "The worldview has unsaved changes that will be lost if you leave.",
+        "stay": "Stay here",
+        "discard": "Discard changes",
+        "saveAndLeave": "Save and leave",
+        "saveError": "Couldn't save. Please try again.",
+        "saveToast": "Worldview saved."
+      },
+      "locations": {
+        "title": "Locations",
+        "count": "{count} locations",
+        "editTitle": "Edit location",
+        "editDescription": "\"{name}\" is detected automatically from scene headings; add a description here.",
+        "descriptionLabel": "Description",
+        "descriptionPlaceholder": "Layout, atmosphere, furnishings, hidden exits…",
+        "errorTooLong": "The content exceeds the length limit.",
+        "loadError": "Couldn't load locations. Please try again.",
+        "emptyTitle": "No locations yet",
+        "emptyDescription": "Enter a location in a scene heading on the writing page and its card appears here automatically.",
+        "sceneCount": "{count} appearances",
+        "noDescription": "No description yet",
+        "editAriaLabel": "Edit location {name}",
+        "updateToast": "Location description saved.",
+        "save": "Save description",
+        "saveError": "Couldn't save. Please try again.",
+        "missing": "This location no longer exists."
+      },
       "scenes": {
         "title": "Scene management",
         "description": "Scripts and storyboards are organized by scene: each scene is a card on the writing page. Expand a scene to see which characters appear and how many lines each speaks; the pencil renames it, the arrows reorder. New scenes are added from the sidebar board.",
         "fieldTitle": "Scene title",
         "fieldLocation": "Location",
+        "locationPlaceholder": "Choose an existing location or type a new one",
+        "new": "New scene",
+        "createTitle": "New scene",
+        "createToast": "Scene created.",
+        "createError": "Couldn't create the scene. Please try again.",
         "titleRequired": "Enter a scene title.",
         "emptyTitle": "No scenes yet",
         "emptyDescription": "Add a scene with the \"+\" in the sidebar scene board, then come back here to review its cast and dialogue counts.",

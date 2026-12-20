@@ -72,6 +72,14 @@ export interface ScriptPropRecord {
   updatedAt: string
 }
 
+export interface ScriptLocationRecord {
+  id: string
+  name: string
+  description: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface ScriptStoryboardRecord {
   id: string
   sceneId: string
@@ -83,6 +91,12 @@ export interface ScriptStoryboardRecord {
 }
 
 export interface ScriptOutlineRecord {
+  content: string
+  contentChars: number
+  updatedAt: string
+}
+
+export interface ScriptWorldviewRecord {
   content: string
   contentChars: number
   updatedAt: string
@@ -108,8 +122,10 @@ export interface ScriptRecord {
   updatedAt: string
   cover: ScriptCoverDto | null
   outline: ScriptOutlineRecord | null
+  worldview: ScriptWorldviewRecord | null
   characters: ScriptCharacterRecord[]
   relations: ScriptCharacterRelationRecord[]
+  locations: ScriptLocationRecord[]
   props: ScriptPropRecord[]
   storyboards: ScriptStoryboardRecord[]
   scenes: ScriptSceneRecord[]
@@ -576,8 +592,10 @@ function readGraph(db: DatabaseSync): StoreFile {
       updatedAt: text(row, 'updated_at'),
       cover: parseCover(nullableText(row, 'cover_json')),
       outline: null,
+      worldview: null,
       characters: [],
       relations: [],
+      locations: [],
       props: [],
       storyboards: [],
       scenes: [],
@@ -599,6 +617,41 @@ function readGraph(db: DatabaseSync): StoreFile {
       contentChars: integer(row, 'content_chars'),
       updatedAt: text(row, 'updated_at'),
     }
+  }
+
+  const worldviewRows = db.prepare(`
+    SELECT script_id, content, content_chars, updated_at
+    FROM script_worldviews
+  `).all()
+  for (const row of worldviewRows) {
+    const script = scripts.get(text(row, 'script_id'))
+    if (!script) {
+      continue
+    }
+    script.worldview = {
+      content: text(row, 'content'),
+      contentChars: integer(row, 'content_chars'),
+      updatedAt: text(row, 'updated_at'),
+    }
+  }
+
+  const locationRows = db.prepare(`
+    SELECT id, script_id, name, description, created_at, updated_at
+    FROM script_locations
+    ORDER BY script_id ASC, created_at ASC, id ASC
+  `).all()
+  for (const row of locationRows) {
+    const script = scripts.get(text(row, 'script_id'))
+    if (!script) {
+      continue
+    }
+    script.locations.push({
+      id: text(row, 'id'),
+      name: text(row, 'name'),
+      description: text(row, 'description'),
+      createdAt: text(row, 'created_at'),
+      updatedAt: text(row, 'updated_at'),
+    })
   }
 
   const sceneRows = db.prepare(`
@@ -821,7 +874,9 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       DELETE FROM script_scenes;
       DELETE FROM script_character_relations;
       DELETE FROM script_characters;
+      DELETE FROM script_locations;
       DELETE FROM script_props;
+      DELETE FROM script_worldviews;
       DELETE FROM script_outlines;
       DELETE FROM skills;
       DELETE FROM app_profile;
@@ -855,6 +910,14 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
     const insertOutline = db.prepare(`
       INSERT INTO script_outlines (script_id, content, content_chars, updated_at)
       VALUES (?, ?, ?, ?)
+    `)
+    const insertWorldview = db.prepare(`
+      INSERT INTO script_worldviews (script_id, content, content_chars, updated_at)
+      VALUES (?, ?, ?, ?)
+    `)
+    const insertLocation = db.prepare(`
+      INSERT INTO script_locations (id, script_id, name, description, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
     `)
     const insertScene = db.prepare(`
       INSERT INTO script_scenes (
@@ -903,6 +966,24 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
           script.outline.content,
           script.outline.contentChars,
           script.outline.updatedAt,
+        )
+      }
+      if (script.worldview) {
+        insertWorldview.run(
+          script.id,
+          script.worldview.content,
+          script.worldview.contentChars,
+          script.worldview.updatedAt,
+        )
+      }
+      for (const location of script.locations) {
+        insertLocation.run(
+          location.id,
+          script.id,
+          location.name,
+          location.description,
+          location.createdAt,
+          location.updatedAt,
         )
       }
       for (const scene of script.scenes) {

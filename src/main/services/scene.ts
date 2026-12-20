@@ -33,6 +33,7 @@ import { summarizeScriptSceneCast } from '@shared/utils/script-cast'
 import { countScriptChars } from '@shared/utils/script-text'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
+import { syncScriptLocations } from './location'
 import { requireScene, requireScript, sortScenes, touchScript } from './script-access'
 import { assertScriptBlocks, assertScriptBody, assertScriptLine } from './validation'
 
@@ -228,6 +229,7 @@ export function writeSceneBlocks(
   scene.contentChars = countScriptBlockChars(plan.blocks)
   scene.updatedAt = now
   pruneOrphanCharacters(script, before)
+  syncScriptLocations(script, now)
   touchScript(script, now)
   return scene.blocks
 }
@@ -272,6 +274,7 @@ export async function createScriptScene(
     }
     touchScript(script, now)
     script.scenes.push(scene)
+    syncScriptLocations(script, now)
     return toSceneDto(scriptId, scene)
   })
 }
@@ -354,6 +357,7 @@ export async function updateScriptScene(
     if (plan) {
       pruneOrphanCharacters(script, before)
     }
+    syncScriptLocations(script, now)
     touchScript(script, now)
     return toSceneDto(scriptId, scene)
   })
@@ -407,6 +411,7 @@ export async function deleteScriptScene(
     state.aiEdits = state.aiEdits.filter(edit => edit.sceneId !== sceneId)
     const now = nowIso()
     pruneOrphanCharacters(script, before)
+    syncScriptLocations(script, now)
     touchScript(script, now)
     return null
   })

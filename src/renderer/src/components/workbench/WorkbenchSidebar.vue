@@ -6,7 +6,7 @@
 import type { Component } from 'vue'
 import Button from '@renderer/components/ui/Button.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
-import { ArrowLeft, Clapperboard, Film, House, ListTree, PenLine, Users } from 'lucide-vue-next'
+import { ArrowLeft, BookOpen, Clapperboard, Film, House, ListTree, MapPin, PenLine, Users } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -41,6 +41,12 @@ const navItems = computed<NavItem[]>(() => {
       path: `${base}/write`,
     },
     {
+      name: 'workbench-worldview',
+      labelKey: 'script.shell.sidebar.worldview',
+      icon: BookOpen,
+      path: `${base}/worldview`,
+    },
+    {
       name: 'workbench-outline',
       labelKey: 'script.shell.sidebar.outline',
       icon: ListTree,
@@ -52,6 +58,12 @@ const navItems = computed<NavItem[]>(() => {
       icon: Users,
       path: `${base}/characters`,
       matchNested: true,
+    },
+    {
+      name: 'workbench-locations',
+      labelKey: 'script.shell.sidebar.locations',
+      icon: MapPin,
+      path: `${base}/locations`,
     },
     {
       name: 'workbench-storyboard',

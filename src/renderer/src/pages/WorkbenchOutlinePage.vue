@@ -11,6 +11,7 @@ import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import MarkdownField from '@renderer/components/ui/MarkdownField.vue'
 import Modal from '@renderer/components/ui/Modal.vue'
+import WorkbenchPageHeader from '@renderer/components/workbench/WorkbenchPageHeader.vue'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useScriptOutline } from '@renderer/composables/useScriptOutline'
 import { useToast } from '@renderer/composables/useToast'
@@ -183,59 +184,63 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-3xl flex-col gap-5 px-8 py-8">
-    <section class="flex justify-end">
-      <Button
-        variant="primary"
-        size="sm"
-        :disabled="!dirty || saving"
-        @click="persist"
+  <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
+    <WorkbenchPageHeader :title="t('script.shell.outline.title')">
+      <template #actions>
+        <Button
+          variant="primary"
+          size="sm"
+          :disabled="!dirty || saving"
+          @click="persist"
+        >
+          <Loader2 v-if="saving" class="size-3.5 animate-spin" />
+          <Save v-else class="size-3.5" :stroke-width="1.8" />
+          {{ t('script.shell.outline.saveButton') }}
+        </Button>
+      </template>
+    </WorkbenchPageHeader>
+
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <div
+        v-if="loading && !outline"
+        class="text-[13px] text-muted"
       >
-        <Loader2 v-if="saving" class="size-3.5 animate-spin" />
-        <Save v-else class="size-3.5" :stroke-width="1.8" />
-        {{ t('script.shell.outline.saveButton') }}
-      </Button>
-    </section>
-
-    <div
-      v-if="loading && !outline"
-      class="text-[13px] text-muted"
-    >
-      {{ t('app.common.loading') }}
-    </div>
-
-    <Alert
-      v-else-if="error"
-      tone="error"
-      :message="t('script.shell.outline.loadError')"
-    >
-      <Button variant="outline" size="sm" class="mt-3" @click="load">
-        {{ t('script.shell.common.retry') }}
-      </Button>
-    </Alert>
-
-    <template v-else>
-      <MarkdownField
-        v-model="draft"
-        :placeholder="t('script.shell.outline.placeholder')"
-        :aria-label="t('script.shell.outline.textareaAriaLabel')"
-        :maxlength="SCRIPT_OUTLINE_MAX_LENGTH"
-        :rows="14"
-        size="md"
-        :show-counter="false"
-      />
-
-      <Alert v-if="saveError" tone="error" inline :message="saveError" />
-
-      <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-        <span class="font-mono text-muted">
-          {{ t('script.shell.outline.charCount', { count: numberFormat.format(charCount) }) }}
-        </span>
-        <span :class="dirty ? 'text-warning' : 'text-muted'">
-          {{ dirty ? t('script.shell.outline.dirty') : t('script.shell.outline.clean') }}
-        </span>
+        {{ t('app.common.loading') }}
       </div>
-    </template>
+
+      <Alert
+        v-else-if="error"
+        tone="error"
+        :message="t('script.shell.outline.loadError')"
+      >
+        <Button variant="outline" size="sm" class="mt-3" @click="load">
+          {{ t('script.shell.common.retry') }}
+        </Button>
+      </Alert>
+
+      <template v-else>
+        <MarkdownField
+          v-model="draft"
+          :placeholder="t('script.shell.outline.placeholder')"
+          :aria-label="t('script.shell.outline.textareaAriaLabel')"
+          :maxlength="SCRIPT_OUTLINE_MAX_LENGTH"
+          :rows="14"
+          size="md"
+          :show-counter="false"
+        />
+
+        <Alert v-if="saveError" tone="error" inline :message="saveError" />
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+          <span class="font-mono text-muted">
+            {{ t('script.shell.outline.charCount', { count: numberFormat.format(charCount) }) }}
+          </span>
+          <span :class="dirty ? 'text-warning' : 'text-muted'">
+            {{ dirty ? t('script.shell.outline.dirty') : t('script.shell.outline.clean') }}
+          </span>
+        </div>
+      </template>
+    </div>
 
     <Modal
       :open="leaveOpen"

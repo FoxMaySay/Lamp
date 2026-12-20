@@ -16,7 +16,7 @@ import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError, call } from '@renderer/lib/api'
 import { SCRIPT_TRASH_RETENTION_DAYS } from '@shared/types'
-import { ArrowRight, Clapperboard, Film, ImageIcon, ListTree, PenLine, Trash2 } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, Clapperboard, Film, ImageIcon, ListTree, MapPin, PenLine, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
@@ -97,6 +97,20 @@ const entries = computed<EntryCard[]>(() => {
       description: t('script.shell.overview.entries.outline.description'),
       icon: ListTree,
       to: `${base}/outline`,
+    },
+    {
+      key: 'worldview',
+      title: t('script.shell.overview.entries.worldview.title'),
+      description: t('script.shell.overview.entries.worldview.description'),
+      icon: BookOpen,
+      to: `${base}/worldview`,
+    },
+    {
+      key: 'locations',
+      title: t('script.shell.overview.entries.locations.title'),
+      description: t('script.shell.overview.entries.locations.description'),
+      icon: MapPin,
+      to: `${base}/locations`,
     },
     {
       key: 'storyboard',

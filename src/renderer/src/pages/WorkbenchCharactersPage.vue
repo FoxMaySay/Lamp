@@ -15,6 +15,7 @@ import EmptyState from '@renderer/components/ui/EmptyState.vue'
 import Field from '@renderer/components/ui/Field.vue'
 import Input from '@renderer/components/ui/Input.vue'
 import Modal from '@renderer/components/ui/Modal.vue'
+import WorkbenchPageHeader from '@renderer/components/workbench/WorkbenchPageHeader.vue'
 import { useScriptCharacters } from '@renderer/composables/useScriptCharacters'
 import { useScriptDetail } from '@renderer/composables/useScriptDetail'
 import { useToast } from '@renderer/composables/useToast'
@@ -138,27 +139,20 @@ async function submitCreate(): Promise<void> {
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-5xl flex-col gap-6 px-8 py-8">
-    <header class="flex flex-wrap items-end justify-between gap-4">
-      <div class="min-w-0">
-        <div class="flex items-center gap-2.5">
-          <span class="h-5 w-1 shrink-0 rounded-full bg-accent" />
-          <h1 class="font-display text-[22px] leading-tight font-semibold text-ink">
-            {{ t('script.shell.characters.title') }}
-          </h1>
-          <Badge v-if="characters.length > 0">
-            {{ t('script.shell.characters.count', { count: characters.length }) }}
-          </Badge>
-        </div>
-        <p class="mt-2 max-w-2xl text-[12.5px] leading-5 text-muted">
-          {{ t('script.shell.characters.description') }}
-        </p>
-      </div>
-      <Button variant="primary" size="sm" @click="openCreate">
-        <UserPlus class="size-3.5" :stroke-width="1.8" />
-        {{ t('script.shell.characters.new') }}
-      </Button>
-    </header>
+  <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-8 py-8">
+    <WorkbenchPageHeader :title="t('script.shell.characters.title')">
+      <template #meta>
+        <Badge v-if="characters.length > 0">
+          {{ t('script.shell.characters.count', { count: characters.length }) }}
+        </Badge>
+      </template>
+      <template #actions>
+        <Button variant="primary" size="sm" @click="openCreate">
+          <UserPlus class="size-3.5" :stroke-width="1.8" />
+          {{ t('script.shell.characters.new') }}
+        </Button>
+      </template>
+    </WorkbenchPageHeader>
 
     <div v-if="loading && characters.length === 0" class="py-10 text-center text-[13px] text-muted">
       {{ t('app.common.loading') }}

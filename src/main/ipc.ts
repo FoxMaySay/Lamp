@@ -28,12 +28,14 @@ import type {
   ScriptCharacterUpdateInput,
   ScriptCreateInput,
   ScriptExportInput,
+  ScriptLocationUpdateInput,
   ScriptOutlineUpdateInput,
   ScriptSceneCreateInput,
   ScriptSceneReorderInput,
   ScriptSceneUpdateInput,
   ScriptStoryboardCreateInput,
   ScriptUpdateInput,
+  ScriptWorldviewUpdateInput,
   SkillCreateInput,
   SkillImportInput,
   SkillUpdateInput,
@@ -74,6 +76,10 @@ import {
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { getScriptExport } from './services/export'
 import { setAppLocale } from './services/locale'
+import {
+  listScriptLocations,
+  updateScriptLocation,
+} from './services/location'
 import { createNote, deleteNote, listNotes, updateNote } from './services/note'
 import { getScriptOutline, saveScriptOutline } from './services/outline'
 import { getProfile, saveProfile } from './services/profile'
@@ -110,6 +116,7 @@ import {
   listScriptStoryboards,
 } from './services/storyboard'
 import { checkDesktopUpdates, getUpdateState, setAutoCheckUpdates } from './services/update'
+import { getScriptWorldview, saveScriptWorldview } from './services/worldview'
 
 function asInput<T>(value: unknown): T {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -216,6 +223,14 @@ export function registerIpcHandlers(store: LocalStore, runner: AiRunner, getWind
   handle('outline:get', scriptId => getScriptOutline(store, String(scriptId)))
   handle('outline:save', (scriptId, input) =>
     saveScriptOutline(store, String(scriptId), asInput<ScriptOutlineUpdateInput>(input)))
+
+  handle('worldview:get', scriptId => getScriptWorldview(store, String(scriptId)))
+  handle('worldview:save', (scriptId, input) =>
+    saveScriptWorldview(store, String(scriptId), asInput<ScriptWorldviewUpdateInput>(input)))
+
+  handle('locations:list', scriptId => listScriptLocations(store, String(scriptId)))
+  handle('locations:update', (scriptId, locationId, input) =>
+    updateScriptLocation(store, String(scriptId), String(locationId), asInput<ScriptLocationUpdateInput>(input)))
 
   handle('storyboards:list', (scriptId, sceneId) =>
     listScriptStoryboards(store, String(scriptId), optionalId(sceneId)))
