@@ -1,5 +1,8 @@
 /**
  * Inspiration notes: free-form text cards stored pinned first then newest, each with a persisted card height.
+ *
+ * Notes keep their line breaks: CRLF is unified and control characters other than tab/newline are
+ * dropped. The length limit counts code points, so an emoji costs one character.
  */
 
 import type { NoteCreateInput, NoteDto, NoteUpdateInput } from '@shared/types'
@@ -16,10 +19,6 @@ import { DomainError } from './errors'
 
 const CONTROL_PATTERN = /[\p{Cc}\p{Cf}\p{Cs}]/gu
 
-/**
- * Notes keep their line breaks: CRLF is unified and control characters other than tab/newline are
- * dropped. The length limit counts code points, so an emoji costs one character.
- */
 function normalizeNoteContent(raw: string): string {
   return raw
     .replace(/\r\n?/gu, '\n')
@@ -108,7 +107,7 @@ export async function createNote(store: LocalStore, input: NoteCreateInput): Pro
     state.notes.push(record)
     sortNotes(state.notes)
     return toDto(record)
-  })
+  }, ['notes'])
 }
 
 export async function updateNote(
@@ -144,7 +143,7 @@ export async function updateNote(
     note.updatedAt = nowIso()
     sortNotes(state.notes)
     return toDto(note)
-  })
+  }, ['notes'])
 }
 
 export async function deleteNote(store: LocalStore, noteId: string): Promise<null> {
@@ -154,6 +153,6 @@ export async function deleteNote(store: LocalStore, noteId: string): Promise<nul
       throw new DomainError('NOTE_NOT_FOUND', { noteId })
     }
     state.notes.splice(index, 1)
-  })
+  }, ['notes'])
   return null
 }

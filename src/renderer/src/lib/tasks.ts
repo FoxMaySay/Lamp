@@ -1,13 +1,16 @@
 /**
  * Task presentation metadata shared by the row, the group header and the detail panel: status and
- * priority icons with their semantic tones, plus due-date labels and chip styling.
+ * priority icons with their semantic tones, due-date labels, recurrence labels and error copy.
  *
  * Tones come from design tokens only, so the same metadata works across light, dark and eye-care.
+ * Priority menu order is highest first, matching `TASK_PRIORITY_MENU_ORDER`.
  */
 
-import type { TaskPriority, TaskRecurrence, TaskStatus } from '@shared/types'
+import type { TaskDto, TaskPriority, TaskRecurrence, TaskStatus } from '@shared/types'
 import type { TaskDueState } from '@shared/utils/task'
 import type { Component } from 'vue'
+import type { useI18n } from 'vue-i18n'
+import { ApiError } from '@renderer/lib/api'
 import { TASK_PRIORITIES } from '@shared/types'
 import { shiftDateKey } from '@shared/utils/date'
 import {
@@ -42,7 +45,6 @@ export const TASK_PRIORITY_META: Record<TaskPriority, TaskMeta> = {
   4: { icon: TriangleAlert, className: 'text-danger' },
 }
 
-/** Highest priority first, matching the order of the row's priority menu. */
 export const TASK_PRIORITY_MENU_ORDER: TaskPriority[] = [
   ...TASK_PRIORITIES,
 ].reverse()
@@ -102,4 +104,48 @@ export function dueDateToneClass(dueState: TaskDueState | null): string {
     return 'bg-warning-soft text-warning-soft-foreground'
   }
   return 'bg-surface-2 text-muted'
+}
+
+type Translate = ReturnType<typeof useI18n>['t']
+
+export function buildTaskDueText(
+  task: Pick<TaskDto, 'dueDate' | 'recurrence'>,
+  todayKey: string,
+  locale: string,
+  t: Translate,
+): { dateLabel: string | null, label: string, ariaLabel: string } {
+  const recurrenceLabel = t(TASK_RECURRENCE_LABEL_KEYS[task.recurrence])
+  const dateLabel = task.dueDate === null
+    ? null
+    : formatDueDateLabel(task.dueDate, todayKey, locale, {
+        today: t('app.tasks.due.today'),
+        tomorrow: t('app.tasks.due.tomorrow'),
+      })
+  if (dateLabel === null) {
+    return {
+      dateLabel: null,
+      label: '',
+      ariaLabel: t('app.tasks.due.set'),
+    }
+  }
+  const recurring = task.recurrence !== 'none'
+  return {
+    dateLabel,
+    label: recurring
+      ? t('app.tasks.recurrence.withDate', { recurrence: recurrenceLabel, date: dateLabel })
+      : dateLabel,
+    ariaLabel: recurring
+      ? t('app.tasks.due.chipAriaRecurring', { date: dateLabel, recurrence: recurrenceLabel })
+      : t('app.tasks.due.chipAria', { date: dateLabel }),
+  }
+}
+
+export function taskFailureMessage(cause: unknown, t: Translate): string {
+  const name = cause instanceof ApiError
+    ? cause.data.name
+    : 'INTERNAL_ERROR'
+  const key = name === 'INVALID_TASK_INPUT' || name === 'TASK_NOT_FOUND' || name === 'STORE_WRITE_FAILED'
+    ? name
+    : 'INTERNAL_ERROR'
+  return t(`app.tasks.errors.${key}`)
 }

@@ -3,9 +3,10 @@
  * Tasks page: Linear-style status-grouped list with filters, quick capture, keyboard shortcuts and
  * an overlay detail panel.
  *
- * Every mutation persists through useTasks and replaces the local DTO; a failure reloads the list so
- * the UI never keeps an optimistic value the database rejected. `C` opens quick capture unless the
- * user is typing, and Escape unwinds the composer before the detail panel.
+ * Every mutation persists through useTasks and updates the shared task list; a failure reloads the
+ * list so the UI never keeps an optimistic value the database rejected. `C` opens quick capture
+ * unless the user is typing, and Escape unwinds the composer. Escape for the detail dialog is left
+ * to Modal/Reka so unsaved title edits still save and nested popovers close before the dialog.
  */
 
 import type { ProjectDto, TaskDto, TaskFilter, TaskStatus, TaskUpdateInput } from '@shared/types'
@@ -23,8 +24,7 @@ import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
 import { useProjects } from '@renderer/composables/useProjects'
 import { useTasks } from '@renderer/composables/useTasks'
 import { useToast } from '@renderer/composables/useToast'
-import { ApiError } from '@renderer/lib/api'
-import { TASK_STATUS_META } from '@renderer/lib/tasks'
+import { TASK_STATUS_META, taskFailureMessage } from '@renderer/lib/tasks'
 import { isTaskFilter, TASK_FILTERS, TASK_STATUSES, TASK_TITLE_MAX_LENGTH } from '@shared/types'
 import { toLocalDateKey } from '@shared/utils/date'
 import { matchesTaskFilter, taskDueToday } from '@shared/utils/task'
@@ -203,17 +203,7 @@ watch(projectsRevision, () => {
 })
 
 function failureMessage(cause: unknown): string {
-  const name = cause instanceof ApiError
-    ? cause.data.name
-    : 'INTERNAL_ERROR'
-  switch (name) {
-    case 'INVALID_TASK_INPUT':
-    case 'TASK_NOT_FOUND':
-    case 'STORE_WRITE_FAILED':
-      return t(`app.tasks.errors.${name}`)
-    default:
-      return t('app.tasks.errors.INTERNAL_ERROR')
-  }
+  return taskFailureMessage(cause, t)
 }
 
 function showFailure(cause: unknown, title = t('app.tasks.opFailed')): void {
@@ -344,10 +334,6 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     if (composing.value) {
       closeComposer()
-      return
-    }
-    if (selectedId.value !== null) {
-      selectedId.value = null
     }
     return
   }

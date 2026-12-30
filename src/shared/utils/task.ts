@@ -4,8 +4,14 @@
  *
  * One comparator keeps the persisted list, the composable state and the grouped page in the same
  * order: status group first, then newest first within the group (done by completion time).
- * A recurring task keeps one row; `dueDate` is its current occurrence, completing it advances
- * `dueDate` in the main process, and later occurrences are derived on demand for list and calendar.
+ * An open recurring series keeps one row whose `dueDate` is its current occurrence (so an overdue
+ * series stays overdue). Completing it in the main process turns that row into a standalone `done`
+ * record and creates the next open occurrence; future occurrences are derived on demand from
+ * `dueDate`, weekly by 7-day steps and monthly aligned to `recurrenceAnchorDay` clamped to month
+ * length. Completed occurrences are ordinary `done` tasks with `completedAt`, so `stats.ts` counts
+ * them without special cases.
+ * `taskDueToday` matches a local day for open recurring tasks, and `dueDate` itself for non-recurring
+ * or terminal tasks.
  */
 
 import type { TaskDto, TaskFilter, TaskRecurrence } from '../types/task'
@@ -135,7 +141,6 @@ const RECURRENCE_RULES: Record<RecurrenceKind, RecurrenceRule> = {
   },
 }
 
-/** Whether a task has an occurrence on the given local calendar day. */
 export function taskOccursOnDate(task: RecurringTask, dateKey: string): boolean {
   if (task.dueDate === null || dateKey < task.dueDate) {
     return false
@@ -147,7 +152,6 @@ export function taskOccursOnDate(task: RecurringTask, dateKey: string): boolean 
   return rule.occursOn(task.dueDate, dateKey, monthlyAnchorDay(task, task.dueDate))
 }
 
-/** First occurrence on or after `fromKey`, or null when a non-recurring task is already past. */
 export function nextTaskOccurrence(task: RecurringTask, fromKey: string): string | null {
   if (task.dueDate === null) {
     return null
@@ -164,15 +168,6 @@ export function nextTaskOccurrence(task: RecurringTask, fromKey: string): string
   return rule.nextOnOrAfter(task.dueDate, fromKey, monthlyAnchorDay(task, task.dueDate))
 }
 
-/**
- * Date shown on the task list, detail panel and stats. `dueDate` is always the current occurrence,
- * so an overdue recurring task stays overdue instead of jumping to a future date.
- */
-export function taskDisplayDueDate(task: Pick<TaskDto, 'dueDate'>, _todayKey: string): string | null {
-  return task.dueDate
-}
-
-/** Whether the task belongs in the "today" quick filter for the given local calendar day. */
 export function taskDueToday(task: TaskDto, todayKey: string): boolean {
   if (task.dueDate === null) {
     return false

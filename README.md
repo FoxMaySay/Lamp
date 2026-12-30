@@ -16,9 +16,10 @@ Lamp is a single-user Electron app for capturing ideas and tracking personal tas
 
 ### Tasks
 
-- Status-grouped list (In progress / Todo / Backlog / Done / Canceled) with collapsible groups and All / Today / Upcoming / Done filters.
-- Quick capture with `C` then `Enter`; priority from none to urgent and an optional due date with today / tomorrow / next week presets.
-- Markdown description, metadata and deletion in the side detail panel; the panel never pushes the list around.
+- Status-grouped list (Todo / In progress / Done / Canceled) with collapsible groups, status filters and Urgent / Today / Starred quick filters.
+- Quick capture with `C` then `Enter`; priority (none to urgent), starring, due date and recurrence edited inline on each row.
+- Due-date popover with today / tomorrow / next week presets and none / daily / weekly / monthly recurrence rules.
+- Markdown description, metadata and deletion confirmation in a modal detail dialog; each completed recurring occurrence is saved as a completed task (counted in stats and the heatmap) and the next occurrence is scheduled automatically.
 - Due dates are local calendar days, with semantic colors for overdue and due-today tasks.
 
 ### Inspiration board
@@ -94,14 +95,14 @@ src/
   renderer/   Vue 3 app: task list, board, settings, components, composables, i18n bundles
   shared/     Framework-free types and pure utilities
 docs/
-  DATABASE.md SQLite schema, migrations and persistence strategy (in Chinese)
+  DATABASE.md SQLite schema and persistence strategy (in Chinese)
 ```
 
 Main and renderer share types and pure functions through `@shared`; the renderer never touches Node, the database or the filesystem directly.
 
 ## Documentation
 
-- [Database schema](docs/DATABASE.md) — tables, indexes, migrations and read/write strategy (in Chinese).
+- [Database schema](docs/DATABASE.md) — tables, indexes and read/write strategy (in Chinese).
 
 ## License
 

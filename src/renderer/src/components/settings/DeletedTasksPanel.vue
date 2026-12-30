@@ -13,15 +13,16 @@ import EmptyState from '@renderer/components/ui/EmptyState.vue'
 import { useProjects } from '@renderer/composables/useProjects'
 import { useTasks } from '@renderer/composables/useTasks'
 import { useToast } from '@renderer/composables/useToast'
+import { taskFailureMessage } from '@renderer/lib/tasks'
 import { RotateCcw, Trash2 } from 'lucide-vue-next'
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SettingsSectionCard from './SettingsSectionCard.vue'
 
 const { t, locale } = useI18n()
 const toast = useToast()
 const { deletedTasks, deletedLoading, deletedError, loadDeleted, restore, purge } = useTasks()
-const { load: loadProjects } = useProjects()
+const { revision: projectsRevision, load: loadProjects } = useProjects()
 
 const busyId = ref<string | null>(null)
 const purgeTarget = ref<TaskDto | null>(null)
@@ -33,10 +34,12 @@ onMounted(() => {
   void loadDeleted()
 })
 
+watch(projectsRevision, () => {
+  void loadDeleted()
+})
+
 function describe(cause: unknown): string {
-  return cause instanceof Error
-    ? cause.message
-    : String(cause)
+  return taskFailureMessage(cause, t)
 }
 
 function deletedAtLabel(value: string | null): string {
@@ -158,9 +161,8 @@ async function confirmPurge(): Promise<void> {
             {{ t('app.settings.deletedTasks.restore') }}
           </Button>
           <Button
-            variant="ghost"
+            variant="danger-soft"
             size="sm"
-            class="text-danger hover:text-danger"
             :disabled="busyId !== null"
             @click="requestPurge(task)"
           >

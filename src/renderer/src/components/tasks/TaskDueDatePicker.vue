@@ -3,13 +3,17 @@
  * Shared task due-date popover: quick presets, a localized month calendar and a recurrence rule.
  *
  * The in-app calendar replaces the native date input so date picking follows the app's UI and never
- * opens an OS-level popup. Grid cells derive from UTC date keys because a due date is a local
- * calendar day without a time. Choosing a recurrence without a date starts it on today.
+ * opens an OS-level popup. Grid cells reuse `lib/calendar.ts` UTC date keys (Monday-first, Sunday
+ * in column 6) because a due date is a local calendar day without a time; weekday labels count from
+ * Monday 2024-01-01. Choosing a recurrence without a date starts it on today.
  */
 
+import type { CalendarDay } from '@renderer/lib/calendar'
 import type { TaskRecurrence, TaskUpdateInput } from '@shared/types'
 import Button from '@renderer/components/ui/Button.vue'
 import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
+import Tooltip from '@renderer/components/ui/Tooltip.vue'
+import { buildMonthGrid, DAYS_IN_WEEK, shiftMonthKey, toMonthKey } from '@renderer/lib/calendar'
 import { isTaskRecurrence, TASK_RECURRENCES } from '@shared/types'
 import { shiftDateKey } from '@shared/utils/date'
 import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
@@ -28,47 +32,9 @@ const emit = defineEmits<{ change: [input: TaskUpdateInput] }>()
 const { t, locale } = useI18n()
 
 const DAY_MS = 86_400_000
-const DAYS_IN_WEEK = 7
-const WEEKS_IN_GRID = 6
-
-interface CalendarDay {
-  key: string
-  day: number
-  inMonth: boolean
-}
-
-function toDateKey(date: Date): string {
-  return date.toISOString().slice(0, 10)
-}
-
-function toMonthKey(dateKey: string): string {
-  return dateKey.slice(0, 7)
-}
 
 function monthStart(month: string): Date {
   return new Date(`${month}-01T00:00:00.000Z`)
-}
-
-function shiftMonth(month: string, delta: number): string {
-  const date = monthStart(month)
-  date.setUTCMonth(date.getUTCMonth() + delta)
-  return toMonthKey(toDateKey(date))
-}
-
-function buildMonth(month: string): CalendarDay[] {
-  const first = monthStart(month)
-  // Monday-first grid: the UTC weekday 0 (Sunday) becomes column 6.
-  const offset = (first.getUTCDay() + 6) % 7
-  const start = new Date(first)
-  start.setUTCDate(1 - offset)
-  return Array.from({ length: WEEKS_IN_GRID * DAYS_IN_WEEK }, (_, index) => {
-    const date = new Date(start.getTime() + index * DAY_MS)
-    return {
-      key: toDateKey(date),
-      day: date.getUTCDate(),
-      inMonth: date.getUTCMonth() === first.getUTCMonth(),
-    }
-  })
 }
 
 const open = ref(false)
@@ -80,7 +46,7 @@ watch(open, (value) => {
   }
 })
 
-const days = computed(() => buildMonth(cursor.value))
+const days = computed(() => buildMonthGrid(cursor.value).flat())
 
 const monthLabel = computed(() =>
   new Intl.DateTimeFormat(locale.value, {
@@ -94,7 +60,6 @@ const weekdayLabels = computed(() => {
     weekday: 'narrow',
     timeZone: 'UTC',
   })
-  // 2024-01-01 was a Monday, matching the first grid column.
   return Array.from(
     { length: DAYS_IN_WEEK },
     (_, index) => formatter.format(new Date(Date.UTC(2024, 0, 1) + index * DAY_MS)),
@@ -157,7 +122,7 @@ function dayClass(day: CalendarDay): string[] {
     return ['bg-surface-2 font-medium text-ink hover:bg-fill']
   }
   return [
-    day.inMonth ? 'text-ink-soft' : 'text-muted/40',
+    day.inMonth ? 'text-ink-soft' : 'text-muted',
     'hover:bg-fill',
   ]
 }
@@ -205,23 +170,27 @@ function select(value: string | null): void {
         </div>
 
         <div class="flex items-center justify-between px-0.5">
-          <button
-            type="button"
-            class="grid size-7 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink"
-            :aria-label="t('app.tasks.due.prevMonth')"
-            @click="cursor = shiftMonth(cursor, -1)"
-          >
-            <ChevronLeft class="size-4" :stroke-width="1.8" />
-          </button>
+          <Tooltip :content="t('app.tasks.due.prevMonth')">
+            <button
+              type="button"
+              class="grid size-7 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink"
+              :aria-label="t('app.tasks.due.prevMonth')"
+              @click="cursor = shiftMonthKey(cursor, -1)"
+            >
+              <ChevronLeft class="size-4" :stroke-width="1.8" />
+            </button>
+          </Tooltip>
           <span class="text-[13px] font-medium text-ink">{{ monthLabel }}</span>
-          <button
-            type="button"
-            class="grid size-7 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink"
-            :aria-label="t('app.tasks.due.nextMonth')"
-            @click="cursor = shiftMonth(cursor, 1)"
-          >
-            <ChevronRight class="size-4" :stroke-width="1.8" />
-          </button>
+          <Tooltip :content="t('app.tasks.due.nextMonth')">
+            <button
+              type="button"
+              class="grid size-7 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink"
+              :aria-label="t('app.tasks.due.nextMonth')"
+              @click="cursor = shiftMonthKey(cursor, 1)"
+            >
+              <ChevronRight class="size-4" :stroke-width="1.8" />
+            </button>
+          </Tooltip>
         </div>
 
         <div class="mt-1 grid grid-cols-7">

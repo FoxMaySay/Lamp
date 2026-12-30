@@ -3,12 +3,13 @@
  *
  * Completed tasks are bucketed by the local calendar day of `completedAt`. The activity heatmap
  * spans whole Monday-first weeks from the Monday on or before January 1 to the Sunday on or after
- * December 31, using `null` cells for the padding days outside the year.
+ * December 31, using `null` cells for the padding days outside the year. Monday-first weekday
+ * offsets map UTC weekday 0 (Sunday) to column 6.
  */
 
 import type { TaskDto, TaskPriority, TaskStatus } from '../types/task'
 import { shiftDateKey, toLocalDateKey } from './date'
-import { isTaskOpen, taskDisplayDueDate, taskDueState } from './task'
+import { isTaskOpen, taskDueState } from './task'
 
 export type ActivityLevel = 0 | 1 | 2 | 3 | 4
 
@@ -68,7 +69,6 @@ function activityLevel(count: number): ActivityLevel {
   return 4
 }
 
-/** Monday-first weekday offset: Monday is 0 and Sunday is 6. */
 function mondayIndex(dateKey: string): number {
   const weekday = new Date(`${dateKey}T00:00:00.000Z`).getUTCDay()
   return (weekday + 6) % 7
@@ -198,7 +198,7 @@ export function buildTaskStats(tasks: TaskDto[], todayKey: string): TaskStats {
       starred += 1
     }
     if (isTaskOpen(task)) {
-      byDue[taskDueState(taskDisplayDueDate(task, todayKey), todayKey) ?? 'none'] += 1
+      byDue[taskDueState(task.dueDate, todayKey) ?? 'none'] += 1
     }
   }
 

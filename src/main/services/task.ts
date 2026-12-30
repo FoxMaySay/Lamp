@@ -7,11 +7,15 @@
  * Deleting only stamps `deletedAt`, so the row survives in the deleted-task bin until it is purged.
  * Restoring a task also reopens its soft-deleted project so the task always returns to a container.
  * A recurrence rule requires a due date; clearing the due date clears the recurrence. Completing
- * a recurring task advances `dueDate` to the next occurrence and keeps the task open; a calendar
- * completion can pin the occurrence being completed with `occurrenceDate`.
+ * a recurring task materializes the completed occurrence as an independent non-recurring `done`
+ * task with `completedAt` (so stats, the heatmap, the done list and calendar history count it like
+ * any task) and creates a fresh `todo` row carrying the series forward to the next occurrence with
+ * the same monthly anchor. A calendar completion can pin the completed occurrence date with
+ * `occurrenceDate`, which must not skip ahead to a future occurrence while an earlier current
+ * occurrence is still pending. Active tasks may only be created inside an active project.
  */
 
-import type { TaskCreateInput, TaskDto, TaskPriority, TaskRecurrence, TaskStatus, TaskUpdateInput } from '@shared/types'
+import type { TaskDto, TaskPriority, TaskRecurrence, TaskStatus } from '@shared/types'
 import type { LocalStore, TaskRecord } from '../data/store'
 import {
   isTaskPriority,
@@ -28,7 +32,7 @@ import { restoreTaskProject } from './project'
 
 const CONTROL_PATTERN = /[\p{Cc}\p{Cs}]/gu
 const DATE_KEY_PATTERN = /^(?!0000)\d{4}-\d{2}-\d{2}$/u
-type TaskInput = Partial<Record<keyof TaskCreateInput | keyof TaskUpdateInput, unknown>>
+type TaskInput = Record<string, unknown>
 
 function invalid(field: string): DomainError {
   return new DomainError('INVALID_TASK_INPUT', { resource: 'task', field })
@@ -185,7 +189,7 @@ export async function createTask(store: LocalStore, input: TaskInput): Promise<T
     : null
 
   return store.update((state) => {
-    if (!state.projects.some(project => project.id === projectId)) {
+    if (!state.projects.some(project => project.id === projectId && project.deletedAt === null)) {
       throw invalid('projectId')
     }
     const now = nowIso()
@@ -209,7 +213,7 @@ export async function createTask(store: LocalStore, input: TaskInput): Promise<T
     }
     state.tasks.push(record)
     return toDto(record)
-  })
+  }, ['tasks'])
 }
 
 export async function updateTask(
@@ -278,19 +282,14 @@ export async function updateTask(
       throw invalid('occurrenceDate')
     }
     const now = nowIso()
+    const todayKey = toLocalDateKey(new Date(now))
+    if (occurrenceDate !== undefined && occurrenceDate > todayKey && occurrenceDate !== task.dueDate) {
+      throw invalid('occurrenceDate')
+    }
     const completingRecurring = status === 'done'
       && task.status !== 'done'
       && nextRecurrence !== 'none'
       && nextDueDate !== null
-    let resolvedDueDate = nextDueDate
-    if (completingRecurring) {
-      const todayKey = toLocalDateKey(new Date(now))
-      const selectedKey = occurrenceDate ?? nextDueDate
-      const baseKey = selectedKey > todayKey
-        ? selectedKey
-        : todayKey
-      resolvedDueDate = nextTaskOccurrence(nextRule, shiftDateKey(baseKey, 1)) ?? nextDueDate
-    }
     if (title !== undefined) {
       task.title = title
     }
@@ -303,16 +302,42 @@ export async function updateTask(
     if (starred !== undefined) {
       task.starred = starred
     }
-    if (dueDate !== undefined || recurrence !== undefined || completingRecurring) {
-      task.dueDate = resolvedDueDate
+    if (completingRecurring && nextDueDate !== null) {
+      const completedKey = occurrenceDate ?? nextDueDate
+      const baseKey = completedKey > todayKey
+        ? completedKey
+        : todayKey
+      const nextOccurrenceKey = nextTaskOccurrence(nextRule, shiftDateKey(baseKey, 1)) ?? nextDueDate
+      state.tasks.push({
+        id: uuid7(),
+        projectId: task.projectId,
+        title: task.title,
+        description: task.description,
+        status: 'todo',
+        priority: task.priority,
+        starred: task.starred,
+        dueDate: nextOccurrenceKey,
+        recurrence: nextRecurrence,
+        recurrenceAnchorDay: nextAnchorDay,
+        completedAt: null,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      })
+      task.dueDate = completedKey
+      task.recurrence = 'none'
+      task.recurrenceAnchorDay = null
+      task.status = 'done'
+      task.completedAt = now
+      task.updatedAt = now
+      return toDto(task)
+    }
+    if (dueDate !== undefined || recurrence !== undefined) {
+      task.dueDate = nextDueDate
       task.recurrence = nextRecurrence
       task.recurrenceAnchorDay = nextAnchorDay
     }
-    if (completingRecurring) {
-      task.status = 'todo'
-      task.completedAt = null
-    }
-    else if (status !== undefined && status !== task.status) {
+    if (status !== undefined && status !== task.status) {
       task.status = status
       task.completedAt = status === 'done'
         ? now
@@ -320,7 +345,7 @@ export async function updateTask(
     }
     task.updatedAt = now
     return toDto(task)
-  })
+  }, ['tasks'])
 }
 
 export async function deleteTask(store: LocalStore, taskId: string): Promise<null> {
@@ -332,7 +357,7 @@ export async function deleteTask(store: LocalStore, taskId: string): Promise<nul
     const now = nowIso()
     task.deletedAt = now
     task.updatedAt = now
-  })
+  }, ['tasks'])
   return null
 }
 
@@ -346,7 +371,7 @@ export async function restoreTask(store: LocalStore, taskId: string): Promise<Ta
     task.deletedAt = null
     task.updatedAt = nowIso()
     return toDto(task)
-  })
+  }, ['tasks', 'projects'])
 }
 
 export async function purgeTask(store: LocalStore, taskId: string): Promise<null> {
@@ -356,6 +381,6 @@ export async function purgeTask(store: LocalStore, taskId: string): Promise<null
       throw new DomainError('TASK_NOT_FOUND', { taskId })
     }
     state.tasks.splice(index, 1)
-  })
+  }, ['tasks'])
   return null
 }

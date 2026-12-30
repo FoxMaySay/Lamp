@@ -4,23 +4,24 @@
  *
  * The whole row opens the detail panel; interactive controls stop propagation so changes never
  * also select the task. Starred rows use the shared accent surface to highlight the full row.
+ * The due-date control uses one trigger element for both empty and set states: swapping a Reka
+ * `as-child` trigger keeps the removed element as anchor and reopens the popover at a corner.
  */
 
 import type { TaskDto, TaskUpdateInput } from '@shared/types'
 import TaskDueDatePicker from '@renderer/components/tasks/TaskDueDatePicker.vue'
 import Tooltip from '@renderer/components/ui/Tooltip.vue'
 import {
+  buildTaskDueText,
   dueDateToneClass,
-  formatDueDateLabel,
   TASK_PRIORITY_KEYS,
   TASK_PRIORITY_MENU_ORDER,
   TASK_PRIORITY_META,
-  TASK_RECURRENCE_LABEL_KEYS,
   TASK_STATUS_META,
 } from '@renderer/lib/tasks'
 import { TASK_STATUSES } from '@shared/types'
 import { shiftDateKey } from '@shared/utils/date'
-import { taskDisplayDueDate, taskDueState } from '@shared/utils/task'
+import { taskDueState } from '@shared/utils/task'
 import {
   Calendar,
   CalendarClock,
@@ -60,29 +61,10 @@ const { t, locale } = useI18n()
 
 const statusMeta = computed(() => TASK_STATUS_META[props.task.status])
 const priorityMeta = computed(() => TASK_PRIORITY_META[props.task.priority])
-const displayDueDate = computed(() => taskDisplayDueDate(props.task, props.todayKey))
-const dueState = computed(() => taskDueState(displayDueDate.value, props.todayKey))
-const recurrent = computed(() => props.task.recurrence !== 'none')
-const recurrenceLabel = computed(() =>
-  t(TASK_RECURRENCE_LABEL_KEYS[props.task.recurrence]))
-const dueDateLabel = computed(() => displayDueDate.value === null
-  ? ''
-  : formatDueDateLabel(displayDueDate.value, props.todayKey, locale.value, {
-      today: t('app.tasks.due.today'),
-      tomorrow: t('app.tasks.due.tomorrow'),
-    }))
-const dueLabel = computed(() => {
-  if (displayDueDate.value === null) {
-    return ''
-  }
-  if (!recurrent.value) {
-    return dueDateLabel.value
-  }
-  return t('app.tasks.recurrence.withDate', {
-    recurrence: recurrenceLabel.value,
-    date: dueDateLabel.value,
-  })
-})
+const dueState = computed(() => taskDueState(props.task.dueDate, props.todayKey))
+const dueText = computed(() => buildTaskDueText(props.task, props.todayKey, locale.value, t))
+const dueLabel = computed(() => dueText.value.label)
+const dueTriggerLabel = computed(() => dueText.value.ariaLabel)
 const tomorrowKey = computed(() => shiftDateKey(props.todayKey, 1))
 const starActionLabel = computed(() => props.task.starred
   ? t('app.tasks.star.remove')
@@ -94,23 +76,9 @@ const starButtonClass = computed(() => props.task.starred
   ? 'text-accent-soft-foreground'
   : 'text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100')
 
-// One trigger element for both states: Reka keeps the removed element as its anchor when an
-// as-child trigger is swapped, which would reopen the popover in a viewport corner.
 const dueTriggerClass = computed(() => props.task.dueDate === null
   ? 'grid size-7 place-items-center text-muted opacity-0 transition-opacity hover:bg-fill-hover focus-visible:opacity-100 group-hover:opacity-100'
   : `flex h-7 items-center gap-1 px-1.5 transition-colors ${dueDateToneClass(dueState.value)}`)
-const dueTriggerLabel = computed(() => {
-  if (props.task.dueDate === null) {
-    return t('app.tasks.due.set')
-  }
-  if (recurrent.value) {
-    return t('app.tasks.due.chipAriaRecurring', {
-      date: dueDateLabel.value,
-      recurrence: recurrenceLabel.value,
-    })
-  }
-  return t('app.tasks.due.chipAria', { date: dueDateLabel.value })
-})
 
 function toggleStar(): void {
   emit('update', { starred: !props.task.starred })

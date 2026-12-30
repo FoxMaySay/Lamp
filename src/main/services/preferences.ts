@@ -33,5 +33,5 @@ export async function setPreferences(
     for (const [key, value] of Object.entries(entries)) {
       state.preferences[key] = value
     }
-  })
+  }, ['app_preferences'])
 }

@@ -13,13 +13,18 @@ import {
   TASK_PRIORITY_META,
   TASK_STATUS_META,
 } from '@renderer/lib/tasks'
+import { isTaskStatusTerminal } from '@shared/types'
 import { Star } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps<{
-  task: TaskDto
-}>()
+const props = withDefaults(
+  defineProps<{
+    task: TaskDto
+    toggleDisabled?: boolean
+  }>(),
+  { toggleDisabled: false },
+)
 
 const emit = defineEmits<{
   select: []
@@ -31,7 +36,7 @@ const { t } = useI18n()
 const statusMeta = computed(() => TASK_STATUS_META[props.task.status])
 const priorityMeta = computed(() => TASK_PRIORITY_META[props.task.priority])
 const done = computed(() => props.task.status === 'done')
-const terminal = computed(() => done.value || props.task.status === 'canceled')
+const terminal = computed(() => isTaskStatusTerminal(props.task.status))
 const toggleLabel = computed(() => done.value
   ? t('app.calendar.reopenTask')
   : t('app.calendar.completeTask'))
@@ -47,9 +52,10 @@ const priorityLabel = computed(() =>
     <Tooltip :content="toggleLabel">
       <button
         type="button"
-        class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-fill-hover"
+        class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors enabled:hover:bg-fill-hover disabled:cursor-not-allowed disabled:opacity-50"
         :aria-label="toggleLabel"
         :aria-pressed="done"
+        :disabled="props.toggleDisabled"
         @click.stop="emit('toggle')"
       >
         <component

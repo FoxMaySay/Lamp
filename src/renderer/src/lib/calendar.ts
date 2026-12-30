@@ -2,8 +2,8 @@
  * Month-grid helpers for the calendar page.
  *
  * Due dates are local-calendar `YYYY-MM-DD` keys without a timezone; grid math uses UTC so DST
- * transitions never shift a cell into the wrong day or week. Weeks start on Monday to match the
- * existing due-date picker.
+ * transitions never shift a cell into the wrong day or week. Weeks start on Monday (UTC weekday 0
+ * Sunday maps to column 6) to match the due-date picker.
  */
 
 export const DAYS_IN_WEEK = 7
@@ -54,7 +54,6 @@ export function buildMonthGrid(monthKey: string): CalendarWeek[] {
   if (Number.isNaN(first.getTime())) {
     return []
   }
-  // Monday-first offset: UTC weekday 0 (Sunday) becomes column 6.
   const offset = (first.getUTCDay() + 6) % 7
   const start = new Date(first)
   start.setUTCDate(1 - offset)

@@ -3,11 +3,15 @@
  * Calendar page: month-first task calendar with per-day due tasks, paging, a selected-day agenda,
  * inline quick add, status filtering and the shared task detail dialog.
  *
- * Every mutation persists through useTasks and replaces the local DTO; a failure reloads the list so
- * the grid never keeps an optimistic value the store rejected. Tasks are grouped by local due-date
- * keys; open recurring tasks are expanded across matching current/future grid cells, while terminal
- * recurring tasks only appear on their recorded due date, so a task without a due date never appears
- * on the calendar.
+ * Every mutation persists through useTasks and updates the shared task list; a failure reloads the
+ * list so the grid never keeps an optimistic value the store rejected. Tasks are grouped by local
+ * due-date keys; open recurring tasks are expanded across matching current/future grid cells, while
+ * canceled recurring tasks and standalone completed occurrence records only appear on their due
+ * date, so a task without a due date never appears on the calendar. Sidebar project deletions
+ * trigger a task reload via `projectsRevision`.
+ * Future non-current occurrences of a recurring series cannot be toggled complete because advancing
+ * the cursor past them would drop the pending current occurrence. Weekday labels count from Monday
+ * 2024-01-01, matching the Monday-first grid.
  */
 
 import type { CalendarDay } from '@renderer/lib/calendar'
@@ -25,7 +29,6 @@ import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
 import { useProjects } from '@renderer/composables/useProjects'
 import { useTasks } from '@renderer/composables/useTasks'
 import { useToast } from '@renderer/composables/useToast'
-import { ApiError } from '@renderer/lib/api'
 import {
   buildMonthGrid,
   DAYS_IN_WEEK,
@@ -33,8 +36,8 @@ import {
   shiftMonthKey,
   toMonthKey,
 } from '@renderer/lib/calendar'
-import { TASK_RECURRENCE_LABEL_KEYS } from '@renderer/lib/tasks'
-import { TASK_TITLE_MAX_LENGTH } from '@shared/types'
+import { TASK_RECURRENCE_LABEL_KEYS, taskFailureMessage } from '@renderer/lib/tasks'
+import { isTaskStatusTerminal, TASK_TITLE_MAX_LENGTH } from '@shared/types'
 import { shiftDateKey, toLocalDateKey } from '@shared/utils/date'
 import { isTaskOpen, taskOccursOnDate } from '@shared/utils/task'
 import { useIntervalFn } from '@vueuse/core'
@@ -55,6 +58,7 @@ const { tasks, loading, error, load, create, update, remove } = useTasks()
 const {
   projects,
   loading: projectsLoading,
+  revision: projectsRevision,
   load: loadProjects,
 } = useProjects()
 
@@ -131,7 +135,6 @@ const weekdayLabels = computed(() => {
     weekday: 'short',
     timeZone: 'UTC',
   })
-  // 2024-01-01 was a Monday, matching the first grid column.
   const monday = Date.UTC(2024, 0, 1)
   return Array.from(
     { length: DAYS_IN_WEEK },
@@ -183,6 +186,10 @@ watch(error, (failure) => {
   }
 })
 
+watch(projectsRevision, () => {
+  void load()
+})
+
 function isCalendarFilter(value: unknown): value is CalendarFilter {
   return typeof value === 'string' && (CALENDAR_FILTERS as readonly string[]).includes(value)
 }
@@ -210,17 +217,7 @@ function dayMoreCount(key: string): number {
 }
 
 function failureMessage(cause: unknown): string {
-  const name = cause instanceof ApiError
-    ? cause.data.name
-    : 'INTERNAL_ERROR'
-  switch (name) {
-    case 'INVALID_TASK_INPUT':
-    case 'TASK_NOT_FOUND':
-    case 'STORE_WRITE_FAILED':
-      return t(`app.tasks.errors.${name}`)
-    default:
-      return t('app.tasks.errors.INTERNAL_ERROR')
-  }
+  return taskFailureMessage(cause, t)
 }
 
 function showFailure(cause: unknown, title = t('app.tasks.opFailed')): void {
@@ -238,6 +235,11 @@ function setSelectedDate(key: string): void {
     composerDraft.value = ''
   }
   cursorMonth.value = toMonthKey(key)
+}
+
+function selectCell(key: string): void {
+  setSelectedDate(key)
+  void focusDay(key)
 }
 
 function goToMonth(monthKey: string): void {
@@ -313,7 +315,7 @@ function dayButtonClass(day: CalendarDay): string {
     return 'bg-accent-soft font-semibold text-accent-soft-foreground hover:bg-accent-line'
   }
   if (!day.inMonth) {
-    return 'font-medium text-muted/50 hover:bg-fill hover:text-ink'
+    return 'font-medium text-muted hover:bg-fill hover:text-ink'
   }
   return 'font-medium text-ink-soft hover:bg-fill hover:text-ink'
 }
@@ -333,10 +335,6 @@ function dayCellClass(day: CalendarDay, dayIndex: number, weekIndex: number): st
         ? 'bg-surface hover:bg-default'
         : 'bg-canvas hover:bg-default',
   ]
-}
-
-function taskTerminal(task: TaskDto): boolean {
-  return task.status === 'done' || task.status === 'canceled'
 }
 
 function taskDotClass(task: TaskDto): string {
@@ -407,7 +405,14 @@ function updateSelected(input: TaskUpdateInput): void {
   }
 }
 
+function toggleDisabled(task: TaskDto, dateKey: string): boolean {
+  return task.recurrence !== 'none' && dateKey > todayKey.value && dateKey !== task.dueDate
+}
+
 function toggleComplete(task: TaskDto, dateKey: string): void {
+  if (toggleDisabled(task, dateKey)) {
+    return
+  }
   if (task.status === 'done') {
     void applyUpdate(task, { status: 'todo' })
     return
@@ -591,7 +596,7 @@ async function confirmDelete(): Promise<void> {
                   :aria-selected="day.key === selectedKey"
                   class="flex min-h-[96px] min-w-0 cursor-pointer flex-col p-1.5 transition-colors"
                   :class="dayCellClass(day, dayIndex, weekIndex)"
-                  @click="setSelectedDate(day.key)"
+                  @click="selectCell(day.key)"
                 >
                   <div class="flex h-6 items-center justify-between gap-1">
                     <button
@@ -634,7 +639,7 @@ async function confirmDelete(): Promise<void> {
                       />
                       <span
                         class="min-w-0 flex-1 truncate"
-                        :class="taskTerminal(task) ? 'line-through' : undefined"
+                        :class="isTaskStatusTerminal(task.status) ? 'line-through' : undefined"
                       >
                         {{ task.title }}
                       </span>
@@ -748,6 +753,7 @@ async function confirmDelete(): Promise<void> {
                   v-for="task in selectedTasks"
                   :key="task.id"
                   :task="task"
+                  :toggle-disabled="toggleDisabled(task, selectedKey)"
                   @select="openTask(task, selectedKey)"
                   @toggle="toggleComplete(task, selectedKey)"
                 />

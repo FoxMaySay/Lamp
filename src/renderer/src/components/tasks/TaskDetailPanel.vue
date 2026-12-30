@@ -16,10 +16,9 @@ import Modal from '@renderer/components/ui/Modal.vue'
 import Select from '@renderer/components/ui/Select.vue'
 import Textarea from '@renderer/components/ui/Textarea.vue'
 import {
-  formatDueDateLabel,
+  buildTaskDueText,
   TASK_PRIORITY_KEYS,
   TASK_PRIORITY_META,
-  TASK_RECURRENCE_LABEL_KEYS,
   TASK_STATUS_META,
 } from '@renderer/lib/tasks'
 import {
@@ -30,7 +29,6 @@ import {
   TASK_STATUSES,
   TASK_TITLE_MAX_LENGTH,
 } from '@shared/types'
-import { taskDisplayDueDate } from '@shared/utils/task'
 import { Calendar, ChevronDown, Trash2 } from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -79,40 +77,9 @@ const priorityOptions = computed(() => TASK_PRIORITIES.map(value => ({
   iconClass: TASK_PRIORITY_META[value].className,
 })))
 
-const displayDueDate = computed(() => taskDisplayDueDate(props.task, props.todayKey))
-const recurrent = computed(() => props.task.recurrence !== 'none')
-const recurrenceLabel = computed(() =>
-  t(TASK_RECURRENCE_LABEL_KEYS[props.task.recurrence]))
-const dueDateLabel = computed(() => displayDueDate.value === null
-  ? null
-  : formatDueDateLabel(displayDueDate.value, props.todayKey, locale.value, {
-      today: t('app.tasks.due.today'),
-      tomorrow: t('app.tasks.due.tomorrow'),
-    }))
-const dueLabel = computed(() => {
-  if (dueDateLabel.value === null) {
-    return t('app.tasks.due.set')
-  }
-  if (!recurrent.value) {
-    return dueDateLabel.value
-  }
-  return t('app.tasks.recurrence.withDate', {
-    recurrence: recurrenceLabel.value,
-    date: dueDateLabel.value,
-  })
-})
-const dueTriggerLabel = computed(() => {
-  if (dueDateLabel.value === null) {
-    return t('app.tasks.due.set')
-  }
-  if (recurrent.value) {
-    return t('app.tasks.due.chipAriaRecurring', {
-      date: dueDateLabel.value,
-      recurrence: recurrenceLabel.value,
-    })
-  }
-  return t('app.tasks.due.chipAria', { date: dueDateLabel.value })
-})
+const dueText = computed(() => buildTaskDueText(props.task, props.todayKey, locale.value, t))
+const dueLabel = computed(() => dueText.value.label || t('app.tasks.due.set'))
+const dueTriggerLabel = computed(() => dueText.value.ariaLabel)
 
 function saveTitle(): void {
   const next = titleDraft.value

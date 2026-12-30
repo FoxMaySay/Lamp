@@ -1,6 +1,6 @@
 # 数据库架构
 
-> 本文描述 lamp 本地持久化层（SQLite）的存储位置、连接配置、表结构、字段属性、索引及读写策略。实现代码见 `src/main/data/migrations/` 与 `src/main/data/store.ts`。
+> 本文描述 lamp 本地持久化层（SQLite）的存储位置、连接配置、表结构、字段属性、索引及读写策略。实现代码见 `src/main/data/schema.ts` 与 `src/main/data/store.ts`。
 
 ## 1. 总体设计
 
@@ -9,7 +9,7 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 19`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 组织 | 全部 DDL 统一写在 `src/main/data/schema.ts` 的 `SCHEMA_SQL` 中，无迁移文件、无版本升级逻辑；打开时以 `CREATE TABLE IF NOT EXISTS` 幂等建表 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
 | 数据模型 | 4 张表：`notes` 为灵感便签，`projects` 为任务项目，`tasks` 为个人任务，`app_preferences` 为本机键值偏好 |
 
@@ -46,7 +46,6 @@ app_preferences  (0..n) 键值对
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 保持与历史库一致的连接语义 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `19` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -101,8 +100,8 @@ app_preferences  (0..n) 键值对
 | `status` | TEXT | 否 | `'todo'` | `NOT NULL`，`CHECK (status IN ('todo', 'in_progress', 'done', 'canceled'))` | 状态；数组顺序 `todo → in_progress → done → canceled` 同时是列表分组顺序 |
 | `priority` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (priority IN (0, 1, 2, 3, 4))` | 优先级：`0` 无、`1` 低、`2` 中、`3` 高、`4` 紧急 |
 | `starred` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (starred IN (0, 1))` | 是否星标；星标任务在任务列表中整行高亮 |
-| `due_date` | TEXT | 是 | `NULL` | `CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')` | 本地日历截止日期（`YYYY-MM-DD`），不含时间、不做时区换算；循环任务中为当前待完成的发生日期，完成后推进到下一次发生日期 |
-| `recurrence` | TEXT | 否 | `'none'` | `NOT NULL`，`CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly'))` | 循环规则：不循环、每天、每周、每月；非 `none` 时要求 `due_date` 非空，清除截止日期时同步重置为 `none`。循环任务保持一行记录，完成当前发生时主进程把 `due_date` 推进到下一次并保持任务未完成；日历把未完成循环任务展开到当前及未来匹配日期，已取消/终态循环任务只出现在 `due_date` 当天。后续日期由 `src/shared/utils/task.ts` 计算（每周按 7 天递推，每月按锚定日对齐并在短月取月末） |
+| `due_date` | TEXT | 是 | `NULL` | `CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')` | 本地日历截止日期（`YYYY-MM-DD`），不含时间、不做时区换算；开放循环任务中为当前待完成的发生日期；完成后该历史行的 `due_date` 固定为该次发生日期，下一次发生日期写入新生成的待办行 |
+| `recurrence` | TEXT | 否 | `'none'` | `NOT NULL`，`CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly'))` | 循环规则：不循环、每天、每周、每月；非 `none` 时要求 `due_date` 非空，清除截止日期时同步重置为 `none`。开放中的循环系列保持一行；完成当前发生时，主进程把原行转为独立的普通已完成任务（`recurrence` 置为 `'none'`、`completed_at` 写入完成时间、`due_date` 保留该次发生日期），并新增一行 `todo` 任务承接下一次发生日期（继承项目、标题、描述、优先级、星标与每月锚点）。因此每次循环完成都会作为普通已完成任务计入统计页的完成数、完成率、优先级分布与年度热力图（热力图按 `completed_at` 本地日统计），并在任务已完成分组和日历对应发生日期独立展示、可单独重开/删除/彻底删除而不影响后续循环。日历只把开放循环任务展开到当前及未来匹配日期；已取消循环任务只出现在 `due_date` 当天。后续日期由 `src/shared/utils/task.ts` 计算（每周按 7 天递推，每月按锚定日对齐并在短月取月末） |
 | `recurrence_anchor_day` | INTEGER | 是 | `NULL` | `CHECK (recurrence_anchor_day IS NULL OR recurrence_anchor_day BETWEEN 1 AND 31)` | 每月循环的日号锚点（1–31）；仅在 `recurrence = 'monthly'` 时非空，跨过短月后仍保留原始日号（如 31 日经 2 月 28 日后下一次仍回到 31 日）；其他循环为 `NULL` |
 | `completed_at` | TEXT | 是 | `NULL` | — | 进入 `done` 时写入，离开 `done` 时置空（ISO-8601 UTC） |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
@@ -122,7 +121,7 @@ app_preferences  (0..n) 键值对
 
 ### 2.5 完整 DDL
 
-与 `src/main/data/migrations/settings.ts`、`src/main/data/migrations/tasks.ts` 保持一致：
+与 `src/main/data/schema.ts` 中的 `SCHEMA_SQL` 完全一致：
 
 ```sql
 CREATE TABLE IF NOT EXISTS app_preferences (
@@ -169,19 +168,11 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 ```
 
-### 2.5 迁移组织方式
+### 2.6 Schema 组织方式
 
-项目尚未正式上线，不按版本号拆分迁移文件，而是按领域分类存放在 `src/main/data/migrations/`，每次打开数据库时幂等执行：
+产品尚未正式上线，数据库不做版本迁移：没有 `migrations/` 目录、没有 `PRAGMA user_version` 版本号判断、没有 `ALTER TABLE ADD COLUMN` 列补齐或历史数据回填脚本。全部四张表（`app_preferences`、`notes`、`projects`、`tasks`）的 `CREATE TABLE IF NOT EXISTS` 语句统一放在 `src/main/data/schema.ts` 的 `SCHEMA_SQL` 中，每次打开数据库时执行一次。改表结构时直接修改 `schema.ts` 并同步本文 2.5 节的 DDL。
 
-| 文件 | 分类 | 内容 |
-| --- | --- | --- |
-| `settings.ts` | 设置与便签 | `app_preferences`、`notes` |
-| `tasks.ts` | 项目与个人任务 | `projects`、`tasks` |
-| `index.ts` | 汇总 | 拼接建表与索引 SQL，维护 `SCHEMA_VERSION`、兼容列清单，以及被移除模块的旧表清理语句 |
-
-打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`；当 `user_version` 小于 `SCHEMA_VERSION`（19）时先执行 `DROP_LEGACY_TABLES_SQL` 删除已移除模块留下的表，再把旧 `backlog` 任务迁移为 `todo`，然后为已有每月循环任务按 `due_date` 回填 `recurrence_anchor_day`，随后把 `user_version` 写为 19，最后执行索引脚本。版本 16 引入项目与任务的 `project_id`；版本 17 为 `projects` 补充 `deleted_at`，使项目软删除和随任务恢复成为可能；版本 18 为 `tasks` 补充 `recurrence`，已有任务默认 `none`；版本 19 为 `tasks` 补充 `recurrence_anchor_day`，保证每月循环跨短月后不丢失锚定日。首次项目列表读取会创建默认项目。
-
-被删除的历史表（按子表在前的顺序）：`script_ai_edits`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`、`script_ai_conversations`、`script_storyboards`、`script_scenes`、`script_character_relations`、`script_characters`、`script_locations`、`script_props`、`script_worldviews`、`script_outlines`、`scripts`、`skills`、`app_profile`、`todos`。升级时会连同这些表里的历史数据一起移除，且不可恢复。其中 `todos` 是预发布阶段遗留的扁平待办表（自增整数主键、无状态字段），结构与新的 `tasks` 表不兼容，因此随升级丢弃而不是迁移。
+首次项目列表读取时，若尚无活动项目会自动创建默认项目（`name = ''`），并修复活动任务的项目归属不变量；其余读取不触发写库。由于旧结构的开发库不会被原地迁移，修改列结构后如沿用旧 `lamp.db`，需先退出应用并手动删除用户数据目录中的 `lamp.db`（含 `-wal` / `-shm`）让应用重建空库。
 
 ## 3. 读写与持久化策略
 
@@ -195,7 +186,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 ### 3.2 写入
 
 - 所有领域服务通过 `LocalStore.update(state => ...)` 在内存聚合对象上做变更，领域校验在变更前完成；校验失败不落库，并把内存恢复为调用前快照。
-- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，清空 `notes` / `tasks` / `projects` / `app_preferences` 四张表再整体重新插入，保证内存与磁盘一致。任务的任何字段变更（含标题、Markdown 描述）都会触发整图重写，因此编辑器在失焦或快捷键保存时写入，不逐键写入。
+- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，仅清空并重插本次涉及的表（`store.update(mutate, tables)` 第二个参数指定表名子集；省略时默认四张表全部重写）。任务增删改只传 `['tasks']`，恢复任务传 `['tasks', 'projects']`（可能同时恢复软删除项目），项目创建/重命名/置顶传 `['projects']`，删除项目传 `['projects', 'tasks']`，便签与偏好写入分别只传 `['notes']`、`['app_preferences']`，避免任务变更连带重写便签和偏好表。任务的字段变更在落库时仍会重写 `tasks` 表，因此描述编辑器在失焦或快捷键保存时写入，不逐键写入。
 - 窗口状态这类高频写入走 `setPreference`，只 `INSERT ... ON CONFLICT DO UPDATE` 单行偏好，不重写整库。
 - 任一 SQL 失败执行 `ROLLBACK`，内存恢复到变更前快照，并通过 IPC 返回 `STORE_WRITE_FAILED`（携带数据库路径与原因）。
 - 每次写入都是同步提交，不再有延迟合并队列；`before-quit` 时 `flush()` 会执行 WAL checkpoint 并关闭连接，保证退出后无未落盘数据与残留 WAL。
@@ -210,7 +201,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 
 ## 4. 数据库损坏与备份
 
-- 打开数据库、执行 Schema 或校验版本失败时，记录日志，将 `lamp.db`、`lamp.db-wal`、`lamp.db-shm`（存在时）分别改名为 `*.corrupt-<时间戳>`，随后重建空库。
+- 打开数据库、执行 Schema 或首次读取校验（含列缺失、枚举异常）失败时，记录日志，将 `lamp.db`、`lamp.db-wal`、`lamp.db-shm`（存在时）分别改名为 `*.corrupt-<时间戳>`，随后按 `schema.ts` 重建空库。
 - 备份数据库时应在应用关闭后复制 `lamp.db`（若存在 `-wal` 文件需一并复制，或先正常退出完成 checkpoint）。
 
 ## 5. 内存聚合对象到表的映射

@@ -3,6 +3,8 @@
  *
  * Deleting a project soft-deletes it and archives its active tasks instead of removing either side.
  * Keeping the project row lets restoring any archived task restore the same project container.
+ * Orphaned active tasks fall back to the default project (`name === ''`), never a pinned custom
+ * project. `listProjects` only opens a write transaction when the invariant actually needs repair.
  */
 
 import type { ProjectDeleteResultDto, ProjectDto } from '@shared/types'
@@ -73,6 +75,20 @@ function findActiveProject(state: StoreFile, projectId: string): ProjectRecord |
   return state.projects.find(project => project.id === projectId && project.deletedAt === null)
 }
 
+function defaultProjectId(ordered: ProjectRecord[]): string {
+  return (ordered.find(project => project.name === '') ?? ordered[0]).id
+}
+
+function projectInvariantHolds(state: StoreFile): boolean {
+  const active = activeProjects(state)
+  if (active.length === 0 || active.some((project, index) => project.position !== index)) {
+    return false
+  }
+  const ids = new Set(active.map(project => project.id))
+  return state.tasks.every(task =>
+    task.deletedAt !== null || (task.projectId !== null && ids.has(task.projectId)))
+}
+
 export function ensureProjectInvariant(state: StoreFile): string {
   let ordered = activeProjects(state)
   if (ordered.length === 0) {
@@ -83,13 +99,13 @@ export function ensureProjectInvariant(state: StoreFile): string {
   reindexProjects(ordered)
 
   const projectIds = new Set(ordered.map(project => project.id))
-  const defaultProjectId = ordered[0].id
+  const fallbackId = defaultProjectId(ordered)
   for (const task of state.tasks) {
     if (task.deletedAt === null && (task.projectId === null || !projectIds.has(task.projectId))) {
-      task.projectId = defaultProjectId
+      task.projectId = fallbackId
     }
   }
-  return defaultProjectId
+  return fallbackId
 }
 
 export function restoreTaskProject(state: StoreFile, projectId: string | null): string {
@@ -115,10 +131,14 @@ function projectList(state: StoreFile): ProjectDto[] {
 }
 
 export async function listProjects(store: LocalStore): Promise<ProjectDto[]> {
-  return store.update((state) => {
-    ensureProjectInvariant(state)
+  const state = await store.read()
+  if (projectInvariantHolds(state)) {
     return projectList(state)
-  })
+  }
+  return store.update((draft) => {
+    ensureProjectInvariant(draft)
+    return projectList(draft)
+  }, ['projects', 'tasks'])
 }
 
 export async function createProject(
@@ -139,7 +159,7 @@ export async function createProject(
     }
     state.projects.push(project)
     return toDto(project)
-  })
+  }, ['projects'])
 }
 
 export async function renameProject(
@@ -156,7 +176,7 @@ export async function renameProject(
     project.name = name
     project.updatedAt = nowIso()
     return toDto(project)
-  })
+  }, ['projects'])
 }
 
 export async function pinProject(store: LocalStore, projectId: string): Promise<ProjectDto[]> {
@@ -173,7 +193,7 @@ export async function pinProject(store: LocalStore, projectId: string): Promise<
       reindexProjects(ordered)
     }
     return ordered.map(toDto)
-  })
+  }, ['projects'])
 }
 
 export async function deleteProject(
@@ -209,5 +229,5 @@ export async function deleteProject(
     return {
       projects: remaining.map(toDto),
     }
-  })
+  }, ['projects', 'tasks'])
 }
