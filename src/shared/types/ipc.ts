@@ -3,12 +3,25 @@
  */
 
 import type { ApiResult } from './api'
-import type { AppInfo } from './app'
+import type { ThemeMode } from './theme'
+import type { Todo, TodoFilter } from './todo'
 
 export const IPC_CHANNELS = {
-  appInfo: 'app:info',
+  themeSet: 'app:set-theme',
+  todoList: 'todo:list',
+  todoCreate: 'todo:create',
+  todoRename: 'todo:rename',
+  todoSetCompleted: 'todo:set-completed',
+  todoDelete: 'todo:delete',
 } as const
 
 export interface ElectronApi {
-  info: () => Promise<ApiResult<AppInfo>>
+  setTheme: (theme: ThemeMode) => Promise<ApiResult<void>>
+  todos: {
+    list: (filter: TodoFilter) => Promise<ApiResult<Todo[]>>
+    create: (title: string) => Promise<ApiResult<Todo>>
+    rename: (id: number, title: string) => Promise<ApiResult<Todo>>
+    setCompleted: (id: number, completed: boolean) => Promise<ApiResult<Todo>>
+    remove: (id: number) => Promise<ApiResult<void>>
+  }
 }

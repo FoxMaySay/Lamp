@@ -27,7 +27,8 @@
     "lucide-vue-next": "^1.0.0",
     "reka-ui": "^2.12.0",
     "vue": "^3.5.47",
-    "vue-i18n": "^11.7.3"
+    "vue-i18n": "^11.7.3",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",

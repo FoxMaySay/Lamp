@@ -1,10 +1,14 @@
 /**
- * Renderer entry: installs i18n and mounts the single-page Vue app.
+ * Renderer entry: restores preferences, installs i18n and the router, then mounts the app.
  */
 
 import { createApp } from 'vue'
 import App from './App.vue'
+import { initializePreferences } from './composables/usePreferences'
 import { i18n } from './i18n'
+import { router } from './router'
 import './style.css'
 
-createApp(App).use(i18n).mount('#app')
+initializePreferences()
+
+createApp(App).use(i18n).use(router).mount('#app')

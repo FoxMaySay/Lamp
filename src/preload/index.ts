@@ -5,7 +5,7 @@
  * ApiResult failure shape so callers only ever branch on `ok`.
  */
 
-import type { ApiResult, AppInfo, ElectronApi } from '../shared/types'
+import type { ApiResult, ElectronApi } from '../shared/types'
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC_CHANNELS } from '../shared/types'
 
@@ -27,7 +27,14 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<ApiResult
 }
 
 const api: ElectronApi = {
-  info: () => invoke<AppInfo>(IPC_CHANNELS.appInfo),
+  setTheme: theme => invoke(IPC_CHANNELS.themeSet, { theme }),
+  todos: {
+    list: filter => invoke(IPC_CHANNELS.todoList, { filter }),
+    create: title => invoke(IPC_CHANNELS.todoCreate, { title }),
+    rename: (id, title) => invoke(IPC_CHANNELS.todoRename, { id, title }),
+    setCompleted: (id, completed) => invoke(IPC_CHANNELS.todoSetCompleted, { id, completed }),
+    remove: id => invoke(IPC_CHANNELS.todoDelete, { id }),
+  },
 }
 
 if (process.contextIsolated) {

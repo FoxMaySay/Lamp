@@ -1,16 +1,210 @@
-/*
- * Renderer base sheet: Tailwind 4 utilities plus the app font and background defaults.
+/**
+ * Renderer base sheet: the only source of design tokens plus the app-wide reset.
+ *
+ * Components consume the semantic Tailwind utilities generated here and never literal colors.
  */
 @import 'tailwindcss';
 
-html,
-body,
-#app {
-  height: 100%;
+@theme {
+  /* Surfaces */
+  --color-canvas: #09090a;
+  --color-surface: #121213;
+  --color-subtle: #161617;
+  --color-raised: #1b1b1c;
+  --color-control: #1b1b1c;
+
+  /* Text */
+  --color-fg: #f7f8f8;
+  --color-fg-secondary: #d0d6e0;
+  --color-fg-muted: #8a8f98;
+  --color-fg-disabled: #62666d;
+
+  /* Lines */
+  --color-line-subtle: rgb(255 255 255 / 6%);
+  --color-line: rgb(255 255 255 / 9%);
+  --color-line-strong: rgb(255 255 255 / 14%);
+  --color-line-control: #777980;
+
+  /* Interaction overlays */
+  --color-state-hover: rgb(255 255 255 / 4%);
+  --color-state-pressed: rgb(255 255 255 / 7%);
+  --color-state-selected: rgb(255 255 255 / 6%);
+
+  /* Primary action */
+  --color-action: #e5e5e6;
+  --color-action-fg: #09090a;
+  --color-action-hover: #ffffff;
+
+  /* Brand and feedback */
+  --color-accent: #5e6ad2;
+  --color-accent-hover: #5661c4;
+  --color-focus: #828fff;
+  --color-danger: #eb5757;
+  --color-success: #27a644;
+  --color-warning: #f2c94c;
+  --color-scrim: rgb(0 0 0 / 60%);
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Type scale */
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.125rem;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.3125rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5rem;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.75rem;
+
+  /* Fonts */
+  --font-sans: Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(.25, .46, .45, .94);
+  --default-transition-duration: 100ms;
+
+  /* Elevation */
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 40%);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 28%);
 }
 
-body {
-  margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  -webkit-font-smoothing: antialiased;
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-canvas: #f9f9fa;
+  --color-surface: #ffffff;
+  --color-subtle: #f3f4f5;
+  --color-raised: #ffffff;
+  --color-control: #ffffff;
+
+  --color-fg: #1b1b1b;
+  --color-fg-secondary: #5b5c5e;
+  --color-fg-muted: #68696f;
+  --color-fg-disabled: #9c9c9e;
+
+  --color-line-subtle: rgb(0 0 0 / 6%);
+  --color-line: #e2e2e5;
+  --color-line-strong: #d2d2d6;
+  --color-line-control: #82838a;
+
+  --color-state-hover: rgb(0 0 0 / 4%);
+  --color-state-pressed: rgb(0 0 0 / 7%);
+  --color-state-selected: rgb(0 0 0 / 6%);
+
+  --color-action: #1b1b1b;
+  --color-action-fg: #ffffff;
+  --color-action-hover: #303033;
+
+  --color-focus: #4f5bc4;
+  --color-danger: #c03434;
+  --color-success: #198038;
+  --color-warning: #8a6500;
+  --color-scrim: rgb(0 0 0 / 35%);
+
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 18%);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+:root[data-theme='light'] ::selection {
+  background: rgb(94 106 210 / 22%);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: var(--text-ui);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: rgb(94 106 210 / 32%);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+.dialog-content {
+  transform: translate(-50%, -50%);
+}
+
+.dialog-overlay[data-state='open'] {
+  animation: dialog-overlay-in 200ms var(--ease-out-soft);
+}
+
+.dialog-overlay[data-state='closed'] {
+  animation: dialog-overlay-out 100ms var(--ease-out-soft);
+}
+
+.dialog-content[data-state='open'] {
+  animation: dialog-content-in 200ms var(--ease-out-soft);
+}
+
+.dialog-content[data-state='closed'] {
+  animation: dialog-content-out 100ms var(--ease-out-soft);
+}
+
+@keyframes dialog-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-content-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+}
+
+@keyframes dialog-content-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

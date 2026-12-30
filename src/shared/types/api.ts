@@ -4,7 +4,11 @@
  * The renderer branches on `ok` instead of parsing rejected promises.
  */
 
-export type ApiErrorName = 'INTERNAL_ERROR'
+export type ApiErrorName
+  = | 'INTERNAL_ERROR'
+    | 'VALIDATION_ERROR'
+    | 'NOT_FOUND'
+    | 'DATABASE_ERROR'
 
 export interface ApiError {
   name: ApiErrorName
