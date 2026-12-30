@@ -1,5 +1,5 @@
 /**
- * Personal tasks: title, Markdown description, status, priority and an optional local due date.
+ * Personal tasks: title, Markdown description, status, priority, starring and an optional local due date.
  *
  * The title is normalized to one nonempty line. The description preserves Markdown indentation
  * and line breaks. Length limits count code points. The service owns the completion timestamp.
@@ -79,6 +79,13 @@ function assertPriority(raw: unknown): TaskPriority {
   return raw
 }
 
+function assertStarred(raw: unknown): boolean {
+  if (typeof raw !== 'boolean') {
+    throw invalid('starred')
+  }
+  return raw
+}
+
 function parseDueDate(raw: unknown): string | null {
   if (raw === null) {
     return null
@@ -100,6 +107,7 @@ function toDto(record: TaskRecord): TaskDto {
     description: record.description,
     status: record.status,
     priority: record.priority,
+    starred: record.starred,
     dueDate: record.dueDate,
     completedAt: record.completedAt,
     createdAt: record.createdAt,
@@ -146,6 +154,7 @@ export async function createTask(store: LocalStore, input: TaskInput): Promise<T
       description,
       status,
       priority,
+      starred: false,
       dueDate,
       completedAt: status === 'done'
         ? now
@@ -176,6 +185,9 @@ export async function updateTask(
   const priority = input.priority === undefined
     ? undefined
     : assertPriority(input.priority)
+  const starred = input.starred === undefined
+    ? undefined
+    : assertStarred(input.starred)
   const dueDate = input.dueDate === undefined
     ? undefined
     : parseDueDate(input.dueDate)
@@ -194,6 +206,9 @@ export async function updateTask(
     }
     if (priority !== undefined) {
       task.priority = priority
+    }
+    if (starred !== undefined) {
+      task.starred = starred
     }
     if (dueDate !== undefined) {
       task.dueDate = dueDate

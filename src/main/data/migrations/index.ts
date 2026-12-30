@@ -1,7 +1,7 @@
 /**
  * SQLite migration aggregator: the schema is split by domain category instead of numbered versions.
  *
- * Categories are reconciled idempotently on open so pre-release databases keep working. Version 14
+ * Categories are reconciled idempotently on open so pre-release databases keep working. Version 15
  * migrates the removed backlog status to todo before task rows are read. The upgrade also drops the
  * pre-release flat `todos` table and the removed creator profile table; cleanup runs once, before the
  * version is written back, because those tables no longer exist in the schema.
@@ -10,7 +10,7 @@
 import * as settings from './settings'
 import * as tasks from './tasks'
 
-export const SCHEMA_VERSION = 14
+export const SCHEMA_VERSION = 15
 
 const CATEGORIES = [
   settings,

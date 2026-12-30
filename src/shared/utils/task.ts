@@ -76,15 +76,9 @@ export function taskDueState(dueDate: string | null, todayKey: string): TaskDueS
   return 'later'
 }
 
-export function matchesTaskFilter(task: TaskDto, filter: TaskFilter, todayKey: string): boolean {
+export function matchesTaskFilter(task: TaskDto, filter: TaskFilter): boolean {
   if (filter === 'all') {
     return true
   }
-  if (filter === 'done') {
-    return task.status === 'done'
-  }
-  if (!isTaskOpen(task) || task.dueDate === null) {
-    return false
-  }
-  return task.dueDate <= todayKey
+  return task.status === filter
 }

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /**
  * Compact single-choice control for short option lists (theme, board columns).
+ *
+ * Clearable groups emit an empty value when the active option is clicked again.
  */
 
 import type { Component } from 'vue'
@@ -13,11 +15,14 @@ export interface SegmentOption {
   icon?: Component
 }
 
-defineProps<{
+const props = withDefaults(defineProps<{
   options: SegmentOption[]
   ariaLabel?: string
   size?: 'sm' | 'md'
-}>()
+  clearable?: boolean
+}>(), {
+  clearable: false,
+})
 
 const model = defineModel<string>()
 
@@ -26,6 +31,9 @@ const selected = computed({
   set: (value: string | undefined) => {
     if (value) {
       model.value = value
+    }
+    else if (props.clearable) {
+      model.value = ''
     }
   },
 })

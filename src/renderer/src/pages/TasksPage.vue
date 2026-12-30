@@ -9,12 +9,14 @@
  */
 
 import type { TaskDto, TaskFilter, TaskStatus, TaskUpdateInput } from '@shared/types'
+import PageHeader from '@renderer/components/layout/PageHeader.vue'
 import TaskDetailPanel from '@renderer/components/tasks/TaskDetailPanel.vue'
 import TaskRow from '@renderer/components/tasks/TaskRow.vue'
 import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import ConfirmDialog from '@renderer/components/ui/ConfirmDialog.vue'
 import EmptyState from '@renderer/components/ui/EmptyState.vue'
+import IconButton from '@renderer/components/ui/IconButton.vue'
 import Input from '@renderer/components/ui/Input.vue'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
@@ -53,7 +55,44 @@ const filterSelection = computed<string>({
 })
 const filterOptions = computed(() => TASK_FILTERS.map(value => ({
   value,
-  label: t(`app.tasks.filters.${value}`),
+  label: value === 'all'
+    ? t('app.tasks.filters.all')
+    : t(`app.tasks.status.${value}`),
+})))
+
+const QUICK_FILTERS = ['urgent', 'today', 'starred'] as const
+type TaskQuickFilter = (typeof QUICK_FILTERS)[number]
+type TaskQuickFilterValue = TaskQuickFilter | 'none'
+
+function isTaskQuickFilter(value: unknown): value is TaskQuickFilter {
+  return typeof value === 'string' && (QUICK_FILTERS as readonly string[]).includes(value)
+}
+
+const quickFilterStorage = useStorage<string>('lamp:tasks-quick-filter', 'none')
+const quickFilter = computed<TaskQuickFilterValue>(() => {
+  const value = quickFilterStorage.value
+  return isTaskQuickFilter(value)
+    ? value
+    : 'none'
+})
+const quickFilterSelection = computed<string>({
+  get: () => quickFilter.value,
+  set: (value) => {
+    if (value === '') {
+      quickFilterStorage.value = 'none'
+    }
+    else if (isTaskQuickFilter(value)) {
+      quickFilterStorage.value = value
+    }
+  },
+})
+const quickFilterOptions = computed(() => QUICK_FILTERS.map(value => ({
+  value,
+  label: value === 'urgent'
+    ? t('app.tasks.priority.urgent')
+    : value === 'today'
+      ? t('app.tasks.due.today')
+      : t('app.tasks.filters.starred'),
 })))
 
 const collapsed = ref<Record<TaskStatus, boolean>>({
@@ -64,13 +103,26 @@ const collapsed = ref<Record<TaskStatus, boolean>>({
 })
 
 watch(filter, (value) => {
-  if (value === 'done') {
-    collapsed.value.done = false
+  if (value !== 'all') {
+    collapsed.value[value] = false
   }
 }, { immediate: true })
 
+function matchesQuickFilter(task: TaskDto): boolean {
+  if (quickFilter.value === 'urgent') {
+    return task.priority === 4
+  }
+  if (quickFilter.value === 'today') {
+    return task.dueDate === todayKey.value
+  }
+  if (quickFilter.value === 'starred') {
+    return task.starred
+  }
+  return true
+}
+
 const visibleTasks = computed(() => tasks.value.filter(task =>
-  matchesTaskFilter(task, filter.value, todayKey.value)))
+  matchesTaskFilter(task, filter.value) && matchesQuickFilter(task)))
 
 const groups = computed(() => TASK_STATUSES
   .map(status => ({
@@ -167,8 +219,11 @@ async function addTask(): Promise<void> {
   try {
     const created = await create({ title })
     composerDraft.value = ''
-    if (!matchesTaskFilter(created, filter.value, todayKey.value)) {
+    if (!matchesTaskFilter(created, filter.value)) {
       filterStorage.value = 'all'
+    }
+    if (!matchesQuickFilter(created)) {
+      quickFilterStorage.value = 'none'
     }
     await nextTick()
     composerInput.value?.focus()
@@ -254,18 +309,34 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <div class="h-full min-h-0 overflow-hidden">
     <div class="relative mx-auto flex h-full w-full max-w-[1100px] flex-col gap-4 px-8 py-6">
-      <header class="flex shrink-0 items-center justify-end gap-2.5">
+      <PageHeader :title="t('app.pages.tasks')" />
+
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           v-model="filterSelection"
           :options="filterOptions"
           size="sm"
           :aria-label="t('app.tasks.filterAria')"
         />
-        <Button variant="primary" size="sm" @click="openComposer">
-          <Plus class="size-4" :stroke-width="1.8" />
-          {{ t('app.tasks.newTask') }}
-        </Button>
-      </header>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            v-model="quickFilterSelection"
+            :options="quickFilterOptions"
+            size="sm"
+            clearable
+            :aria-label="t('app.tasks.quickFilterAria')"
+          />
+          <IconButton
+            :label="t('app.tasks.newTask')"
+            variant="primary"
+            class="size-8"
+            @click="openComposer"
+          >
+            <Plus class="size-4" :stroke-width="1.8" />
+          </IconButton>
+        </div>
+      </div>
 
       <form
         v-if="composing"
@@ -369,6 +440,7 @@ function onKeydown(event: KeyboardEvent): void {
                 :today-key="todayKey"
                 @select="selectedId = task.id"
                 @update="input => applyUpdate(task, input)"
+                @remove="requestRemove(task)"
               />
             </ul>
           </section>

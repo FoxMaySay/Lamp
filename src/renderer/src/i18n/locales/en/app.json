@@ -163,10 +163,10 @@
     },
     "tasks": {
       "filterAria": "Task filter",
+      "quickFilterAria": "Task quick filters",
       "filters": {
         "all": "All",
-        "today": "Today",
-        "done": "Done"
+        "starred": "Starred"
       },
       "newTask": "New task",
       "composerPlaceholder": "What needs doing next?",
@@ -176,6 +176,16 @@
       "composerCancel": "Cancel",
       "statusAria": "Change status",
       "priorityMenuAria": "Change priority",
+      "star": {
+        "add": "Add star",
+        "remove": "Remove star"
+      },
+      "contextMenu": {
+        "markComplete": "Mark complete",
+        "dueToday": "Due today",
+        "dueTomorrow": "Due tomorrow",
+        "delete": "Delete task"
+      },
       "status": {
         "todo": "Todo",
         "in_progress": "In progress",

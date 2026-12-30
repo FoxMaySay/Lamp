@@ -9,7 +9,7 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 14`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 15`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
 | 数据模型 | 3 张表：`notes` 为灵感便签，`tasks` 为个人任务，`app_preferences` 为本机键值偏好 |
 
@@ -45,7 +45,7 @@ app_preferences  (0..n) 键值对
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 保持与历史库一致的连接语义 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `14` | 记录 Schema 版本 |
+| `user_version` | `15` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -83,13 +83,14 @@ app_preferences  (0..n) 键值对
 | `description` | TEXT | 否 | `''` | `NOT NULL` | Markdown 描述，应用层上限 10000 字符（`TASK_DESCRIPTION_MAX_LENGTH`） |
 | `status` | TEXT | 否 | `'todo'` | `NOT NULL`，`CHECK (status IN ('todo', 'in_progress', 'done', 'canceled'))` | 状态；数组顺序 `todo → in_progress → done → canceled` 同时是列表分组顺序 |
 | `priority` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (priority IN (0, 1, 2, 3, 4))` | 优先级：`0` 无、`1` 低、`2` 中、`3` 高、`4` 紧急 |
+| `starred` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (starred IN (0, 1))` | 是否星标；星标任务在任务列表中整行高亮 |
 | `due_date` | TEXT | 是 | `NULL` | `CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')` | 本地日历截止日期（`YYYY-MM-DD`），不含时间、不做时区换算 |
 | `completed_at` | TEXT | 是 | `NULL` | — | 进入 `done` 时写入，离开 `done` 时置空（ISO-8601 UTC） |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601），任意字段变更都会刷新 |
 | `deleted_at` | TEXT | 是 | `NULL` | — | 软删除时间（ISO-8601 UTC）：非空表示任务在「已删除任务」中，活动列表不再返回 |
 
-索引：主键 `id`。任务筛选（全部 / 今天 / 即将到期 / 已完成）与分组在渲染层基于已加载数据计算，不落库、不额外建索引。任务筛选偏好保存在 `localStorage` 的 `lamp:tasks-filter`。
+索引：主键 `id`。任务按状态（全部 / 待办 / 进行中 / 已完成 / 已取消）筛选，并可与紧急、今天到期、星标三个快捷条件叠加；筛选与分组在渲染层基于已加载数据计算，不落库、不额外建索引。筛选偏好保存在 `localStorage` 的 `lamp:tasks-filter` 和 `lamp:tasks-quick-filter`。
 
 ### 2.3 `app_preferences`（主进程偏好）
 
@@ -126,6 +127,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   status TEXT NOT NULL DEFAULT 'todo'
     CHECK (status IN ('todo', 'in_progress', 'done', 'canceled')),
   priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1, 2, 3, 4)),
+  starred INTEGER NOT NULL DEFAULT 0 CHECK (starred IN (0, 1)),
   due_date TEXT CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   completed_at TEXT,
   created_at TEXT NOT NULL,
@@ -144,7 +146,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 | `tasks.ts` | 个人任务 | `tasks` |
 | `index.ts` | 汇总 | 拼接建表与索引 SQL，维护 `SCHEMA_VERSION`、兼容列清单，以及被移除模块的旧表清理语句 |
 
-打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`；当 `user_version` 小于 `SCHEMA_VERSION`（14）时先执行 `DROP_LEGACY_TABLES_SQL` 删除已移除模块留下的表，再把旧 `backlog` 任务迁移为 `todo`，随后把 `user_version` 写为 14，最后执行索引脚本。
+打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`；当 `user_version` 小于 `SCHEMA_VERSION`（15）时先执行 `DROP_LEGACY_TABLES_SQL` 删除已移除模块留下的表，再把旧 `backlog` 任务迁移为 `todo`，随后把 `user_version` 写为 15，最后执行索引脚本。
 
 被删除的历史表（按子表在前的顺序）：`script_ai_edits`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`、`script_ai_conversations`、`script_storyboards`、`script_scenes`、`script_character_relations`、`script_characters`、`script_locations`、`script_props`、`script_worldviews`、`script_outlines`、`scripts`、`skills`、`app_profile`、`todos`。升级时会连同这些表里的历史数据一起移除，且不可恢复。其中 `todos` 是预发布阶段遗留的扁平待办表（自增整数主键、无状态字段），结构与新的 `tasks` 表不兼容，因此随升级丢弃而不是迁移。
 

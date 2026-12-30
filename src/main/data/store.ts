@@ -39,6 +39,7 @@ export interface TaskRecord {
   description: string
   status: TaskStatus
   priority: TaskPriority
+  starred: boolean
   dueDate: string | null
   completedAt: string | null
   createdAt: string
@@ -300,7 +301,7 @@ function readGraph(db: DatabaseSync): StoreFile {
   }))
 
   const tasks: TaskRecord[] = db.prepare(`
-    SELECT id, title, description, status, priority, due_date, completed_at, created_at, updated_at, deleted_at
+    SELECT id, title, description, status, priority, starred, due_date, completed_at, created_at, updated_at, deleted_at
     FROM tasks
     ORDER BY created_at ASC, id ASC
   `).all().map((row) => {
@@ -318,6 +319,7 @@ function readGraph(db: DatabaseSync): StoreFile {
       description: text(row, 'description'),
       status,
       priority,
+      starred: integer(row, 'starred') === 1,
       dueDate: textOrNull(row, 'due_date'),
       completedAt: textOrNull(row, 'completed_at'),
       createdAt: text(row, 'created_at'),
@@ -349,8 +351,8 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       VALUES (?, ?, ?, ?, ?, ?)
     `)
     const insertTask = db.prepare(`
-      INSERT INTO tasks (id, title, description, status, priority, due_date, completed_at, created_at, updated_at, deleted_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO tasks (id, title, description, status, priority, starred, due_date, completed_at, created_at, updated_at, deleted_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
 
     for (const [key, value] of Object.entries(state.preferences)) {
@@ -373,6 +375,7 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         task.description,
         task.status,
         task.priority,
+        task.starred ? 1 : 0,
         task.dueDate,
         task.completedAt,
         task.createdAt,

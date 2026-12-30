@@ -163,10 +163,10 @@
     },
     "tasks": {
       "filterAria": "任务筛选",
+      "quickFilterAria": "任务快捷筛选",
       "filters": {
         "all": "全部",
-        "today": "今天",
-        "done": "已完成"
+        "starred": "星标"
       },
       "newTask": "新建任务",
       "composerPlaceholder": "接下来要做什么？",
@@ -176,6 +176,16 @@
       "composerCancel": "取消",
       "statusAria": "更改状态",
       "priorityMenuAria": "更改优先级",
+      "star": {
+        "add": "添加星标",
+        "remove": "取消星标"
+      },
+      "contextMenu": {
+        "markComplete": "标记完成",
+        "dueToday": "今天到期",
+        "dueTomorrow": "明天到期",
+        "delete": "删除任务"
+      },
       "status": {
         "todo": "待办",
         "in_progress": "进行中",

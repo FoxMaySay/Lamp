@@ -20,8 +20,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number]
 
 export const TASK_FILTERS = [
   'all',
-  'today',
-  'done',
+  ...TASK_STATUSES,
 ] as const
 
 export type TaskFilter = (typeof TASK_FILTERS)[number]
@@ -46,6 +45,7 @@ export interface TaskDto {
   description: string
   status: TaskStatus
   priority: TaskPriority
+  starred: boolean
   dueDate: string | null
   completedAt: string | null
   createdAt: string
@@ -66,6 +66,7 @@ export interface TaskUpdateInput {
   description?: string
   status?: TaskStatus
   priority?: TaskPriority
+  starred?: boolean
   dueDate?: string | null
 }
 

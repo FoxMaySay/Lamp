@@ -46,6 +46,7 @@ export async function getStorageOverview(store: LocalStore): Promise<StorageOver
       description: task.description,
       status: task.status,
       priority: task.priority,
+      starred: task.starred,
       dueDate: task.dueDate,
     }))
   }
