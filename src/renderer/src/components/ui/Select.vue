@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Select built on Reka UI primitives; the trigger keeps the input height and border.
+ * Select built on Reka UI primitives with field and borderless inline trigger variants.
  */
 
 import type { Component } from 'vue'
@@ -31,6 +31,7 @@ const props = defineProps<{
   options: SelectOption[]
   placeholder?: string
   ariaLabel?: string
+  variant?: 'field' | 'plain'
 }>()
 
 const model = defineModel<string>()
@@ -43,7 +44,10 @@ const selectedOption = computed(() => props.options.find(option => option.value 
     <SelectTrigger
       :id="id"
       :aria-label="ariaLabel"
-      class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-surface px-3 text-[14px] text-ink shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus data-[placeholder]:text-muted"
+      class="flex w-full cursor-pointer items-center justify-between gap-2 text-ink transition-colors data-[placeholder]:text-muted"
+      :class="variant === 'plain'
+        ? 'h-8 rounded-md bg-transparent px-2 text-[13px] text-ink-soft hover:bg-fill hover:text-ink focus-visible:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+        : 'h-9 rounded-xl bg-surface px-3 text-[14px] shadow-field outline-none hover:shadow-field-hover focus-visible:shadow-field-focus'"
     >
       <div class="flex min-w-0 items-center gap-2">
         <component
@@ -58,7 +62,7 @@ const selectedOption = computed(() => props.options.find(option => option.value 
           :placeholder="placeholder ?? t('app.common.selectPlaceholder')"
         />
       </div>
-      <ChevronDown class="size-4 shrink-0 text-muted" />
+      <ChevronDown class="size-4 shrink-0 text-muted" :stroke-width="1.8" aria-hidden="true" />
     </SelectTrigger>
     <SelectPortal>
       <SelectContent

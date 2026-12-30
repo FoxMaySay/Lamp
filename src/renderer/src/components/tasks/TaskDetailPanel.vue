@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Task detail panel: inline title, status and priority selects, due-date popover, and a
- * click-to-edit Markdown description.
+ * Task detail dialog with a Linear-style two-column layout: editable task content on the left
+ * and task properties on the right, including status, priority, and due date.
  *
  * Title and description save on blur or the save shortcut, never per keystroke, because every task
  * mutation rewrites the whole local graph. The preview reads the persisted description.
@@ -11,9 +11,8 @@ import type { TaskDto, TaskUpdateInput } from '@shared/types'
 import MarkdownContent from '@renderer/components/markdown/MarkdownContent.vue'
 import TaskDueDatePicker from '@renderer/components/tasks/TaskDueDatePicker.vue'
 import Button from '@renderer/components/ui/Button.vue'
-import Field from '@renderer/components/ui/Field.vue'
-import IconButton from '@renderer/components/ui/IconButton.vue'
 import Input from '@renderer/components/ui/Input.vue'
+import Modal from '@renderer/components/ui/Modal.vue'
 import Select from '@renderer/components/ui/Select.vue'
 import Textarea from '@renderer/components/ui/Textarea.vue'
 import {
@@ -30,7 +29,7 @@ import {
   TASK_STATUSES,
   TASK_TITLE_MAX_LENGTH,
 } from '@shared/types'
-import { Calendar, Trash2, X } from 'lucide-vue-next'
+import { Calendar, ChevronDown, Trash2 } from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -46,6 +45,8 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+
+const descriptionLayout = 'min-h-80 px-4 py-3 text-[14px] leading-6'
 
 const titleDraft = ref(props.task.title)
 const titleFocused = ref(false)
@@ -186,54 +187,108 @@ function closePanel(): void {
   saveDescription()
   emit('close')
 }
+
+function onOpenChange(open: boolean): void {
+  if (!open) {
+    closePanel()
+  }
+}
 </script>
 
 <template>
-  <aside
-    class="absolute inset-y-0 right-0 z-20 flex w-[380px] max-w-[85%] flex-col border-l border-line bg-surface shadow-overlay"
-    :aria-label="t('app.tasks.detail.regionAria')"
-    @keydown.esc.stop="closePanel"
+  <Modal
+    :open="true"
+    :title="props.task.title"
+    :title-visible="false"
+    size="full"
+    @update:open="onOpenChange"
   >
-    <header class="flex items-start gap-2 px-4 pt-4">
-      <div class="min-w-0 flex-1">
+    <template #header-title>
+      <div class="-ml-2">
         <Input
           v-model="titleDraft"
+          variant="plain"
           :maxlength="TASK_TITLE_MAX_LENGTH"
           :placeholder="t('app.tasks.detail.titlePlaceholder')"
           :aria-label="t('app.tasks.detail.titleLabel')"
-          class="h-9 text-[14px] font-medium"
+          class="block h-10 px-2 text-[22px] font-semibold leading-tight"
           @focus="onTitleFocus"
           @blur="onTitleBlur"
           @keydown="onTitleKeydown"
         />
       </div>
-      <IconButton :label="t('app.tasks.detail.close')" class="size-7" @click="closePanel">
-        <X class="size-4" :stroke-width="1.8" />
-      </IconButton>
-    </header>
+    </template>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-      <div class="grid grid-cols-2 gap-3">
-        <Field :label="t('app.tasks.detail.statusLabel')">
+    <template #header-actions>
+      <Button type="button" variant="danger-soft" @click="emit('remove')">
+        <Trash2 class="size-4 shrink-0" :stroke-width="1.8" aria-hidden="true" />
+        {{ t('app.tasks.detail.delete') }}
+      </Button>
+    </template>
+
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div class="min-w-0">
+        <div>
+          <Textarea
+            v-if="editingDescription"
+            ref="descriptionInput"
+            v-model="descriptionDraft"
+            :maxlength="TASK_DESCRIPTION_MAX_LENGTH"
+            :placeholder="t('app.tasks.detail.descriptionPlaceholder')"
+            :aria-label="t('app.tasks.detail.descriptionLabel')"
+            :rows="1"
+            :class="descriptionLayout"
+            @blur="saveDescription"
+            @keydown="onDescriptionKeydown"
+          />
+
+          <div
+            v-show="!editingDescription"
+            class="w-full cursor-text rounded-xl bg-surface text-ink shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus"
+            :class="descriptionLayout"
+            role="textbox"
+            aria-readonly="true"
+            aria-multiline="true"
+            tabindex="0"
+            :aria-label="t('app.tasks.detail.descriptionLabel')"
+            @click="startDescriptionEdit"
+            @keydown.enter="startDescriptionEdit"
+          >
+            <MarkdownContent
+              v-if="props.task.description"
+              :content="props.task.description"
+              variant="task"
+            />
+            <p v-else class="text-muted">
+              {{ t('app.tasks.detail.descriptionEmpty') }}
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-[18px] text-muted">
+          <span>{{ t('app.tasks.detail.createdAt', { date: formatTimestamp(props.task.createdAt) }) }}</span>
+          <span>{{ t('app.tasks.detail.updatedAt', { date: formatTimestamp(props.task.updatedAt) }) }}</span>
+        </div>
+      </div>
+
+      <aside class="min-w-0 self-start md:w-64">
+        <div class="flex flex-col gap-1">
           <Select
             :model-value="props.task.status"
             :options="statusOptions"
             :aria-label="t('app.tasks.detail.statusLabel')"
+            variant="plain"
             @update:model-value="onStatus"
           />
-        </Field>
-        <Field :label="t('app.tasks.detail.priorityLabel')">
+
           <Select
             :model-value="String(props.task.priority)"
             :options="priorityOptions"
             :aria-label="t('app.tasks.detail.priorityLabel')"
+            variant="plain"
             @update:model-value="onPriority"
           />
-        </Field>
-      </div>
 
-      <div class="mt-3">
-        <Field :label="t('app.tasks.detail.dueLabel')">
           <TaskDueDatePicker
             :due-date="props.task.dueDate"
             :today-key="props.todayKey"
@@ -241,66 +296,19 @@ function closePanel(): void {
           >
             <button
               type="button"
-              class="flex h-9 w-full cursor-pointer items-center gap-2 rounded-xl bg-surface px-3 text-[14px] shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus"
-              :class="props.task.dueDate ? 'text-ink' : 'text-muted'"
+              class="flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-fill hover:text-ink focus-visible:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              :class="props.task.dueDate ? 'text-ink-soft' : 'text-muted'"
               :aria-label="t('app.tasks.due.label')"
             >
-              <Calendar class="size-4 shrink-0" :stroke-width="1.8" />
-              {{ dueLabel }}
+              <span class="flex min-w-0 items-center gap-2">
+                <Calendar class="size-4 shrink-0" :stroke-width="1.8" aria-hidden="true" />
+                <span class="truncate">{{ dueLabel }}</span>
+              </span>
+              <ChevronDown class="size-4 shrink-0 text-muted" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </TaskDueDatePicker>
-        </Field>
-      </div>
-
-      <div class="mt-4">
-        <p class="mb-1.5 text-[13px] font-medium text-ink-soft">
-          {{ t('app.tasks.detail.descriptionLabel') }}
-        </p>
-
-        <Textarea
-          v-if="editingDescription"
-          ref="descriptionInput"
-          v-model="descriptionDraft"
-          :maxlength="TASK_DESCRIPTION_MAX_LENGTH"
-          :placeholder="t('app.tasks.detail.descriptionPlaceholder')"
-          :aria-label="t('app.tasks.detail.descriptionLabel')"
-          :rows="8"
-          class="h-40 text-[14px]"
-          @blur="saveDescription"
-          @keydown="onDescriptionKeydown"
-        />
-
-        <div
-          v-else
-          class="h-40 cursor-text overflow-y-auto rounded-xl bg-surface px-3.5 py-3 text-[14px] leading-6 text-ink shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus"
-          role="textbox"
-          aria-readonly="true"
-          tabindex="0"
-          :aria-label="t('app.tasks.detail.descriptionLabel')"
-          @click="startDescriptionEdit"
-          @keydown.enter="startDescriptionEdit"
-        >
-          <MarkdownContent v-if="props.task.description" :content="props.task.description" />
-          <p v-else class="text-[13px] text-muted">
-            {{ t('app.tasks.detail.descriptionEmpty') }}
-          </p>
         </div>
-      </div>
-
-      <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
-        <span>{{ t('app.tasks.detail.createdAt', { date: formatTimestamp(props.task.createdAt) }) }}</span>
-        <span>{{ t('app.tasks.detail.updatedAt', { date: formatTimestamp(props.task.updatedAt) }) }}</span>
-      </div>
-
-      <Button
-        variant="danger-soft"
-        size="sm"
-        class="mt-4 w-full"
-        @click="emit('remove')"
-      >
-        <Trash2 class="size-4" :stroke-width="1.8" />
-        {{ t('app.tasks.detail.delete') }}
-      </Button>
+      </aside>
     </div>
-  </aside>
+  </Modal>
 </template>

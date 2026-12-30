@@ -38,6 +38,7 @@ const { t } = useI18n()
     :title="props.title"
     :dismissible="!props.loading"
     :close="!props.loading"
+    stacked
     size="sm"
     @update:open="(value) => emit('update:open', value)"
   >
