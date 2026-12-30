@@ -13,8 +13,8 @@
 - 改界面之前：先读 §3 决策记录和 §4 设计 token，不要在组件里临时决定颜色和尺寸。
 - 写组件时：读 §6 对应组件的规范，只用 §4.7 列出的语义 utility。
 - 交付之前：按 §12 验收清单逐条走一遍，并在真实窗口里截图判断，而不是只看代码。
-- 需要评审既有界面对不对味时：用 §13 的"不做"清单反查，并参考 `skills/linear-style-design/references/review-checklist.md`。
-- 本文的数值来源见 §15；`skills/linear-style-design/` 是原样引入的参考 skill，不是构建依赖，renderer 不从它导入任何文件。
+- 需要评审既有界面对不对味时：用 §13 的"不做"清单反查，并参考 `.agents/skills/linear-style-design/references/review-checklist.md`。
+- 本文的数值来源见 §15；`.agents/skills/linear-style-design/` 是原样引入的参考 skill，不是构建依赖，renderer 不从它导入任何文件。
 
 ---
 
@@ -37,7 +37,7 @@
 | 注意力 | 内容优先于外壳 | 页头 44px 只有应用名和待办计数；不设侧边栏、不设横幅 |
 | 颜色 | 近中性为底，语义色单独负责含义 | 界面只用中性灰阶；红色只表示错误与删除；品牌色首版不出现在正文里 |
 | 层级 | 位置、间距、字号、字重、明度 | 页头 14/600、任务标题 14/400、辅助文字 12/400，不靠 700 加粗 |
-| 结构 | 先分组和留白，再考虑分隔线 | 列表用行内 hover 和 8px 间距分组，行之间不加边框 |
+| 结构 | 先分组和留白，再考虑分隔线 | 列表用连续 36px 行 + hover 底色承载，行之间不加边框，也不做卡片 |
 | 密度 | 按输入方式决定 | 桌面指针 + 键盘：行高 36px、控件 32px、图标 16px，全应用统一 |
 | 形状 | 中小圆角，普通面板不投影 | 按钮/输入 8px、任务行 6px、对话框 12px；只有浮层有阴影 |
 | 反馈 | 快、局部、可恢复 | hover 100ms、对话框 200ms；失败原地显示原因并保留输入 |
@@ -93,14 +93,17 @@ Tailwind 4 @theme 与组件实现（bg-canvas / text-fg-muted / border-line-cont
 | `state-hover` | `rgb(255 255 255 / 4%)` | 行、标签、图标按钮的 hover 叠加 | — |
 | `state-pressed` | `rgb(255 255 255 / 7%)` | 按下反馈 | — |
 | `state-selected` | `rgb(255 255 255 / 6%)` | 选中底色（需配合形状线索） | — |
-| `fg` | `#f7f8f8` | 标题、正文、输入值 | 18.1:1 on canvas |
-| `fg-secondary` | `#d0d6e0` | 描述、对话框正文 | 13.2:1 on canvas |
-| `fg-muted` | `#8a8f98` | 辅助文字、占位符、未选中标签 | 6.1:1 on canvas / 5.7:1 on surface |
-| `fg-disabled` | `#62666d` | 真正不可操作的文字 | 3.4:1 on canvas（仅禁用态） |
+| `action` | `#e5e5e6` | 主按钮底色（反色） | — |
+| `action-fg` | `#09090a` | 主按钮文字 | 15.8:1 on action |
+| `action-hover` | `#ffffff` | 主按钮 hover | — |
+| `fg` | `#f7f8f8` | 标题、正文、输入值 | 18.7:1 on canvas |
+| `fg-secondary` | `#d0d6e0` | 描述、对话框正文 | 13.6:1 on canvas |
+| `fg-muted` | `#8a8f98` | 辅助文字、占位符、未选中标签 | 6.1:1 on canvas / 5.8:1 on surface |
+| `fg-disabled` | `#62666d` | 真正不可操作的文字 | 3.5:1 on canvas（仅禁用态） |
 | `line-subtle` | `rgb(255 255 255 / 6%)` | 页头/工具栏/页脚分隔线 | — |
 | `line` | `rgb(255 255 255 / 9%)` | 普通容器描边、次要按钮边框 | — |
 | `line-strong` | `rgb(255 255 255 / 14%)` | 浮层描边 | — |
-| `line-control` | `#777980` | 输入框、未选中的状态圈 | 3.8:1 on control（≥3:1） |
+| `line-control` | `#777980` | 输入框、未选中的状态圈 | 4.0:1 on control（≥3:1） |
 | `focus` | `#828fff` | 键盘焦点环 | 6.0:1 on raised |
 | `accent` | `#5e6ad2` | 品牌强调（首版仅登记，不用于界面文字） | 4.2:1 on canvas（不达标，仅限填充） |
 | `accent-hover` | `#5661c4` | 品牌填充 hover | — |
@@ -239,6 +242,11 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
   --color-state-pressed: rgb(255 255 255 / 7%);
   --color-state-selected: rgb(255 255 255 / 6%);
 
+  /* Primary action */
+  --color-action: #e5e5e6;
+  --color-action-fg: #09090a;
+  --color-action-hover: #ffffff;
+
   /* Brand and feedback */
   --color-accent: #5e6ad2;
   --color-accent-hover: #5661c4;
@@ -324,7 +332,7 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
 
 ### 4.8 浅色主题（预留，首版不启用）
 
-浅色是另一套取值，不是深色的逐项反相；一旦启用，每个组件的每个状态都要在浅色下重新验证对比度。数值见 `skills/linear-style-design/assets/linear-tokens.css` 的 `:root` 段（canvas `#f9f9fa`、surface `#ffffff`、fg `#1b1b1b`、fg-muted `#68696f`、line-control `#82838a`）。在真正需要之前，不要写 `data-theme` 切换逻辑，也不要组件内双写两套颜色。
+浅色是另一套取值，不是深色的逐项反相；一旦启用，每个组件的每个状态都要在浅色下重新验证对比度。数值见 `.agents/skills/linear-style-design/assets/linear-tokens.css` 的 `:root` 段（canvas `#f9f9fa`、surface `#ffffff`、fg `#1b1b1b`、fg-muted `#68696f`、line-control `#82838a`）。在真正需要之前，不要写 `data-theme` 切换逻辑，也不要组件内双写两套颜色。
 
 ---
 
@@ -353,10 +361,10 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
 
 规则：
 
-1. 页头、工具栏、页脚 `shrink-0`，只有中间列表滚动；滚动条使用细样式（4.6 的 token），不隐藏。
+1. 页头、工具栏、页脚 `shrink-0`，只有中间列表滚动；滚动条用细样式（见 §4.7 的 base 规则），不隐藏。
 2. 内容列 `mx-auto w-full max-w-[640px] px-6`，页头/工具栏/页脚的分隔线与内容列无关，通栏显示。
 3. 页头与工具栏之间不重复放标题；工具栏只放筛选，不放主操作按钮。
-4. 新增输入框固定在列表顶部（不悬浮），滚动时不跟随。
+4. 新增输入框放在滚动区域之外、列表的正上方，滚动时不会滚走，也不做悬浮定位。
 5. 列表底部留 24px 余量，避免最后一行贴住页脚。
 6. 窗口最小 720 × 520：该宽度下内容列仍为 640px，不做断点折叠；200% 缩放时按 320 CSS px 等效宽度检查内容是否溢出。
 7. 应用非无边框窗口，不使用自绘窗口按钮，不覆盖系统拖拽区。
@@ -391,7 +399,7 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
 - 标题：14px / 21，`fg`，单行，`truncate`，左侧间距 8px；完成后标题转 `fg-muted`，不加删除线（完成状态由图标和明度共同表达）。
 - 行 hover：`bg-state-hover`，100ms，只变底色，不位移、不加阴影。
 - 行内动作（重命名、删除）：靠右，两个 28px 图标按钮；默认 `opacity-0`，`group-hover` 与 `group-focus-within` 时 `opacity-100`，100ms。
-- 动作必须键盘可达：Tabe 进入按钮时因 `focus-within` 而显现；不允许 `display: none` 或 `pointer-events-none` 把按钮藏掉。
+- 动作必须键盘可达：Tab 进入按钮时因 `focus-within` 而显现；不允许 `display: none` 或 `pointer-events-none` 把按钮藏掉。
 - 长标题截断后，完整内容通过重命名（F2，或点重命名按钮）可达；不能只靠 `title` 属性。
 - 状态圈实时更新：切换完成时按钮进入 `aria-busy`，等待 `window.api` 返回后再改状态；失败则保持原状态并在列表上方显示错误。首版不做乐观更新。
 
@@ -401,7 +409,7 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
 - 输入框 32px 高，`rounded-md`，底色 `control`，1px `line-control`，左右内边距 12px，14px 文字。
 - 占位符："添加任务，回车保存"，`fg-muted`。
 - 焦点：边框保持 `line-control`，外加 2px `focus` 焦点环、偏移 2px（不靠发光）。
-- 右侧"添加"按钮 32px 高，主操作样式：`#e5e5e6` 底 + canvas 色文字，hover `#ffffff`（即反色主操作，不用品牌色）。
+- 右侧"添加"按钮 32px 高，主操作样式：`bg-action` 底 + `text-action-fg`，hover `bg-action-hover`（反色主操作，不用品牌色）。
 - 输入为空时按钮禁用：`bg-subtle`、`text-fg-disabled`、无 hover。
 - 回车提交；成功后清空输入框、焦点留在输入框（支持连续录入），新行追加在列表末尾。
 - 提交中按钮显示 `aria-busy` 并阻止重复提交；提交失败保留输入内容，并在输入框下方显示 12px `danger` 错误（`role="alert"`），不弹 toast。
@@ -409,7 +417,7 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
 
 ### 6.5 内联重命名
 
-- 触发：行内"重命名"按钮，或行获得焦点时按 F2。
+- 触发：行内"重命名"按钮，或行内任意元素聚焦时按 F2。
 - 输入框替换标题位置：28px 高，`rounded-sm`，`bg-control`，边框 `focus` 色 1px，14px 文字；其余行元素保持原位，行高不变。
 - Enter 保存，Esc 取消并恢复原文，失焦保存（空值按取消处理）。
 - 保存失败：保持编辑态、保留输入、行下显示 12px `danger` 文案；不得关闭编辑态丢失输入。
@@ -517,7 +525,7 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
 | 项 | 要求 |
 |---|---|
 | 正文对比度 | ≥4.5:1（`fg`、`fg-secondary`、`fg-muted` 在 canvas / surface / hover 叠加后均须达标） |
-| 控件边界 | 输入框、状态圈、按钮边框 ≥3:1（`line-control` 在 `control` 上 3.8:1） |
+| 控件边界 | 输入框、状态圈、按钮边框 ≥3:1（`line-control` 在 `control` 上 4.0:1） |
 | 焦点 | 2px `focus` 实线 + 2px 偏移，可见、不被裁剪、跟随控件圆角 |
 | 目标尺寸 | 最小 24 × 24px（图标按钮 28px、状态圈 24px）；触摸场景 44px |
 | 语义 | 状态圈用 `role="checkbox"` + `aria-checked`；对话框用 Reka 的语义；图标按钮有 `aria-label` |
@@ -538,7 +546,7 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
 - **图标**：`lucide-vue-next`，`size="16"`，`stroke-width="1.5"`；空状态用 20px。不混用图标族，不用 emoji 代替图标。
 - **Electron 窗口**：`BrowserWindow.backgroundColor` 改为 `#09090a`，并在 `app.whenReady()` 里设置 `nativeTheme.themeSource = 'dark'`，避免启动白闪与原生控件配色不一致。
 - **界面语言**：界面文案中文，HTML `lang="zh-CN"` 保持不变；代码注释仍按 AGENTS.md 用英文。
-- **依赖边界**：不新增动效库、主题切换库或 CSS-in-JS；不把 `skills/` 下的文件引入构建。
+- **依赖边界**：不新增动效库、主题切换库或 CSS-in-JS；不把 `.agents/skills/` 下的文件引入构建。
 - **无卡片**：新增组件时先判断是不是"独立对象"。清单行不是卡片，筛选器不是卡片，空状态也不是卡片。
 
 ---
@@ -624,8 +632,8 @@ Inter 仅在随应用本地打包时生效；缺失时由系统字体接管，�
 
 ## 15. 参考与出处
 
-- 参考 skill（本项目内原样副本）：[`skills/linear-style-design/SKILL.md`](../skills/linear-style-design/SKILL.md)，含 `references/color.md`、`typography.md`、`layout.md`、`components.md`、`motion-a11y.md`、`details.md`、`implementation.md`、`review-checklist.md`、`principles-and-evidence.md` 与 `assets/linear-tokens.css`。
-- 上游仓库：<https://github.com/aihaipeng/Linear-Style-Design>（MIT），拉取于 2026-12-30，commit `9b399de77f71db0ccb47d73d2d1488ad100cc87d`；副本未做修改，来源与许可见 `skills/linear-style-design/SOURCE.md`。
+- 参考 skill（本项目内原样副本）：[`.agents/skills/linear-style-design/SKILL.md`](../.agents/skills/linear-style-design/SKILL.md)，含 `references/color.md`、`typography.md`、`layout.md`、`components.md`、`motion-a11y.md`、`details.md`、`implementation.md`、`review-checklist.md`、`principles-and-evidence.md` 与 `assets/linear-tokens.css`。
+- 上游仓库：<https://github.com/aihaipeng/Linear-Style-Design>（MIT），拉取于 2026-12-30，commit `9b399de77f71db0ccb47d73d2d1488ad100cc87d`；副本未做修改，来源与许可见 `.agents/skills/linear-style-design/SOURCE.md`。
 - 对比度按 WCAG 2.2：正文 4.5:1（1.4.3）、非文本 3:1（1.4.11）、目标尺寸 24px（2.5.8）、重排（1.4.10）。
 - 免责：本文是实现参考，不是 Linear 官方设计规范，也不代表 Linear 的产品决策。
 
