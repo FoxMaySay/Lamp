@@ -19,6 +19,7 @@ import {
   formatDueDateLabel,
   TASK_PRIORITY_KEYS,
   TASK_PRIORITY_META,
+  TASK_RECURRENCE_LABEL_KEYS,
   TASK_STATUS_META,
 } from '@renderer/lib/tasks'
 import {
@@ -29,6 +30,7 @@ import {
   TASK_STATUSES,
   TASK_TITLE_MAX_LENGTH,
 } from '@shared/types'
+import { taskDisplayDueDate } from '@shared/utils/task'
 import { Calendar, ChevronDown, Trash2 } from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -77,12 +79,40 @@ const priorityOptions = computed(() => TASK_PRIORITIES.map(value => ({
   iconClass: TASK_PRIORITY_META[value].className,
 })))
 
-const dueLabel = computed(() => props.task.dueDate === null
-  ? t('app.tasks.due.set')
-  : formatDueDateLabel(props.task.dueDate, props.todayKey, locale.value, {
+const displayDueDate = computed(() => taskDisplayDueDate(props.task, props.todayKey))
+const recurrent = computed(() => props.task.recurrence !== 'none')
+const recurrenceLabel = computed(() =>
+  t(TASK_RECURRENCE_LABEL_KEYS[props.task.recurrence]))
+const dueDateLabel = computed(() => displayDueDate.value === null
+  ? null
+  : formatDueDateLabel(displayDueDate.value, props.todayKey, locale.value, {
       today: t('app.tasks.due.today'),
       tomorrow: t('app.tasks.due.tomorrow'),
     }))
+const dueLabel = computed(() => {
+  if (dueDateLabel.value === null) {
+    return t('app.tasks.due.set')
+  }
+  if (!recurrent.value) {
+    return dueDateLabel.value
+  }
+  return t('app.tasks.recurrence.withDate', {
+    recurrence: recurrenceLabel.value,
+    date: dueDateLabel.value,
+  })
+})
+const dueTriggerLabel = computed(() => {
+  if (dueDateLabel.value === null) {
+    return t('app.tasks.due.set')
+  }
+  if (recurrent.value) {
+    return t('app.tasks.due.chipAriaRecurring', {
+      date: dueDateLabel.value,
+      recurrence: recurrenceLabel.value,
+    })
+  }
+  return t('app.tasks.due.chipAria', { date: dueDateLabel.value })
+})
 
 function saveTitle(): void {
   const next = titleDraft.value
@@ -126,10 +156,6 @@ function onPriority(value: string | undefined): void {
   if (isTaskPriority(priority) && priority !== props.task.priority) {
     emit('update', { priority })
   }
-}
-
-function onDueDate(value: string | null): void {
-  emit('update', { dueDate: value })
 }
 
 async function startDescriptionEdit(event: Event): Promise<void> {
@@ -291,17 +317,22 @@ function onOpenChange(open: boolean): void {
 
           <TaskDueDatePicker
             :due-date="props.task.dueDate"
+            :recurrence="props.task.recurrence"
             :today-key="props.todayKey"
-            @select="onDueDate"
+            @change="emit('update', $event)"
           >
             <button
               type="button"
               class="flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-fill hover:text-ink focus-visible:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               :class="props.task.dueDate ? 'text-ink-soft' : 'text-muted'"
-              :aria-label="t('app.tasks.due.label')"
+              :aria-label="dueTriggerLabel"
             >
               <span class="flex min-w-0 items-center gap-2">
-                <Calendar class="size-4 shrink-0" :stroke-width="1.8" aria-hidden="true" />
+                <Calendar
+                  class="size-4 shrink-0"
+                  :stroke-width="1.8"
+                  aria-hidden="true"
+                />
                 <span class="truncate">{{ dueLabel }}</span>
               </span>
               <ChevronDown class="size-4 shrink-0 text-muted" :stroke-width="1.8" aria-hidden="true" />

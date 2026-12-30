@@ -1,13 +1,16 @@
 <script setup lang="ts">
 /**
- * Shared task due-date popover: quick presets plus a localized month calendar.
+ * Shared task due-date popover: quick presets, a localized month calendar and a recurrence rule.
  *
  * The in-app calendar replaces the native date input so date picking follows the app's UI and never
  * opens an OS-level popup. Grid cells derive from UTC date keys because a due date is a local
- * calendar day without a time.
+ * calendar day without a time. Choosing a recurrence without a date starts it on today.
  */
 
+import type { TaskRecurrence, TaskUpdateInput } from '@shared/types'
 import Button from '@renderer/components/ui/Button.vue'
+import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
+import { isTaskRecurrence, TASK_RECURRENCES } from '@shared/types'
 import { shiftDateKey } from '@shared/utils/date'
 import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -16,10 +19,11 @@ import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   dueDate: string | null
+  recurrence: TaskRecurrence
   todayKey: string
 }>()
 
-const emit = defineEmits<{ select: [value: string | null] }>()
+const emit = defineEmits<{ change: [input: TaskUpdateInput] }>()
 
 const { t, locale } = useI18n()
 
@@ -115,6 +119,28 @@ const quickOptions = computed(() => [
   },
 ])
 
+const recurrenceOptions = computed(() => TASK_RECURRENCES.map(value => ({
+  value,
+  label: t(`app.tasks.recurrence.${value}`),
+})))
+
+const recurrenceSelection = computed<string>({
+  get: () => props.recurrence,
+  set: (value) => {
+    if (!isTaskRecurrence(value) || value === props.recurrence) {
+      return
+    }
+    open.value = false
+    if (props.dueDate === null) {
+      if (value !== 'none') {
+        emit('change', { dueDate: props.todayKey, recurrence: value })
+      }
+      return
+    }
+    emit('change', { recurrence: value })
+  },
+})
+
 function dayAria(key: string): string {
   const label = new Intl.DateTimeFormat(locale.value, {
     dateStyle: 'full',
@@ -139,7 +165,7 @@ function dayClass(day: CalendarDay): string[] {
 function select(value: string | null): void {
   open.value = false
   if (value !== props.dueDate) {
-    emit('select', value)
+    emit('change', { dueDate: value })
   }
 }
 </script>
@@ -153,7 +179,7 @@ function select(value: string | null): void {
       <PopoverContent
         align="end"
         :side-offset="6"
-        class="z-50 w-60 rounded-lg bg-surface p-1.5 shadow-overlay"
+        class="z-50 w-64 rounded-lg bg-surface p-1.5 shadow-overlay"
       >
         <Button
           v-for="option in quickOptions"
@@ -168,6 +194,15 @@ function select(value: string | null): void {
         </Button>
 
         <div class="my-1.5 border-t border-line" />
+
+        <div class="flex justify-center px-0.5 pb-1">
+          <SegmentedControl
+            v-model="recurrenceSelection"
+            :options="recurrenceOptions"
+            size="sm"
+            :aria-label="t('app.tasks.recurrence.label')"
+          />
+        </div>
 
         <div class="flex items-center justify-between px-0.5">
           <button
@@ -213,16 +248,19 @@ function select(value: string | null): void {
           </button>
         </div>
 
-        <Button
-          v-if="props.dueDate"
-          variant="ghost"
-          size="sm"
-          class="mt-1.5 w-full justify-center rounded-md px-2 text-muted"
-          @click="select(null)"
-        >
-          <X class="size-4" :stroke-width="1.8" />
-          {{ t('app.tasks.due.clear') }}
-        </Button>
+        <template v-if="props.dueDate">
+          <div class="my-1.5 border-t border-line" />
+
+          <Button
+            variant="ghost"
+            size="sm"
+            class="mt-1.5 w-full justify-center rounded-md px-2 text-muted"
+            @click="select(null)"
+          >
+            <X class="size-4" :stroke-width="1.8" />
+            {{ t('app.tasks.due.clear') }}
+          </Button>
+        </template>
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>

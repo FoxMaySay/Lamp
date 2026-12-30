@@ -3,14 +3,14 @@
     "name": "Lamp",
     "nav": {
       "tasks": "任务",
-      "inspiration": "当前的灵感",
+      "inspiration": "灵感",
       "calendar": "日历",
       "stats": "统计",
       "settings": "设置"
     },
     "pages": {
       "tasks": "任务",
-      "inspiration": "当前的灵感",
+      "inspiration": "灵感",
       "calendar": "日历",
       "stats": "统计",
       "settings": "设置"
@@ -237,9 +237,18 @@
         "nextWeek": "下周",
         "clear": "清除",
         "chipAria": "截止日期：{date}",
+        "chipAriaRecurring": "截止日期：{date}，{recurrence}",
         "prevMonth": "上个月",
         "nextMonth": "下个月",
         "dayAria": "选择 {date}"
+      },
+      "recurrence": {
+        "label": "循环",
+        "none": "不循环",
+        "daily": "每天",
+        "weekly": "每周",
+        "monthly": "每月",
+        "withDate": "{recurrence} · {date}"
       },
       "loadError": "读取任务失败",
       "retry": "重试",
@@ -289,6 +298,7 @@
       "moreTasks": "还有 {total} 项",
       "dayAria": "选择 {date}，共 {total} 项任务",
       "taskChipAria": "{title}，{status}",
+      "taskChipAriaRecurring": "{title}，{status}，{recurrence}",
       "dayPanelAria": "选中日期的任务",
       "prevDay": "前一天",
       "nextDay": "后一天",

@@ -6,13 +6,15 @@
  * pre-release flat `todos` table and the removed creator profile table; cleanup runs once, before the
  * version is written back, because those tables no longer exist in the schema. Version 16 adds
  * task projects and the optional task-to-project relation. Version 17 adds project soft deletion so
- * restoring an archived task can restore the project that contained it.
+ * restoring an archived task can restore the project that contained it. Version 18 adds the task
+ * recurrence rule (none, daily, weekly, monthly) defaulting to none for existing rows. Version 19
+ * adds the monthly recurrence anchor day, backfilled from each monthly task's due date.
  */
 
 import * as settings from './settings'
 import * as tasks from './tasks'
 
-export const SCHEMA_VERSION = 17
+export const SCHEMA_VERSION = 19
 
 const CATEGORIES = [
   settings,
@@ -29,6 +31,7 @@ export const INDEX_SQL = CATEGORIES
 export const RECONCILED_COLUMNS = CATEGORIES.flatMap(category => category.RECONCILED_COLUMNS)
 
 export const BACKLOG_STATUS_MIGRATION_SQL = tasks.BACKLOG_STATUS_MIGRATION_SQL
+export const RECURRENCE_ANCHOR_MIGRATION_SQL = tasks.RECURRENCE_ANCHOR_MIGRATION_SQL
 
 /**
  * Child tables first: with `foreign_keys = ON`, dropping a parent before its children can leave

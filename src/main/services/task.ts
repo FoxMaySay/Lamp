@@ -1,22 +1,27 @@
 /**
- * Personal tasks: title, Markdown description, status, priority, starring and an optional local due date.
+ * Personal tasks: title, Markdown description, status, priority, starring, an optional local due
+ * date and a recurrence rule.
  *
  * The title is normalized to one nonempty line. The description preserves Markdown indentation
  * and line breaks. Length limits count code points. The service owns the completion timestamp.
  * Deleting only stamps `deletedAt`, so the row survives in the deleted-task bin until it is purged.
  * Restoring a task also reopens its soft-deleted project so the task always returns to a container.
+ * A recurrence rule requires a due date; clearing the due date clears the recurrence. Completing
+ * a recurring task advances `dueDate` to the next occurrence and keeps the task open; a calendar
+ * completion can pin the occurrence being completed with `occurrenceDate`.
  */
 
-import type { TaskCreateInput, TaskDto, TaskPriority, TaskStatus, TaskUpdateInput } from '@shared/types'
+import type { TaskCreateInput, TaskDto, TaskPriority, TaskRecurrence, TaskStatus, TaskUpdateInput } from '@shared/types'
 import type { LocalStore, TaskRecord } from '../data/store'
 import {
   isTaskPriority,
+  isTaskRecurrence,
   isTaskStatus,
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_TITLE_MAX_LENGTH,
 } from '@shared/types'
-import { nowIso } from '@shared/utils/date'
-import { sortTasks } from '@shared/utils/task'
+import { dayOfMonth, nowIso, shiftDateKey, toLocalDateKey } from '@shared/utils/date'
+import { nextTaskOccurrence, sortTasks, taskOccursOnDate } from '@shared/utils/task'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
 import { restoreTaskProject } from './project'
@@ -102,6 +107,21 @@ function parseDueDate(raw: unknown): string | null {
   return raw
 }
 
+function assertRecurrence(raw: unknown): TaskRecurrence {
+  if (!isTaskRecurrence(raw)) {
+    throw invalid('recurrence')
+  }
+  return raw
+}
+
+function parseOccurrenceDate(raw: unknown): string {
+  const value = parseDueDate(raw)
+  if (value === null) {
+    throw invalid('occurrenceDate')
+  }
+  return value
+}
+
 function toDto(record: TaskRecord): TaskDto {
   return {
     id: record.id,
@@ -112,6 +132,8 @@ function toDto(record: TaskRecord): TaskDto {
     priority: record.priority,
     starred: record.starred,
     dueDate: record.dueDate,
+    recurrence: record.recurrence,
+    recurrenceAnchorDay: record.recurrenceAnchorDay,
     completedAt: record.completedAt,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -152,6 +174,15 @@ export async function createTask(store: LocalStore, input: TaskInput): Promise<T
   const dueDate = input.dueDate === undefined
     ? null
     : parseDueDate(input.dueDate)
+  const recurrence = input.recurrence === undefined
+    ? 'none'
+    : assertRecurrence(input.recurrence)
+  if (recurrence !== 'none' && dueDate === null) {
+    throw invalid('recurrence')
+  }
+  const recurrenceAnchorDay = recurrence === 'monthly' && dueDate !== null
+    ? dayOfMonth(dueDate)
+    : null
 
   return store.update((state) => {
     if (!state.projects.some(project => project.id === projectId)) {
@@ -167,6 +198,8 @@ export async function createTask(store: LocalStore, input: TaskInput): Promise<T
       priority,
       starred: false,
       dueDate,
+      recurrence,
+      recurrenceAnchorDay,
       completedAt: status === 'done'
         ? now
         : null,
@@ -202,13 +235,62 @@ export async function updateTask(
   const dueDate = input.dueDate === undefined
     ? undefined
     : parseDueDate(input.dueDate)
+  const recurrence = input.recurrence === undefined
+    ? undefined
+    : assertRecurrence(input.recurrence)
+  const occurrenceDate = input.occurrenceDate === undefined
+    ? undefined
+    : parseOccurrenceDate(input.occurrenceDate)
+  if (occurrenceDate !== undefined && status !== 'done') {
+    throw invalid('occurrenceDate')
+  }
 
   return store.update((state) => {
     const task = state.tasks.find(item => item.id === taskId && item.deletedAt === null)
     if (!task) {
       throw new DomainError('TASK_NOT_FOUND', { taskId })
     }
+    const nextDueDate = dueDate === undefined
+      ? task.dueDate
+      : dueDate
+    const nextRecurrence = recurrence === undefined
+      ? (nextDueDate === null
+          ? 'none'
+          : task.recurrence)
+      : recurrence
+    if (nextRecurrence !== 'none' && nextDueDate === null) {
+      throw invalid('recurrence')
+    }
+    const recurrenceChanged = recurrence !== undefined && recurrence !== task.recurrence
+    const nextAnchorDay = nextRecurrence !== 'monthly' || nextDueDate === null
+      ? null
+      : dueDate !== undefined || recurrenceChanged
+        ? dayOfMonth(nextDueDate)
+        : task.recurrenceAnchorDay ?? dayOfMonth(nextDueDate)
+    const nextRule = {
+      dueDate: nextDueDate,
+      recurrence: nextRecurrence,
+      recurrenceAnchorDay: nextAnchorDay,
+    }
+    if (occurrenceDate !== undefined && (
+      nextRecurrence === 'none' || nextDueDate === null || !taskOccursOnDate(nextRule, occurrenceDate)
+    )) {
+      throw invalid('occurrenceDate')
+    }
     const now = nowIso()
+    const completingRecurring = status === 'done'
+      && task.status !== 'done'
+      && nextRecurrence !== 'none'
+      && nextDueDate !== null
+    let resolvedDueDate = nextDueDate
+    if (completingRecurring) {
+      const todayKey = toLocalDateKey(new Date(now))
+      const selectedKey = occurrenceDate ?? nextDueDate
+      const baseKey = selectedKey > todayKey
+        ? selectedKey
+        : todayKey
+      resolvedDueDate = nextTaskOccurrence(nextRule, shiftDateKey(baseKey, 1)) ?? nextDueDate
+    }
     if (title !== undefined) {
       task.title = title
     }
@@ -221,10 +303,16 @@ export async function updateTask(
     if (starred !== undefined) {
       task.starred = starred
     }
-    if (dueDate !== undefined) {
-      task.dueDate = dueDate
+    if (dueDate !== undefined || recurrence !== undefined || completingRecurring) {
+      task.dueDate = resolvedDueDate
+      task.recurrence = nextRecurrence
+      task.recurrenceAnchorDay = nextAnchorDay
     }
-    if (status !== undefined && status !== task.status) {
+    if (completingRecurring) {
+      task.status = 'todo'
+      task.completedAt = null
+    }
+    else if (status !== undefined && status !== task.status) {
       task.status = status
       task.completedAt = status === 'done'
         ? now

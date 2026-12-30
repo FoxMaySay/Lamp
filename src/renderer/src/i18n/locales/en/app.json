@@ -237,9 +237,18 @@
         "nextWeek": "Next week",
         "clear": "Clear",
         "chipAria": "Due date: {date}",
+        "chipAriaRecurring": "Due date: {date}, {recurrence}",
         "prevMonth": "Previous month",
         "nextMonth": "Next month",
         "dayAria": "Select {date}"
+      },
+      "recurrence": {
+        "label": "Repeat",
+        "none": "Off",
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "withDate": "{recurrence} · {date}"
       },
       "loadError": "Couldn't load tasks",
       "retry": "Retry",
@@ -289,6 +298,7 @@
       "moreTasks": "{total} more",
       "dayAria": "Select {date}, {total} tasks",
       "taskChipAria": "{title}, {status}",
+      "taskChipAriaRecurring": "{title}, {status}, {recurrence}",
       "dayPanelAria": "Tasks for the selected day",
       "prevDay": "Previous day",
       "nextDay": "Next day",

@@ -9,7 +9,7 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 17`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 19`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
 | 数据模型 | 4 张表：`notes` 为灵感便签，`projects` 为任务项目，`tasks` 为个人任务，`app_preferences` 为本机键值偏好 |
 
@@ -46,7 +46,7 @@ app_preferences  (0..n) 键值对
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 保持与历史库一致的连接语义 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `17` | 记录 Schema 版本 |
+| `user_version` | `19` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -101,7 +101,9 @@ app_preferences  (0..n) 键值对
 | `status` | TEXT | 否 | `'todo'` | `NOT NULL`，`CHECK (status IN ('todo', 'in_progress', 'done', 'canceled'))` | 状态；数组顺序 `todo → in_progress → done → canceled` 同时是列表分组顺序 |
 | `priority` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (priority IN (0, 1, 2, 3, 4))` | 优先级：`0` 无、`1` 低、`2` 中、`3` 高、`4` 紧急 |
 | `starred` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (starred IN (0, 1))` | 是否星标；星标任务在任务列表中整行高亮 |
-| `due_date` | TEXT | 是 | `NULL` | `CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')` | 本地日历截止日期（`YYYY-MM-DD`），不含时间、不做时区换算 |
+| `due_date` | TEXT | 是 | `NULL` | `CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')` | 本地日历截止日期（`YYYY-MM-DD`），不含时间、不做时区换算；循环任务中为当前待完成的发生日期，完成后推进到下一次发生日期 |
+| `recurrence` | TEXT | 否 | `'none'` | `NOT NULL`，`CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly'))` | 循环规则：不循环、每天、每周、每月；非 `none` 时要求 `due_date` 非空，清除截止日期时同步重置为 `none`。循环任务保持一行记录，完成当前发生时主进程把 `due_date` 推进到下一次并保持任务未完成；日历把未完成循环任务展开到当前及未来匹配日期，已取消/终态循环任务只出现在 `due_date` 当天。后续日期由 `src/shared/utils/task.ts` 计算（每周按 7 天递推，每月按锚定日对齐并在短月取月末） |
+| `recurrence_anchor_day` | INTEGER | 是 | `NULL` | `CHECK (recurrence_anchor_day IS NULL OR recurrence_anchor_day BETWEEN 1 AND 31)` | 每月循环的日号锚点（1–31）；仅在 `recurrence = 'monthly'` 时非空，跨过短月后仍保留原始日号（如 31 日经 2 月 28 日后下一次仍回到 31 日）；其他循环为 `NULL` |
 | `completed_at` | TEXT | 是 | `NULL` | — | 进入 `done` 时写入，离开 `done` 时置空（ISO-8601 UTC） |
 | `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
 | `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601），任意字段变更都会刷新 |
@@ -156,6 +158,10 @@ CREATE TABLE IF NOT EXISTS tasks (
   priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1, 2, 3, 4)),
   starred INTEGER NOT NULL DEFAULT 0 CHECK (starred IN (0, 1)),
   due_date TEXT CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  recurrence TEXT NOT NULL DEFAULT 'none'
+    CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly')),
+  recurrence_anchor_day INTEGER
+    CHECK (recurrence_anchor_day IS NULL OR recurrence_anchor_day BETWEEN 1 AND 31),
   completed_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -173,7 +179,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 | `tasks.ts` | 项目与个人任务 | `projects`、`tasks` |
 | `index.ts` | 汇总 | 拼接建表与索引 SQL，维护 `SCHEMA_VERSION`、兼容列清单，以及被移除模块的旧表清理语句 |
 
-打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`；当 `user_version` 小于 `SCHEMA_VERSION`（17）时先执行 `DROP_LEGACY_TABLES_SQL` 删除已移除模块留下的表，再把旧 `backlog` 任务迁移为 `todo`，随后把 `user_version` 写为 17，最后执行索引脚本。版本 16 引入项目与任务的 `project_id`；版本 17 为 `projects` 补充 `deleted_at`，使项目软删除和随任务恢复成为可能。首次项目列表读取会创建默认项目。
+打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`；当 `user_version` 小于 `SCHEMA_VERSION`（19）时先执行 `DROP_LEGACY_TABLES_SQL` 删除已移除模块留下的表，再把旧 `backlog` 任务迁移为 `todo`，然后为已有每月循环任务按 `due_date` 回填 `recurrence_anchor_day`，随后把 `user_version` 写为 19，最后执行索引脚本。版本 16 引入项目与任务的 `project_id`；版本 17 为 `projects` 补充 `deleted_at`，使项目软删除和随任务恢复成为可能；版本 18 为 `tasks` 补充 `recurrence`，已有任务默认 `none`；版本 19 为 `tasks` 补充 `recurrence_anchor_day`，保证每月循环跨短月后不丢失锚定日。首次项目列表读取会创建默认项目。
 
 被删除的历史表（按子表在前的顺序）：`script_ai_edits`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`、`script_ai_conversations`、`script_storyboards`、`script_scenes`、`script_character_relations`、`script_characters`、`script_locations`、`script_props`、`script_worldviews`、`script_outlines`、`scripts`、`skills`、`app_profile`、`todos`。升级时会连同这些表里的历史数据一起移除，且不可恢复。其中 `todos` 是预发布阶段遗留的扁平待办表（自增整数主键、无状态字段），结构与新的 `tasks` 表不兼容，因此随升级丢弃而不是迁移。
 

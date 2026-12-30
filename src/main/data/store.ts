@@ -8,11 +8,11 @@
  * An unreadable database is moved aside as `*.corrupt-<timestamp>` and the app starts empty.
  */
 
-import type { TaskPriority, TaskStatus } from '@shared/types'
+import type { TaskPriority, TaskRecurrence, TaskStatus } from '@shared/types'
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { isTaskPriority, isTaskStatus } from '@shared/types'
+import { isTaskPriority, isTaskRecurrence, isTaskStatus } from '@shared/types'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
 import {
@@ -20,6 +20,7 @@ import {
   DROP_LEGACY_TABLES_SQL,
   INDEX_SQL,
   RECONCILED_COLUMNS,
+  RECURRENCE_ANCHOR_MIGRATION_SQL,
   SCHEMA_SQL,
   SCHEMA_VERSION,
 } from './migrations'
@@ -42,6 +43,8 @@ export interface TaskRecord {
   priority: TaskPriority
   starred: boolean
   dueDate: string | null
+  recurrence: TaskRecurrence
+  recurrenceAnchorDay: number | null
   completedAt: string | null
   createdAt: string
   updatedAt: string
@@ -99,6 +102,17 @@ function textOrNull(row: Record<string, unknown>, column: string): string | null
 function integer(row: Record<string, unknown>, column: string): number {
   const value = row[column]
   if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new TypeError(`SQLite 字段 ${column} 类型异常`)
+  }
+  return value
+}
+
+function integerOrNull(row: Record<string, unknown>, column: string): number | null {
+  const value = row[column]
+  if (value === null || value === undefined) {
+    return null
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
     throw new TypeError(`SQLite 字段 ${column} 类型异常`)
   }
   return value
@@ -274,6 +288,7 @@ export class LocalStore {
       if (version < SCHEMA_VERSION) {
         db.exec(DROP_LEGACY_TABLES_SQL)
         db.exec(BACKLOG_STATUS_MIGRATION_SQL)
+        db.exec(RECURRENCE_ANCHOR_MIGRATION_SQL)
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }
       db.exec(INDEX_SQL)
@@ -325,7 +340,7 @@ function readGraph(db: DatabaseSync): StoreFile {
   }))
 
   const tasks: TaskRecord[] = db.prepare(`
-    SELECT id, project_id, title, description, status, priority, starred, due_date, completed_at, created_at, updated_at, deleted_at
+    SELECT id, project_id, title, description, status, priority, starred, due_date, recurrence, recurrence_anchor_day, completed_at, created_at, updated_at, deleted_at
     FROM tasks
     ORDER BY created_at ASC, id ASC
   `).all().map((row) => {
@@ -337,6 +352,14 @@ function readGraph(db: DatabaseSync): StoreFile {
     if (!isTaskPriority(priority)) {
       throw new TypeError('SQLite 字段 priority 枚举异常')
     }
+    const recurrence = text(row, 'recurrence')
+    if (!isTaskRecurrence(recurrence)) {
+      throw new TypeError('SQLite 字段 recurrence 枚举异常')
+    }
+    const recurrenceAnchorDay = integerOrNull(row, 'recurrence_anchor_day')
+    if (recurrenceAnchorDay !== null && (recurrenceAnchorDay < 1 || recurrenceAnchorDay > 31)) {
+      throw new TypeError('SQLite 字段 recurrence_anchor_day 范围异常')
+    }
     return {
       id: text(row, 'id'),
       projectId: textOrNull(row, 'project_id'),
@@ -346,6 +369,8 @@ function readGraph(db: DatabaseSync): StoreFile {
       priority,
       starred: integer(row, 'starred') === 1,
       dueDate: textOrNull(row, 'due_date'),
+      recurrence,
+      recurrenceAnchorDay,
       completedAt: textOrNull(row, 'completed_at'),
       createdAt: text(row, 'created_at'),
       updatedAt: text(row, 'updated_at'),
@@ -382,8 +407,8 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       VALUES (?, ?, ?, ?, ?, ?)
     `)
     const insertTask = db.prepare(`
-      INSERT INTO tasks (id, project_id, title, description, status, priority, starred, due_date, completed_at, created_at, updated_at, deleted_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO tasks (id, project_id, title, description, status, priority, starred, due_date, recurrence, recurrence_anchor_day, completed_at, created_at, updated_at, deleted_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
 
     for (const [key, value] of Object.entries(state.preferences)) {
@@ -419,6 +444,8 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         task.priority,
         task.starred ? 1 : 0,
         task.dueDate,
+        task.recurrence,
+        task.recurrenceAnchorDay,
         task.completedAt,
         task.createdAt,
         task.updatedAt,

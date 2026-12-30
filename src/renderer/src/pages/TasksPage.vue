@@ -27,7 +27,7 @@ import { ApiError } from '@renderer/lib/api'
 import { TASK_STATUS_META } from '@renderer/lib/tasks'
 import { isTaskFilter, TASK_FILTERS, TASK_STATUSES, TASK_TITLE_MAX_LENGTH } from '@shared/types'
 import { toLocalDateKey } from '@shared/utils/date'
-import { matchesTaskFilter } from '@shared/utils/task'
+import { matchesTaskFilter, taskDueToday } from '@shared/utils/task'
 import { useIntervalFn, useStorage } from '@vueuse/core'
 import { ChevronRight, ListTodo, Plus } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -138,7 +138,7 @@ function matchesQuickFilter(task: TaskDto): boolean {
     return task.priority === 4
   }
   if (quickFilter.value === 'today') {
-    return task.dueDate === todayKey.value
+    return taskDueToday(task, todayKey.value)
   }
   if (quickFilter.value === 'starred') {
     return task.starred

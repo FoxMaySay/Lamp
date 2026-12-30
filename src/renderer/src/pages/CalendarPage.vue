@@ -5,7 +5,9 @@
  *
  * Every mutation persists through useTasks and replaces the local DTO; a failure reloads the list so
  * the grid never keeps an optimistic value the store rejected. Tasks are grouped by local due-date
- * keys, so a task without a due date never appears on the calendar.
+ * keys; open recurring tasks are expanded across matching current/future grid cells, while terminal
+ * recurring tasks only appear on their recorded due date, so a task without a due date never appears
+ * on the calendar.
  */
 
 import type { CalendarDay } from '@renderer/lib/calendar'
@@ -31,9 +33,10 @@ import {
   shiftMonthKey,
   toMonthKey,
 } from '@renderer/lib/calendar'
+import { TASK_RECURRENCE_LABEL_KEYS } from '@renderer/lib/tasks'
 import { TASK_TITLE_MAX_LENGTH } from '@shared/types'
 import { shiftDateKey, toLocalDateKey } from '@shared/utils/date'
-import { isTaskOpen } from '@shared/utils/task'
+import { isTaskOpen, taskOccursOnDate } from '@shared/utils/task'
 import { useIntervalFn } from '@vueuse/core'
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, X } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -138,16 +141,31 @@ const weekdayLabels = computed(() => {
 
 const tasksByDate = computed(() => {
   const grouped = new Map<string, TaskDto[]>()
-  for (const task of tasks.value) {
-    if (task.dueDate === null || !matchesFilter(task)) {
-      continue
-    }
-    const list = grouped.get(task.dueDate)
+  const gridKeys = weeks.value.flat().map(day => day.key)
+  const push = (key: string, task: TaskDto): void => {
+    const list = grouped.get(key)
     if (list) {
       list.push(task)
     }
     else {
-      grouped.set(task.dueDate, [task])
+      grouped.set(key, [task])
+    }
+  }
+  for (const task of tasks.value) {
+    if (task.dueDate === null || !matchesFilter(task)) {
+      continue
+    }
+    if (task.recurrence === 'none' || !isTaskOpen(task)) {
+      push(task.dueDate, task)
+      continue
+    }
+    for (const key of gridKeys) {
+      if (key < todayKey.value && key !== task.dueDate) {
+        continue
+      }
+      if (taskOccursOnDate(task, key)) {
+        push(key, task)
+      }
     }
   }
   return grouped
@@ -348,6 +366,13 @@ function taskChipClass(task: TaskDto): string {
 }
 
 function taskChipAria(task: TaskDto): string {
+  if (task.recurrence !== 'none') {
+    return t('app.calendar.taskChipAriaRecurring', {
+      title: task.title,
+      status: t(`app.tasks.status.${task.status}`),
+      recurrence: t(TASK_RECURRENCE_LABEL_KEYS[task.recurrence]),
+    })
+  }
   return t('app.calendar.taskChipAria', {
     title: task.title,
     status: t(`app.tasks.status.${task.status}`),
@@ -360,10 +385,8 @@ function moreTasksLabel(key: string): string {
   })
 }
 
-function openTask(task: TaskDto): void {
-  if (task.dueDate !== null) {
-    setSelectedDate(task.dueDate)
-  }
+function openTask(task: TaskDto, dateKey: string): void {
+  setSelectedDate(dateKey)
   selectedId.value = task.id
 }
 
@@ -384,12 +407,14 @@ function updateSelected(input: TaskUpdateInput): void {
   }
 }
 
-function toggleComplete(task: TaskDto): void {
-  void applyUpdate(task, {
-    status: task.status === 'done'
-      ? 'todo'
-      : 'done',
-  })
+function toggleComplete(task: TaskDto, dateKey: string): void {
+  if (task.status === 'done') {
+    void applyUpdate(task, { status: 'todo' })
+    return
+  }
+  void applyUpdate(task, task.recurrence === 'none'
+    ? { status: 'done' }
+    : { status: 'done', occurrenceDate: dateKey })
 }
 
 async function openComposer(): Promise<void> {
@@ -600,7 +625,7 @@ async function confirmDelete(): Promise<void> {
                       :class="taskChipClass(task)"
                       :title="task.title"
                       :aria-label="taskChipAria(task)"
-                      @click.stop="openTask(task)"
+                      @click.stop="openTask(task, day.key)"
                     >
                       <span
                         class="size-1.5 shrink-0 rounded-full"
@@ -723,8 +748,8 @@ async function confirmDelete(): Promise<void> {
                   v-for="task in selectedTasks"
                   :key="task.id"
                   :task="task"
-                  @select="openTask(task)"
-                  @toggle="toggleComplete(task)"
+                  @select="openTask(task, selectedKey)"
+                  @toggle="toggleComplete(task, selectedKey)"
                 />
               </ul>
               <EmptyState

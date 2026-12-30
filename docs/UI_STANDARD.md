@@ -213,7 +213,7 @@ Lamp 统一使用 Lucide 图标，不允许混用其他图标库或使用 emoji 
 - 错误优先通过现有 `invalid` 或 Alert 表达，不能只靠颜色变化。
 - 任务详情标题使用 `variant="plain"`：无背景、无边框、无字段阴影，使用 22px / 600，可点击区域不小于 40px，并以 accent outline 表示焦点。
 - 任务详情描述使用标准字段外观，显示态与编辑态均使用 14px / 24px、320px 最小高度、16px 水平内边距和 12px 垂直内边距。Markdown 段落和列表保持 24px 行高，空源码行按每行 `1lh` 保留，段落不再叠加默认外边距。一级和二级 Markdown 标题使用 16px / 24px。
-- 任务详情右侧属性栏使用 `Select variant="plain"`，状态、优先级和日期均为 32px / 13px 属性行，图标与展开箭头对齐。
+- 任务详情右侧属性栏使用 `Select variant="plain"`，状态、优先级和日期均为 32px / 13px 属性行，图标与展开箭头对齐。日期属性行使用 `Calendar` 图标；设置了循环时文案显示“循环规则 · 日期”。
 
 ### 菜单、Dropdown、Popover
 

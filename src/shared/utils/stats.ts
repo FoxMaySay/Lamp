@@ -8,7 +8,7 @@
 
 import type { TaskDto, TaskPriority, TaskStatus } from '../types/task'
 import { shiftDateKey, toLocalDateKey } from './date'
-import { isTaskOpen, taskDueState } from './task'
+import { isTaskOpen, taskDisplayDueDate, taskDueState } from './task'
 
 export type ActivityLevel = 0 | 1 | 2 | 3 | 4
 
@@ -198,7 +198,7 @@ export function buildTaskStats(tasks: TaskDto[], todayKey: string): TaskStats {
       starred += 1
     }
     if (isTaskOpen(task)) {
-      byDue[taskDueState(task.dueDate, todayKey) ?? 'none'] += 1
+      byDue[taskDueState(taskDisplayDueDate(task, todayKey), todayKey) ?? 'none'] += 1
     }
   }
 

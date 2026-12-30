@@ -15,11 +15,12 @@ import {
   TASK_PRIORITY_KEYS,
   TASK_PRIORITY_MENU_ORDER,
   TASK_PRIORITY_META,
+  TASK_RECURRENCE_LABEL_KEYS,
   TASK_STATUS_META,
 } from '@renderer/lib/tasks'
 import { TASK_STATUSES } from '@shared/types'
 import { shiftDateKey } from '@shared/utils/date'
-import { taskDueState } from '@shared/utils/task'
+import { taskDisplayDueDate, taskDueState } from '@shared/utils/task'
 import {
   Calendar,
   CalendarClock,
@@ -59,13 +60,29 @@ const { t, locale } = useI18n()
 
 const statusMeta = computed(() => TASK_STATUS_META[props.task.status])
 const priorityMeta = computed(() => TASK_PRIORITY_META[props.task.priority])
-const dueState = computed(() => taskDueState(props.task.dueDate, props.todayKey))
-const dueLabel = computed(() => props.task.dueDate === null
+const displayDueDate = computed(() => taskDisplayDueDate(props.task, props.todayKey))
+const dueState = computed(() => taskDueState(displayDueDate.value, props.todayKey))
+const recurrent = computed(() => props.task.recurrence !== 'none')
+const recurrenceLabel = computed(() =>
+  t(TASK_RECURRENCE_LABEL_KEYS[props.task.recurrence]))
+const dueDateLabel = computed(() => displayDueDate.value === null
   ? ''
-  : formatDueDateLabel(props.task.dueDate, props.todayKey, locale.value, {
+  : formatDueDateLabel(displayDueDate.value, props.todayKey, locale.value, {
       today: t('app.tasks.due.today'),
       tomorrow: t('app.tasks.due.tomorrow'),
     }))
+const dueLabel = computed(() => {
+  if (displayDueDate.value === null) {
+    return ''
+  }
+  if (!recurrent.value) {
+    return dueDateLabel.value
+  }
+  return t('app.tasks.recurrence.withDate', {
+    recurrence: recurrenceLabel.value,
+    date: dueDateLabel.value,
+  })
+})
 const tomorrowKey = computed(() => shiftDateKey(props.todayKey, 1))
 const starActionLabel = computed(() => props.task.starred
   ? t('app.tasks.star.remove')
@@ -82,9 +99,18 @@ const starButtonClass = computed(() => props.task.starred
 const dueTriggerClass = computed(() => props.task.dueDate === null
   ? 'grid size-7 place-items-center text-muted opacity-0 transition-opacity hover:bg-fill-hover focus-visible:opacity-100 group-hover:opacity-100'
   : `flex h-7 items-center gap-1 px-1.5 transition-colors ${dueDateToneClass(dueState.value)}`)
-const dueTriggerLabel = computed(() => props.task.dueDate === null
-  ? t('app.tasks.due.set')
-  : t('app.tasks.due.chipAria', { date: dueLabel.value }))
+const dueTriggerLabel = computed(() => {
+  if (props.task.dueDate === null) {
+    return t('app.tasks.due.set')
+  }
+  if (recurrent.value) {
+    return t('app.tasks.due.chipAriaRecurring', {
+      date: dueDateLabel.value,
+      recurrence: recurrenceLabel.value,
+    })
+  }
+  return t('app.tasks.due.chipAria', { date: dueDateLabel.value })
+})
 
 function toggleStar(): void {
   emit('update', { starred: !props.task.starred })
@@ -218,8 +244,9 @@ function setDue(value: string | null): void {
 
         <TaskDueDatePicker
           :due-date="props.task.dueDate"
+          :recurrence="props.task.recurrence"
           :today-key="props.todayKey"
-          @select="setDue"
+          @change="emit('update', $event)"
         >
           <button
             type="button"
@@ -231,6 +258,7 @@ function setDue(value: string | null): void {
             <Calendar
               class="size-4"
               :stroke-width="1.8"
+              aria-hidden="true"
             />
             <span v-if="props.task.dueDate !== null">{{ dueLabel }}</span>
           </button>

@@ -5,7 +5,7 @@
  * Tones come from design tokens only, so the same metadata works across light, dark and eye-care.
  */
 
-import type { TaskPriority, TaskStatus } from '@shared/types'
+import type { TaskPriority, TaskRecurrence, TaskStatus } from '@shared/types'
 import type { TaskDueState } from '@shared/utils/task'
 import type { Component } from 'vue'
 import { TASK_PRIORITIES } from '@shared/types'
@@ -53,6 +53,13 @@ export const TASK_PRIORITY_KEYS: Record<TaskPriority, string> = {
   2: 'medium',
   3: 'high',
   4: 'urgent',
+}
+
+export const TASK_RECURRENCE_LABEL_KEYS: Record<TaskRecurrence, string> = {
+  none: 'app.tasks.recurrence.none',
+  daily: 'app.tasks.recurrence.daily',
+  weekly: 'app.tasks.recurrence.weekly',
+  monthly: 'app.tasks.recurrence.monthly',
 }
 
 export interface DueDateLabels {
