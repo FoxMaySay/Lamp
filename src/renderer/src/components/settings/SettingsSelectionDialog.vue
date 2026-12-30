@@ -44,7 +44,7 @@ const { t } = useI18n()
         type="button"
         role="radio"
         :aria-checked="option.value === props.modelValue"
-        class="flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-[13.5px] transition-colors"
+        class="flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-[14px] transition-colors"
         :class="
           option.value === props.modelValue
             ? 'border-accent/45 bg-accent-soft text-ink'

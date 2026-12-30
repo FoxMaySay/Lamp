@@ -23,7 +23,7 @@ withDefaults(
       <TooltipContent
         :side="side"
         :side-offset="6"
-        class="z-50 max-w-64 rounded-md bg-overlay px-2.5 py-1.5 text-[12px] leading-5 text-ink shadow-overlay data-[state=delayed-open]:animate-fade-in"
+        class="z-50 max-w-64 rounded-md bg-overlay px-2.5 py-1.5 text-[13px] leading-5 text-ink shadow-overlay data-[state=delayed-open]:animate-fade-in"
       >
         {{ content }}
         <TooltipArrow class="fill-overlay" :width="10" :height="5" />

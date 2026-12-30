@@ -1,17 +1,16 @@
 /**
  * SQLite migration aggregator: the schema is split by domain category instead of numbered versions.
  *
- * Categories are reconciled idempotently on open so pre-release databases keep working. Version 13
- * also drops the pre-release flat `todos` table (an integer id and no status column, incompatible
- * with the new `tasks` schema) together with the app_profile table of the removed creator profile;
- * the cleanup runs once, before the version is written back, because those tables no longer exist in
- * the schema.
+ * Categories are reconciled idempotently on open so pre-release databases keep working. Version 14
+ * migrates the removed backlog status to todo before task rows are read. The upgrade also drops the
+ * pre-release flat `todos` table and the removed creator profile table; cleanup runs once, before the
+ * version is written back, because those tables no longer exist in the schema.
  */
 
 import * as settings from './settings'
 import * as tasks from './tasks'
 
-export const SCHEMA_VERSION = 13
+export const SCHEMA_VERSION = 14
 
 const CATEGORIES = [
   settings,
@@ -26,6 +25,8 @@ export const INDEX_SQL = CATEGORIES
   .join('\n')
 
 export const RECONCILED_COLUMNS = CATEGORIES.flatMap(category => category.RECONCILED_COLUMNS)
+
+export const BACKLOG_STATUS_MIGRATION_SQL = tasks.BACKLOG_STATUS_MIGRATION_SQL
 
 /**
  * Child tables first: with `foreign_keys = ON`, dropping a parent before its children can leave

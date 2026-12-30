@@ -37,10 +37,10 @@ const toneClass: Record<ToastTone, string> = {
       >
         <component :is="toneIcon[item.tone]" class="mt-0.5 size-4 shrink-0" :class="[toneClass[item.tone]]" />
         <div class="min-w-0 flex-1">
-          <p class="text-[13px] font-medium text-ink">
+          <p class="text-[14px] font-medium text-ink">
             {{ item.title }}
           </p>
-          <p v-if="item.description" class="mt-0.5 text-[12px] leading-5 text-muted">
+          <p v-if="item.description" class="mt-0.5 text-[13px] leading-5 text-muted">
             {{ item.description }}
           </p>
         </div>
@@ -50,7 +50,7 @@ const toneClass: Record<ToastTone, string> = {
           class="text-muted transition-colors hover:text-ink"
           @click="dismiss(item.id)"
         >
-          <X class="size-3.5" />
+          <X class="size-4" />
         </button>
       </div>
     </TransitionGroup>

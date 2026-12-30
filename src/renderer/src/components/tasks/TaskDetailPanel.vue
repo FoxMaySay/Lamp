@@ -16,7 +16,12 @@ import IconButton from '@renderer/components/ui/IconButton.vue'
 import Input from '@renderer/components/ui/Input.vue'
 import Select from '@renderer/components/ui/Select.vue'
 import Textarea from '@renderer/components/ui/Textarea.vue'
-import { formatDueDateLabel, TASK_PRIORITY_KEYS } from '@renderer/lib/tasks'
+import {
+  formatDueDateLabel,
+  TASK_PRIORITY_KEYS,
+  TASK_PRIORITY_META,
+  TASK_STATUS_META,
+} from '@renderer/lib/tasks'
 import {
   isTaskPriority,
   isTaskStatus,
@@ -60,11 +65,15 @@ watch(
 const statusOptions = computed(() => TASK_STATUSES.map(value => ({
   value,
   label: t(`app.tasks.status.${value}`),
+  icon: TASK_STATUS_META[value].icon,
+  iconClass: TASK_STATUS_META[value].className,
 })))
 
 const priorityOptions = computed(() => TASK_PRIORITIES.map(value => ({
   value: String(value),
   label: t(`app.tasks.priority.${TASK_PRIORITY_KEYS[value]}`),
+  icon: TASK_PRIORITY_META[value].icon,
+  iconClass: TASK_PRIORITY_META[value].className,
 })))
 
 const dueLabel = computed(() => props.task.dueDate === null
@@ -232,11 +241,11 @@ function closePanel(): void {
           >
             <button
               type="button"
-              class="flex h-9 w-full cursor-pointer items-center gap-2 rounded-xl bg-surface px-3 text-[13.5px] shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus"
+              class="flex h-9 w-full cursor-pointer items-center gap-2 rounded-xl bg-surface px-3 text-[14px] shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus"
               :class="props.task.dueDate ? 'text-ink' : 'text-muted'"
               :aria-label="t('app.tasks.due.label')"
             >
-              <Calendar class="size-3.5 shrink-0" :stroke-width="1.8" />
+              <Calendar class="size-4 shrink-0" :stroke-width="1.8" />
               {{ dueLabel }}
             </button>
           </TaskDueDatePicker>
@@ -244,7 +253,7 @@ function closePanel(): void {
       </div>
 
       <div class="mt-4">
-        <p class="mb-1.5 text-[12.5px] font-medium text-ink-soft">
+        <p class="mb-1.5 text-[13px] font-medium text-ink-soft">
           {{ t('app.tasks.detail.descriptionLabel') }}
         </p>
 
@@ -256,14 +265,14 @@ function closePanel(): void {
           :placeholder="t('app.tasks.detail.descriptionPlaceholder')"
           :aria-label="t('app.tasks.detail.descriptionLabel')"
           :rows="8"
-          class="h-40 text-[13px]"
+          class="h-40 text-[14px]"
           @blur="saveDescription"
           @keydown="onDescriptionKeydown"
         />
 
         <div
           v-else
-          class="h-40 cursor-text overflow-y-auto rounded-xl bg-surface px-3.5 py-3 text-[13px] leading-6 text-ink shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus"
+          class="h-40 cursor-text overflow-y-auto rounded-xl bg-surface px-3.5 py-3 text-[14px] leading-6 text-ink shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus"
           role="textbox"
           aria-readonly="true"
           tabindex="0"
@@ -272,13 +281,13 @@ function closePanel(): void {
           @keydown.enter="startDescriptionEdit"
         >
           <MarkdownContent v-if="props.task.description" :content="props.task.description" />
-          <p v-else class="text-[12.5px] text-muted">
+          <p v-else class="text-[13px] text-muted">
             {{ t('app.tasks.detail.descriptionEmpty') }}
           </p>
         </div>
       </div>
 
-      <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+      <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
         <span>{{ t('app.tasks.detail.createdAt', { date: formatTimestamp(props.task.createdAt) }) }}</span>
         <span>{{ t('app.tasks.detail.updatedAt', { date: formatTimestamp(props.task.updatedAt) }) }}</span>
       </div>
@@ -289,7 +298,7 @@ function closePanel(): void {
         class="mt-4 w-full"
         @click="emit('remove')"
       >
-        <Trash2 class="size-3.5" :stroke-width="1.8" />
+        <Trash2 class="size-4" :stroke-width="1.8" />
         {{ t('app.tasks.detail.delete') }}
       </Button>
     </div>

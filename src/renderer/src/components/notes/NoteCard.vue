@@ -152,15 +152,15 @@ function onResizeEnd(event: PointerEvent): void {
         :pressed="props.note.pinned"
         @click="emit('togglePin')"
       >
-        <PinOff v-if="props.note.pinned" class="size-3.5" :stroke-width="1.8" />
-        <Pin v-else class="size-3.5" :stroke-width="1.8" />
+        <PinOff v-if="props.note.pinned" class="size-4" :stroke-width="1.8" />
+        <Pin v-else class="size-4" :stroke-width="1.8" />
       </IconButton>
       <IconButton
         :label="t('app.inspiration.delete')"
         class="size-7"
         @click="emit('remove')"
       >
-        <Trash2 class="size-3.5" :stroke-width="1.8" />
+        <Trash2 class="size-4" :stroke-width="1.8" />
       </IconButton>
     </div>
 
@@ -181,14 +181,14 @@ function onResizeEnd(event: PointerEvent): void {
         :maxlength="NOTE_CONTENT_MAX_LENGTH"
         :placeholder="t('app.inspiration.placeholder')"
         :aria-label="t('app.inspiration.editorAria')"
-        class="min-h-0 flex-1 resize-none bg-transparent px-3.5 pt-3.5 pb-2 text-[13px] leading-6 text-ink outline-none placeholder:text-muted"
+        class="min-h-0 flex-1 resize-none bg-transparent px-3.5 pt-3.5 pb-2 text-[14px] leading-6 text-ink outline-none placeholder:text-muted"
         @blur="onBlur"
         @keydown="onKeydown"
       />
 
       <div
         v-else
-        class="min-h-0 flex-1 cursor-text overflow-y-auto px-3.5 pt-3.5 pb-2 text-[13px] leading-6 text-ink-soft"
+        class="min-h-0 flex-1 cursor-text overflow-y-auto px-3.5 pt-3.5 pb-2 text-[14px] leading-6 text-ink-soft"
         role="textbox"
         aria-readonly="true"
         aria-multiline="true"
@@ -217,7 +217,7 @@ function onResizeEnd(event: PointerEvent): void {
         @pointerup="onResizeEnd"
         @pointercancel="onResizeEnd"
       >
-        <GripHorizontal class="size-3.5" :stroke-width="1.8" />
+        <GripHorizontal class="size-4" :stroke-width="1.8" />
       </div>
     </article>
   </div>

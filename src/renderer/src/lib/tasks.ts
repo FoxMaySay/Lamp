@@ -13,7 +13,6 @@ import { shiftDateKey } from '@shared/utils/date'
 import {
   Circle,
   CircleCheck,
-  CircleDashed,
   CircleDot,
   CircleX,
   Minus,
@@ -29,9 +28,8 @@ export interface TaskMeta {
 }
 
 export const TASK_STATUS_META: Record<TaskStatus, TaskMeta> = {
-  in_progress: { icon: CircleDot, className: 'text-warning' },
   todo: { icon: Circle, className: 'text-muted' },
-  backlog: { icon: CircleDashed, className: 'text-muted' },
+  in_progress: { icon: CircleDot, className: 'text-warning' },
   done: { icon: CircleCheck, className: 'text-success' },
   canceled: { icon: CircleX, className: 'text-muted' },
 }
@@ -41,7 +39,7 @@ export const TASK_PRIORITY_META: Record<TaskPriority, TaskMeta> = {
   1: { icon: SignalLow, className: 'text-muted' },
   2: { icon: SignalMedium, className: 'text-ink-soft' },
   3: { icon: SignalHigh, className: 'text-ink' },
-  4: { icon: TriangleAlert, className: 'text-warning' },
+  4: { icon: TriangleAlert, className: 'text-danger' },
 }
 
 /** Highest priority first, matching the order of the row's priority menu. */

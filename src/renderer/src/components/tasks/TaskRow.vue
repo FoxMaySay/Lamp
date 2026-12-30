@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * One task row: status menu, title, priority menu, due-date chip and delete action.
+ * One task row: status menu, priority menu, title and due-date chip.
  *
  * The whole row opens the detail panel; the interactive controls stop the click from bubbling so a
  * status, priority or due-date change never also selects the task.
@@ -8,7 +8,6 @@
 
 import type { TaskDto, TaskUpdateInput } from '@shared/types'
 import TaskDueDatePicker from '@renderer/components/tasks/TaskDueDatePicker.vue'
-import IconButton from '@renderer/components/ui/IconButton.vue'
 import {
   dueDateToneClass,
   formatDueDateLabel,
@@ -19,7 +18,7 @@ import {
 } from '@renderer/lib/tasks'
 import { TASK_STATUSES } from '@shared/types'
 import { taskDueState } from '@shared/utils/task'
-import { Calendar, Trash2 } from 'lucide-vue-next'
+import { Calendar } from 'lucide-vue-next'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -38,7 +37,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: []
   update: [input: TaskUpdateInput]
-  remove: []
 }>()
 
 const { t, locale } = useI18n()
@@ -55,8 +53,8 @@ const dueLabel = computed(() => props.task.dueDate === null
 // One trigger element for both states: Reka keeps the removed element as its anchor when an
 // as-child trigger is swapped, which would reopen the popover in a viewport corner.
 const dueTriggerClass = computed(() => props.task.dueDate === null
-  ? 'grid size-6 place-items-center text-muted opacity-0 transition-opacity hover:bg-fill-hover focus-visible:opacity-100 group-hover:opacity-100'
-  : `flex h-6 items-center gap-1 px-1.5 transition-colors ${dueDateToneClass(dueState.value)}`)
+  ? 'grid size-7 place-items-center text-muted opacity-0 transition-opacity hover:bg-fill-hover focus-visible:opacity-100 group-hover:opacity-100'
+  : `flex h-7 items-center gap-1 px-1.5 transition-colors ${dueDateToneClass(dueState.value)}`)
 const dueTriggerLabel = computed(() => props.task.dueDate === null
   ? t('app.tasks.due.set')
   : t('app.tasks.due.chipAria', { date: dueLabel.value }))
@@ -68,14 +66,14 @@ function selectDue(value: string | null): void {
 
 <template>
   <li
-    class="group flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2 transition-colors hover:bg-fill"
+    class="group flex h-10 cursor-pointer items-center gap-2 rounded-lg px-2 transition-colors hover:bg-fill"
     @click="emit('select')"
   >
     <DropdownMenuRoot>
       <DropdownMenuTrigger as-child>
         <button
           type="button"
-          class="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-fill-hover"
+          class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-fill-hover"
           :aria-label="t('app.tasks.statusAria')"
           @click.stop
         >
@@ -96,12 +94,12 @@ function selectDue(value: string | null): void {
           <DropdownMenuItem
             v-for="status in TASK_STATUSES"
             :key="status"
-            class="relative flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-ink-soft outline-none data-[highlighted]:bg-default data-[highlighted]:text-ink"
+            class="relative flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-[14px] text-ink-soft outline-none data-[highlighted]:bg-default data-[highlighted]:text-ink"
             @select="emit('update', { status })"
           >
             <component
               :is="TASK_STATUS_META[status].icon"
-              class="size-3.5 shrink-0"
+              class="size-4 shrink-0"
               :class="TASK_STATUS_META[status].className"
               :stroke-width="1.8"
             />
@@ -111,26 +109,17 @@ function selectDue(value: string | null): void {
       </DropdownMenuPortal>
     </DropdownMenuRoot>
 
-    <button
-      type="button"
-      class="min-w-0 flex-1 cursor-pointer truncate text-left text-[13px] text-ink"
-      @click.stop="emit('select')"
-    >
-      {{ props.task.title }}
-    </button>
-
     <DropdownMenuRoot>
       <DropdownMenuTrigger as-child>
         <button
           type="button"
-          class="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-fill-hover"
-          :class="props.task.priority === 0 && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'"
+          class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors hover:bg-fill-hover"
           :aria-label="t('app.tasks.priorityMenuAria')"
           @click.stop
         >
           <component
             :is="priorityMeta.icon"
-            class="size-3.5"
+            class="size-4"
             :class="priorityMeta.className"
             :stroke-width="1.8"
           />
@@ -145,12 +134,12 @@ function selectDue(value: string | null): void {
           <DropdownMenuItem
             v-for="priority in TASK_PRIORITY_MENU_ORDER"
             :key="priority"
-            class="relative flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-ink-soft outline-none data-[highlighted]:bg-default data-[highlighted]:text-ink"
+            class="relative flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-[14px] text-ink-soft outline-none data-[highlighted]:bg-default data-[highlighted]:text-ink"
             @select="emit('update', { priority })"
           >
             <component
               :is="TASK_PRIORITY_META[priority].icon"
-              class="size-3.5 shrink-0"
+              class="size-4 shrink-0"
               :class="TASK_PRIORITY_META[priority].className"
               :stroke-width="1.8"
             />
@@ -160,6 +149,14 @@ function selectDue(value: string | null): void {
       </DropdownMenuPortal>
     </DropdownMenuRoot>
 
+    <button
+      type="button"
+      class="min-w-0 flex-1 cursor-pointer truncate text-left text-[14px] text-ink"
+      @click.stop="emit('select')"
+    >
+      {{ props.task.title }}
+    </button>
+
     <TaskDueDatePicker
       :due-date="props.task.dueDate"
       :today-key="props.todayKey"
@@ -167,27 +164,17 @@ function selectDue(value: string | null): void {
     >
       <button
         type="button"
-        class="shrink-0 cursor-pointer rounded-md text-[11.5px]"
+        class="shrink-0 cursor-pointer rounded-md text-[12.5px]"
         :class="dueTriggerClass"
         :aria-label="dueTriggerLabel"
         @click.stop
       >
         <Calendar
-          :class="props.task.dueDate === null ? 'size-3.5' : 'size-3'"
+          class="size-4"
           :stroke-width="1.8"
         />
         <span v-if="props.task.dueDate !== null">{{ dueLabel }}</span>
       </button>
     </TaskDueDatePicker>
-
-    <span class="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100" @click.stop>
-      <IconButton
-        :label="t('app.tasks.detail.delete')"
-        class="size-7"
-        @click="emit('remove')"
-      >
-        <Trash2 class="size-3.5" :stroke-width="1.8" />
-      </IconButton>
-    </span>
   </li>
 </template>

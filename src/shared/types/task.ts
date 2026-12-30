@@ -10,9 +10,8 @@
  */
 
 export const TASK_STATUSES = [
-  'in_progress',
   'todo',
-  'backlog',
+  'in_progress',
   'done',
   'canceled',
 ] as const
@@ -22,7 +21,6 @@ export type TaskStatus = (typeof TASK_STATUSES)[number]
 export const TASK_FILTERS = [
   'all',
   'today',
-  'upcoming',
   'done',
 ] as const
 

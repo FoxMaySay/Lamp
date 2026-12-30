@@ -1,7 +1,6 @@
 {
   "app": {
     "name": "Lamp",
-    "tagline": "灵感便签",
     "nav": {
       "tasks": "任务",
       "inspiration": "灵感",
@@ -167,7 +166,6 @@
       "filters": {
         "all": "全部",
         "today": "今天",
-        "upcoming": "即将到期",
         "done": "已完成"
       },
       "newTask": "新建任务",
@@ -179,9 +177,8 @@
       "statusAria": "更改状态",
       "priorityMenuAria": "更改优先级",
       "status": {
-        "in_progress": "进行中",
         "todo": "待办",
-        "backlog": "待整理",
+        "in_progress": "进行中",
         "done": "已完成",
         "canceled": "已取消"
       },
@@ -242,6 +239,7 @@
       "cancel": "取消",
       "close": "关闭",
       "loading": "加载中…",
+      "selectPlaceholder": "请选择",
       "toastClose": "关闭提示"
     }
   }

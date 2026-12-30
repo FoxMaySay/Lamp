@@ -15,10 +15,10 @@ defineProps<{
       <slot name="icon" />
     </div>
     <div class="space-y-1">
-      <p class="text-[13.5px] font-medium text-ink">
+      <p class="text-[14px] font-medium text-ink">
         {{ title }}
       </p>
-      <p v-if="description" class="max-w-xs text-[12px] leading-5 text-muted">
+      <p v-if="description" class="max-w-xs text-[13px] leading-5 text-muted">
         {{ description }}
       </p>
     </div>

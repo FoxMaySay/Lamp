@@ -57,9 +57,8 @@ const filterOptions = computed(() => TASK_FILTERS.map(value => ({
 })))
 
 const collapsed = ref<Record<TaskStatus, boolean>>({
-  in_progress: false,
   todo: false,
-  backlog: false,
+  in_progress: false,
   done: true,
   canceled: true,
 })
@@ -270,7 +269,7 @@ function onKeydown(event: KeyboardEvent): void {
 
       <form
         v-if="composing"
-        class="flex shrink-0 items-center gap-2 rounded-lg border border-line bg-surface p-1.5 shadow-soft"
+        class="flex shrink-0 items-center gap-2"
         @submit.prevent="addTask"
       >
         <Input
@@ -280,20 +279,19 @@ function onKeydown(event: KeyboardEvent): void {
           :readonly="creating"
           :placeholder="t('app.tasks.composerPlaceholder')"
           :aria-label="t('app.tasks.composerPlaceholder')"
-          class="h-8 flex-1 shadow-none hover:shadow-none focus:shadow-none"
+          class="flex-1"
           @keydown.esc.stop="closeComposer"
         />
-        <span class="hidden items-center gap-1 text-[11px] text-muted sm:flex">
+        <span class="hidden items-center gap-1 text-[12px] text-muted sm:flex">
           <Kbd>{{ t('app.tasks.composerKey') }}</Kbd>
           {{ t('app.tasks.composerHint') }}
         </span>
-        <Button type="button" variant="ghost" size="sm" @click="closeComposer">
+        <Button type="button" variant="ghost" @click="closeComposer">
           {{ t('app.tasks.composerCancel') }}
         </Button>
         <Button
           type="submit"
           variant="primary"
-          size="sm"
           :disabled="creating || composerDraft.trim() === ''"
         >
           {{ t('app.tasks.composerSubmit') }}
@@ -301,7 +299,7 @@ function onKeydown(event: KeyboardEvent): void {
       </form>
 
       <div class="min-h-0 flex-1 overflow-y-auto pr-1">
-        <div v-if="loading && tasks.length === 0" class="text-[13px] text-muted">
+        <div v-if="loading && tasks.length === 0" class="text-[14px] text-muted">
           {{ t('app.common.loading') }}
         </div>
 
@@ -332,7 +330,7 @@ function onKeydown(event: KeyboardEvent): void {
           </template>
         </EmptyState>
 
-        <p v-else-if="groups.length === 0" class="py-10 text-center text-[12.5px] text-muted">
+        <p v-else-if="groups.length === 0" class="py-10 text-center text-[13px] text-muted">
           {{ t('app.tasks.filterEmpty') }}
         </p>
 
@@ -340,25 +338,27 @@ function onKeydown(event: KeyboardEvent): void {
           <section v-for="group in groups" :key="group.status">
             <button
               type="button"
-              class="flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md px-1 text-left transition-colors hover:bg-fill"
+              class="flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg bg-surface-2 px-2.5 text-left transition-colors hover:bg-default-hover"
               :aria-expanded="isGroupExpanded(group.status)"
               @click="toggleGroup(group.status)"
             >
               <ChevronRight
-                class="size-3.5 shrink-0 text-muted transition-transform"
+                class="size-4 shrink-0 text-muted transition-transform"
                 :class="isGroupExpanded(group.status) ? 'rotate-90' : undefined"
                 :stroke-width="1.8"
               />
               <component
                 :is="TASK_STATUS_META[group.status].icon"
-                class="size-3.5 shrink-0"
+                class="size-4 shrink-0"
                 :class="TASK_STATUS_META[group.status].className"
                 :stroke-width="1.8"
               />
-              <span class="text-[12.5px] font-medium text-ink-soft">
+              <span class="text-[14px] font-semibold text-ink">
                 {{ t(`app.tasks.status.${group.status}`) }}
               </span>
-              <span class="text-[11.5px] text-muted">{{ group.items.length }}</span>
+              <span class="rounded-md bg-surface px-1.5 py-0.5 text-[12px] font-medium tabular-nums text-muted">
+                {{ group.items.length }}
+              </span>
             </button>
 
             <ul v-if="isGroupExpanded(group.status)" class="flex flex-col">
@@ -369,7 +369,6 @@ function onKeydown(event: KeyboardEvent): void {
                 :today-key="todayKey"
                 @select="selectedId = task.id"
                 @update="input => applyUpdate(task, input)"
-                @remove="requestRemove(task)"
               />
             </ul>
           </section>

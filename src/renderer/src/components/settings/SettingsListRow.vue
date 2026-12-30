@@ -54,14 +54,14 @@ const emit = defineEmits<{ click: [] }>()
 
       <span class="min-w-0 flex-1">
         <span
-          class="block truncate text-[13.5px] font-normal"
+          class="block truncate text-[14px] font-normal"
           :class="props.tone === 'danger' ? 'text-danger' : 'text-ink'"
         >
           {{ props.title }}
         </span>
       </span>
 
-      <span v-if="props.value" class="max-w-[42%] shrink-0 truncate text-right text-[12.5px] text-muted">
+      <span v-if="props.value" class="max-w-[42%] shrink-0 truncate text-right text-[13px] text-muted">
         {{ props.value }}
       </span>
 

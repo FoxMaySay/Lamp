@@ -9,6 +9,13 @@ Lamp is a local, single-user Electron app for inspiration notes and personal tas
 - Page headers: never render an eyebrow/kicker line above the page title (including on new pages); prefix the title with a short thick accent (`bg-accent`) vertical bar.
 - `/settings`: appearance, interface language, storage management, user data folder and the offline version check.
 
+## UI standard (mandatory)
+
+- Before creating or visually changing any page or component, read and strictly follow [docs/UI_STANDARD.md](docs/UI_STANDARD.md).
+- Font sizes, icon sizes, corner radii, shadows, spacing, control heights, and semantic color usage must come from that document. Do not introduce one-off values in a page.
+- Reuse `src/renderer/src/components/ui/**` first. Page-local overrides must not replace the standard typography, radius, shadow, or state treatment.
+- If a required visual treatment is not covered, update [docs/UI_STANDARD.md](docs/UI_STANDARD.md) and the shared design tokens before implementing the exception.
+
 ## Stack and boundaries
 
 - Electron 45 with electron-vite 6; Vue 3 (`<script setup lang="ts">`), Vue Router 5 (hash history), TypeScript 5.9.3, Tailwind CSS 4.

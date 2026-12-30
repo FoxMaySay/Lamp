@@ -9,7 +9,7 @@ defineProps<{ title?: string }>()
 
 <template>
   <section class="flex flex-col gap-2">
-    <h2 v-if="title" class="px-3 text-[12px] font-medium text-muted">
+    <h2 v-if="title" class="px-3 text-[13px] font-medium text-muted">
       {{ title }}
     </h2>
     <div class="overflow-hidden rounded-card border border-line bg-surface shadow-soft">

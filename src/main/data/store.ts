@@ -15,7 +15,14 @@ import { DatabaseSync } from 'node:sqlite'
 import { isTaskPriority, isTaskStatus } from '@shared/types'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
-import { DROP_LEGACY_TABLES_SQL, INDEX_SQL, RECONCILED_COLUMNS, SCHEMA_SQL, SCHEMA_VERSION } from './migrations'
+import {
+  BACKLOG_STATUS_MIGRATION_SQL,
+  DROP_LEGACY_TABLES_SQL,
+  INDEX_SQL,
+  RECONCILED_COLUMNS,
+  SCHEMA_SQL,
+  SCHEMA_VERSION,
+} from './migrations'
 
 export interface NoteRecord {
   id: string
@@ -254,6 +261,7 @@ export class LocalStore {
         ensureColumn(db, table, column, definition)
       if (version < SCHEMA_VERSION) {
         db.exec(DROP_LEGACY_TABLES_SQL)
+        db.exec(BACKLOG_STATUS_MIGRATION_SQL)
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }
       db.exec(INDEX_SQL)

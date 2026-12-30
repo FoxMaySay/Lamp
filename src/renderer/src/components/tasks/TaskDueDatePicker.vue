@@ -164,7 +164,7 @@ function select(value: string | null): void {
           @click="select(option.value)"
         >
           <span>{{ option.label }}</span>
-          <span class="text-[11px] text-muted">{{ option.value }}</span>
+          <span class="text-[12px] text-muted">{{ option.value }}</span>
         </Button>
 
         <div class="my-1.5 border-t border-line" />
@@ -172,20 +172,20 @@ function select(value: string | null): void {
         <div class="flex items-center justify-between px-0.5">
           <button
             type="button"
-            class="grid size-6 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink"
+            class="grid size-7 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink"
             :aria-label="t('app.tasks.due.prevMonth')"
             @click="cursor = shiftMonth(cursor, -1)"
           >
-            <ChevronLeft class="size-3.5" :stroke-width="1.8" />
+            <ChevronLeft class="size-4" :stroke-width="1.8" />
           </button>
-          <span class="text-[12px] font-medium text-ink">{{ monthLabel }}</span>
+          <span class="text-[13px] font-medium text-ink">{{ monthLabel }}</span>
           <button
             type="button"
-            class="grid size-6 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink"
+            class="grid size-7 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:bg-fill hover:text-ink"
             :aria-label="t('app.tasks.due.nextMonth')"
             @click="cursor = shiftMonth(cursor, 1)"
           >
-            <ChevronRight class="size-3.5" :stroke-width="1.8" />
+            <ChevronRight class="size-4" :stroke-width="1.8" />
           </button>
         </div>
 
@@ -193,7 +193,7 @@ function select(value: string | null): void {
           <span
             v-for="(label, index) in weekdayLabels"
             :key="index"
-            class="grid h-6 place-items-center text-[10.5px] text-muted"
+            class="grid h-7 place-items-center text-[11px] text-muted"
           >
             {{ label }}
           </span>
@@ -204,7 +204,7 @@ function select(value: string | null): void {
             v-for="day in days"
             :key="day.key"
             type="button"
-            class="grid size-8 cursor-pointer place-items-center rounded-md text-[12px] transition-colors outline-none"
+            class="grid size-8 cursor-pointer place-items-center rounded-md text-[13px] transition-colors outline-none"
             :class="dayClass(day)"
             :aria-label="dayAria(day.key)"
             @click="select(day.key)"
@@ -220,7 +220,7 @@ function select(value: string | null): void {
           class="mt-1.5 w-full justify-center rounded-md px-2 text-muted"
           @click="select(null)"
         >
-          <X class="size-3.5" :stroke-width="1.8" />
+          <X class="size-4" :stroke-width="1.8" />
           {{ t('app.tasks.due.clear') }}
         </Button>
       </PopoverContent>

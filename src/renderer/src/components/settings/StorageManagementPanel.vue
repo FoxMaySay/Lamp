@@ -132,7 +132,7 @@ async function openDirectory(): Promise<void> {
     <SettingsSectionCard :title="t('app.settings.storage.usage.title')">
       <div
         v-if="!overview && loading"
-        class="flex items-center justify-center gap-2 px-4 py-10 text-[12.5px] text-muted"
+        class="flex items-center justify-center gap-2 px-4 py-10 text-[13px] text-muted"
       >
         <Loader2 class="size-4 animate-spin" />
         {{ t('app.settings.storage.usage.loading') }}
@@ -141,7 +141,7 @@ async function openDirectory(): Promise<void> {
       <div v-else-if="error && !overview" class="p-4">
         <Alert tone="error" :title="t('app.settings.storage.usage.error')" :message="error">
           <Button variant="outline" size="sm" class="mt-3" @click="load">
-            <RefreshCw class="size-3.5" :stroke-width="1.8" />
+            <RefreshCw class="size-4" :stroke-width="1.8" />
             {{ t('app.settings.storage.retry') }}
           </Button>
         </Alert>

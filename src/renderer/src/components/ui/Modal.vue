@@ -87,7 +87,7 @@ function blockDismiss(event: Event): void {
             <DialogTitle v-else class="sr-only">
               {{ t('app.common.close') }}
             </DialogTitle>
-            <DialogDescription v-if="description" class="mt-1.5 text-[12.5px] leading-5 text-muted">
+            <DialogDescription v-if="description" class="mt-1.5 text-[13px] leading-5 text-muted">
               {{ description }}
             </DialogDescription>
             <DialogDescription v-else class="sr-only">

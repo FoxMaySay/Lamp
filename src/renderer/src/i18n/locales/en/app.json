@@ -1,7 +1,6 @@
 {
   "app": {
     "name": "Lamp",
-    "tagline": "Idea notes",
     "nav": {
       "tasks": "Tasks",
       "inspiration": "Inspiration",
@@ -167,7 +166,6 @@
       "filters": {
         "all": "All",
         "today": "Today",
-        "upcoming": "Upcoming",
         "done": "Done"
       },
       "newTask": "New task",
@@ -179,9 +177,8 @@
       "statusAria": "Change status",
       "priorityMenuAria": "Change priority",
       "status": {
-        "in_progress": "In progress",
         "todo": "Todo",
-        "backlog": "Backlog",
+        "in_progress": "In progress",
         "done": "Done",
         "canceled": "Canceled"
       },
@@ -242,6 +239,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "loading": "Loading…",
+      "selectPlaceholder": "Select an option",
       "toastClose": "Dismiss notification"
     }
   }

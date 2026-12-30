@@ -35,9 +35,9 @@ const buttonVariants = cva(
         'danger-soft': 'bg-danger-soft text-danger-soft-foreground hover:bg-danger-soft-hover',
       },
       size: {
-        sm: 'h-8 px-3 text-[13px]',
-        md: 'h-9 px-4 text-[13.5px]',
-        lg: 'h-11 px-5 text-sm',
+        sm: 'h-8 px-3 text-[14px]',
+        md: 'h-9 px-4 text-[14px]',
+        lg: 'h-11 px-5 text-[14px]',
         icon: 'size-9',
       },
     },

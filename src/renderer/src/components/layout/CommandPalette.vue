@@ -203,7 +203,7 @@ function runActive(): void {
             type="text"
             :placeholder="t('app.palette.placeholder')"
             :aria-label="t('app.palette.placeholder')"
-            class="h-11 min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-muted/70"
+            class="h-11 min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted/70"
             @keydown.down.prevent="move(1)"
             @keydown.up.prevent="move(-1)"
             @keydown.enter.prevent="runActive"
@@ -213,7 +213,7 @@ function runActive(): void {
 
         <div class="max-h-80 overflow-y-auto p-2">
           <template v-for="[group, items] in grouped" :key="group">
-            <p class="px-2 pt-1 pb-1 text-[10.5px] tracking-[0.12em] text-muted uppercase">
+            <p class="px-2 pt-1 pb-1 text-[11px] tracking-[0.12em] text-muted uppercase">
               {{ group }}
             </p>
             <button
@@ -231,17 +231,17 @@ function runActive(): void {
               "
             >
               <component :is="item.icon" class="size-4 shrink-0 text-muted" :stroke-width="1.8" />
-              <span class="min-w-0 flex-1 truncate text-[13px]">{{ item.label }}</span>
-              <span v-if="item.hint" class="truncate text-[11.5px] text-muted">{{ item.hint }}</span>
+              <span class="min-w-0 flex-1 truncate text-[14px]">{{ item.label }}</span>
+              <span v-if="item.hint" class="truncate text-[12.5px] text-muted">{{ item.hint }}</span>
             </button>
           </template>
 
-          <p v-if="flat.length === 0" class="px-2.5 py-6 text-center text-[12.5px] text-muted">
+          <p v-if="flat.length === 0" class="px-2.5 py-6 text-center text-[13px] text-muted">
             {{ t('app.palette.empty') }}
           </p>
         </div>
 
-        <div class="flex items-center gap-3 border-t border-line px-3.5 py-2 text-[11px] text-muted">
+        <div class="flex items-center gap-3 border-t border-line px-3.5 py-2 text-[12px] text-muted">
           <span class="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {{ t('app.palette.select') }}</span>
           <span class="flex items-center gap-1"><Kbd>↵</Kbd> {{ t('app.palette.run') }}</span>
           <span class="ml-auto">{{ t('app.name') }}</span>

@@ -41,7 +41,7 @@ const { t } = useI18n()
     size="sm"
     @update:open="(value) => emit('update:open', value)"
   >
-    <p class="text-[13px] leading-6 text-ink-soft">
+    <p class="text-[14px] leading-6 text-ink-soft">
       {{ props.message }}
     </p>
     <slot />
@@ -52,7 +52,7 @@ const { t } = useI18n()
         {{ t('app.common.cancel') }}
       </Button>
       <Button variant="danger" size="sm" :disabled="props.loading" @click="emit('confirm')">
-        <Loader2 v-if="props.loading" class="size-3.5 animate-spin" />
+        <Loader2 v-if="props.loading" class="size-4 animate-spin" />
         {{ props.confirmText }}
       </Button>
     </template>

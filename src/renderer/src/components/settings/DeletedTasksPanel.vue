@@ -108,7 +108,7 @@ async function confirmPurge(): Promise<void> {
     <SettingsSectionCard :title="t('app.settings.deletedTasks.title')">
       <div
         v-if="deletedLoading && deletedTasks.length === 0"
-        class="px-4 py-10 text-center text-[12.5px] text-muted"
+        class="px-4 py-10 text-center text-[13px] text-muted"
       >
         {{ t('app.common.loading') }}
       </div>
@@ -143,15 +143,15 @@ async function confirmPurge(): Promise<void> {
           class="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
         >
           <div class="min-w-0 flex-1">
-            <p class="truncate text-[13.5px] font-normal text-ink">
+            <p class="truncate text-[14px] font-normal text-ink">
               {{ task.title }}
             </p>
-            <p class="mt-0.5 text-[11.5px] text-muted">
+            <p class="mt-0.5 text-[12.5px] text-muted">
               {{ deletedAtLabel(task.deletedAt) }}
             </p>
           </div>
           <Button variant="ghost" size="sm" :disabled="busyId !== null" @click="restoreTask(task)">
-            <RotateCcw class="size-3.5" :stroke-width="1.8" />
+            <RotateCcw class="size-4" :stroke-width="1.8" />
             {{ t('app.settings.deletedTasks.restore') }}
           </Button>
           <Button
@@ -161,7 +161,7 @@ async function confirmPurge(): Promise<void> {
             :disabled="busyId !== null"
             @click="requestPurge(task)"
           >
-            <Trash2 class="size-3.5" :stroke-width="1.8" />
+            <Trash2 class="size-4" :stroke-width="1.8" />
             {{ t('app.settings.deletedTasks.purge') }}
           </Button>
         </li>

@@ -5,6 +5,7 @@
  */
 
 import type { NoteDto } from '@shared/types'
+import PageHeader from '@renderer/components/layout/PageHeader.vue'
 import NoteCard from '@renderer/components/notes/NoteCard.vue'
 import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
@@ -193,23 +194,21 @@ async function confirmDelete(): Promise<void> {
 <template>
   <div class="flex h-full flex-col overflow-hidden">
     <div class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-5 px-8 py-7">
-      <header class="flex shrink-0 flex-wrap items-center justify-end gap-3">
-        <div class="flex shrink-0 items-center gap-2.5">
-          <SegmentedControl
-            v-model="columns"
-            :options="columnOptions"
-            :aria-label="t('app.inspiration.columnsAria')"
-            size="sm"
-          />
-          <Button variant="primary" size="sm" :disabled="creating" @click="addNote">
-            <Plus class="size-4" :stroke-width="1.8" />
-            {{ t('app.inspiration.add') }}
-          </Button>
-        </div>
-      </header>
+      <PageHeader :title="t('app.pages.inspiration')">
+        <SegmentedControl
+          v-model="columns"
+          :options="columnOptions"
+          :aria-label="t('app.inspiration.columnsAria')"
+          size="sm"
+        />
+        <Button variant="primary" size="sm" :disabled="creating" @click="addNote">
+          <Plus class="size-4" :stroke-width="1.8" />
+          {{ t('app.inspiration.add') }}
+        </Button>
+      </PageHeader>
 
       <div class="min-h-0 flex-1 overflow-y-auto pr-1">
-        <div v-if="loading && notes.length === 0" class="text-[13px] text-muted">
+        <div v-if="loading && notes.length === 0" class="text-[14px] text-muted">
           {{ t('app.common.loading') }}
         </div>
 
@@ -220,7 +219,7 @@ async function confirmDelete(): Promise<void> {
           :message="error"
         >
           <Button variant="outline" size="sm" class="mt-3" @click="load">
-            <RefreshCw class="size-3.5" :stroke-width="1.8" />
+            <RefreshCw class="size-4" :stroke-width="1.8" />
             {{ t('app.inspiration.retry') }}
           </Button>
         </Alert>

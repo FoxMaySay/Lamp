@@ -25,7 +25,7 @@ const workItems: NavItem[] = [
 const settingsItem: NavItem = { to: '/settings', labelKey: 'app.nav.settings', icon: Settings2 }
 
 const navClass
-  = 'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink'
+  = 'flex h-10 items-center gap-3 rounded-lg px-2.5 text-[14px] text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink'
 const navActiveClass = 'bg-accent-soft text-accent-soft-foreground hover:bg-accent-soft hover:text-accent-soft-foreground'
 </script>
 
@@ -34,11 +34,8 @@ const navActiveClass = 'bg-accent-soft text-accent-soft-foreground hover:bg-acce
     <div class="drag-region flex items-center gap-2.5 px-1.5 pb-5">
       <img :src="lampLogo" alt="" class="size-8 shrink-0 object-contain">
       <div class="leading-tight">
-        <p class="text-[13.5px] font-semibold tracking-wide text-ink">
+        <p class="text-[14px] font-semibold tracking-wide text-ink">
           {{ t('app.name') }}
-        </p>
-        <p class="text-[10.5px] tracking-[0.14em] text-muted uppercase">
-          {{ t('app.tagline') }}
         </p>
       </div>
     </div>

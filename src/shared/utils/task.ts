@@ -86,9 +86,5 @@ export function matchesTaskFilter(task: TaskDto, filter: TaskFilter, todayKey: s
   if (!isTaskOpen(task) || task.dueDate === null) {
     return false
   }
-  if (filter === 'today') {
-    return task.dueDate <= todayKey
-  }
-  return task.dueDate > todayKey
-    && task.dueDate <= shiftDateKey(todayKey, TASK_UPCOMING_DAYS)
+  return task.dueDate <= todayKey
 }

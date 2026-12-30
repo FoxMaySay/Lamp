@@ -6,7 +6,7 @@
 
 <template>
   <kbd
-    class="inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-line bg-default px-1.5 text-[10.5px] text-muted"
+    class="inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-line bg-default px-1.5 text-[11px] text-muted"
   >
     <slot />
   </kbd>

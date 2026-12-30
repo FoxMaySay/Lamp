@@ -59,6 +59,7 @@
   --shadow-field: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-field-focus: 0 0 0 1px var(--accent), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-field-invalid: 0 0 0 1px var(--danger), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
 }
 
 .dark {
@@ -100,6 +101,7 @@
   --shadow-field: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --shadow-field-focus: 0 0 0 1px var(--accent), 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-field-invalid: 0 0 0 1px var(--danger), 1px 2px 0 rgba(0, 0, 0, 0.4);
 }
 
 .eyecare {
@@ -145,6 +147,7 @@
   --shadow-field: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-field-focus: 0 0 0 1px var(--accent), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-field-invalid: 0 0 0 1px var(--danger), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
 }
 
 @theme inline {
@@ -192,6 +195,7 @@
   --shadow-field: var(--shadow-field);
   --shadow-field-hover: var(--shadow-field-hover);
   --shadow-field-focus: var(--shadow-field-focus);
+  --shadow-field-invalid: var(--shadow-field-invalid);
 
   --animate-fade-in: fade-in 0.24s ease-out both;
 }

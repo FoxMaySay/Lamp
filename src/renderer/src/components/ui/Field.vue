@@ -13,9 +13,9 @@ defineProps<{
 
 <template>
   <div class="space-y-1.5">
-    <label :for="forId" class="block text-[12.5px] font-medium text-ink-soft">{{ label }}</label>
+    <label :for="forId" class="block text-[13px] font-medium text-ink-soft">{{ label }}</label>
     <slot />
-    <p v-if="hint" class="text-[11.5px] leading-5 text-muted">
+    <p v-if="hint" class="text-[12.5px] leading-5 text-muted">
       {{ hint }}
     </p>
   </div>

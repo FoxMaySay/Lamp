@@ -17,10 +17,10 @@ withDefaults(
 <template>
   <div>
     <div class="flex min-h-[48px] items-center gap-4 px-4 py-2.5">
-      <span class="w-[36%] shrink-0 truncate text-[12.5px] text-muted">
+      <span class="w-[36%] shrink-0 truncate text-[13px] text-muted">
         {{ label }}
       </span>
-      <span class="min-w-0 flex-1 truncate text-right text-[13px] font-normal text-ink">
+      <span class="min-w-0 flex-1 truncate text-right text-[14px] font-normal text-ink">
         {{ value }}
       </span>
     </div>

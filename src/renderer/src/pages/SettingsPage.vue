@@ -10,6 +10,7 @@
 
 import type { ThemePreference } from '@renderer/composables/useAppearance'
 import type { AppLocale } from '@renderer/i18n'
+import PageHeader from '@renderer/components/layout/PageHeader.vue'
 import DeletedTasksPanel from '@renderer/components/settings/DeletedTasksPanel.vue'
 import SettingsListRow from '@renderer/components/settings/SettingsListRow.vue'
 import SettingsSectionCard from '@renderer/components/settings/SettingsSectionCard.vue'
@@ -152,80 +153,84 @@ function closeUpdateDialog(value: boolean): void {
 </script>
 
 <template>
-  <div class="h-full min-h-0 overflow-y-auto">
-    <div class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-6 py-6">
-      <template v-if="detail">
-        <div>
+  <div class="h-full min-h-0 overflow-hidden">
+    <div class="mx-auto flex h-full min-h-0 w-full max-w-[720px] flex-col gap-6 px-6 py-6">
+      <PageHeader :title="t('app.pages.settings')">
+        <template #leading>
           <IconButton
+            v-if="detail"
             variant="ghost"
-            size="sm"
             :label="t('app.settings.detailBack')"
             @click="detail = null"
           >
             <ArrowLeft class="size-4" :stroke-width="1.8" />
           </IconButton>
-        </div>
+        </template>
+      </PageHeader>
 
-        <StorageManagementPanel v-if="detail === 'storage'" />
-        <DeletedTasksPanel v-else-if="detail === 'deleted'" />
-      </template>
+      <div class="min-h-0 flex-1 overflow-y-auto pr-1">
+        <template v-if="detail">
+          <StorageManagementPanel v-if="detail === 'storage'" />
+          <DeletedTasksPanel v-else-if="detail === 'deleted'" />
+        </template>
 
-      <template v-else>
-        <SettingsSectionCard>
-          <SettingsListRow
-            :icon="Palette"
-            :title="t('app.settings.rows.theme')"
-            :value="themeLabel"
-            interactive
-            show-divider
-            @click="showThemeDialog = true"
-          />
-          <SettingsListRow
-            :icon="Languages"
-            :title="t('app.settings.rows.language')"
-            :value="locale === 'zh' ? t('app.settings.language.nameZh') : t('app.settings.language.nameEn')"
-            interactive
-            show-divider
-            @click="showLanguageDialog = true"
-          />
-          <SettingsListRow
-            :icon="HardDrive"
-            :title="t('app.settings.rows.storage.title')"
-            interactive
-            show-divider
-            @click="detail = 'storage'"
-          />
-          <SettingsListRow
-            :icon="Trash2"
-            :title="t('app.settings.rows.deletedTasks.title')"
-            interactive
-            show-divider
-            @click="detail = 'deleted'"
-          />
-          <SettingsListRow
-            :title="t('app.settings.rows.updateAuto.title')"
-            show-divider
-          >
-            <template #leading>
-              <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted">
-                <Download class="size-[18px]" :stroke-width="1.8" />
-              </span>
-            </template>
-            <template #trailing>
-              <Switch
-                v-model="autoCheckModel"
-                :aria-label="t('app.settings.rows.updateAuto.title')"
-              />
-            </template>
-          </SettingsListRow>
-          <SettingsListRow
-            :icon="RefreshCw"
-            :title="t('app.settings.rows.updateCheck.title')"
-            interactive
-            @click="update.check()"
-          />
-        </SettingsSectionCard>
-      </template>
+        <template v-else>
+          <SettingsSectionCard>
+            <SettingsListRow
+              :icon="Palette"
+              :title="t('app.settings.rows.theme')"
+              :value="themeLabel"
+              interactive
+              show-divider
+              @click="showThemeDialog = true"
+            />
+            <SettingsListRow
+              :icon="Languages"
+              :title="t('app.settings.rows.language')"
+              :value="locale === 'zh' ? t('app.settings.language.nameZh') : t('app.settings.language.nameEn')"
+              interactive
+              show-divider
+              @click="showLanguageDialog = true"
+            />
+            <SettingsListRow
+              :icon="HardDrive"
+              :title="t('app.settings.rows.storage.title')"
+              interactive
+              show-divider
+              @click="detail = 'storage'"
+            />
+            <SettingsListRow
+              :icon="Trash2"
+              :title="t('app.settings.rows.deletedTasks.title')"
+              interactive
+              show-divider
+              @click="detail = 'deleted'"
+            />
+            <SettingsListRow
+              :title="t('app.settings.rows.updateAuto.title')"
+              show-divider
+            >
+              <template #leading>
+                <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted">
+                  <Download class="size-[18px]" :stroke-width="1.8" />
+                </span>
+              </template>
+              <template #trailing>
+                <Switch
+                  v-model="autoCheckModel"
+                  :aria-label="t('app.settings.rows.updateAuto.title')"
+                />
+              </template>
+            </SettingsListRow>
+            <SettingsListRow
+              :icon="RefreshCw"
+              :title="t('app.settings.rows.updateCheck.title')"
+              interactive
+              @click="update.check()"
+            />
+          </SettingsSectionCard>
+        </template>
+      </div>
     </div>
 
     <SettingsSelectionDialog
@@ -256,17 +261,17 @@ function closeUpdateDialog(value: boolean): void {
       :close="updatePhase !== 'checking'"
       @update:open="closeUpdateDialog"
     >
-      <div v-if="updatePhase === 'checking'" class="flex items-center gap-2.5 py-1 text-[13px] text-ink-soft">
+      <div v-if="updatePhase === 'checking'" class="flex items-center gap-2.5 py-1 text-[14px] text-ink-soft">
         <Loader2 class="size-4 animate-spin text-accent-soft-foreground" />
         {{ t('app.settings.update.checking.body') }}
       </div>
       <div v-else-if="updatePhase === 'up-to-date'" class="flex items-start gap-2.5 py-1">
         <CircleCheck class="mt-0.5 size-4 shrink-0 text-success" :stroke-width="1.8" />
-        <p class="text-[13px] leading-6 text-ink-soft">
+        <p class="text-[14px] leading-6 text-ink-soft">
           {{ t('app.settings.update.upToDate.body', { version: update.result.value?.currentVersion ?? update.state.value?.currentVersion ?? '—' }) }}
         </p>
       </div>
-      <p v-else class="py-1 text-[13px] leading-6 text-danger">
+      <p v-else class="py-1 text-[14px] leading-6 text-danger">
         {{ update.checkError.value || t('app.settings.update.error.body') }}
       </p>
 

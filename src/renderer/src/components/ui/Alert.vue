@@ -65,13 +65,13 @@ const live = computed(() => props.tone === 'error'
       :stroke-width="1.8"
     />
     <div class="min-w-0 flex-1">
-      <p v-if="title" class="font-medium text-ink" :class="inline ? 'text-[12.5px]' : 'text-[13px]'">
+      <p v-if="title" class="font-medium text-ink" :class="inline ? 'text-[13px]' : 'text-[14px]'">
         {{ title }}
       </p>
       <p
         v-if="message"
-        class="leading-5 text-ink-soft"
-        :class="[inline ? 'text-[12px]' : 'text-[12.5px]', title && 'mt-0.5']"
+        class="text-[13px] leading-5 text-ink-soft"
+        :class="title && 'mt-0.5'"
       >
         {{ message }}
       </p>
