@@ -12,7 +12,7 @@ import type { LucideIcon } from 'lucide-vue-next'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { setLocale } from '@renderer/i18n'
-import { Languages, Leaf, Lightbulb, ListTodo, Monitor, Moon, Search, Settings2, Sun } from 'lucide-vue-next'
+import { CalendarDays, ChartColumn, Languages, Leaf, Lightbulb, ListTodo, Monitor, Moon, Search, Settings2, Sun } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -59,12 +59,28 @@ const commands = computed<CommandItem[]>(() => [
     run: () => go('/tasks'),
   },
   {
+    id: 'goto-calendar',
+    group: t('app.palette.groups.navigate'),
+    label: t('app.nav.calendar'),
+    hint: t('app.palette.hints.calendar'),
+    icon: CalendarDays,
+    run: () => go('/calendar'),
+  },
+  {
     id: 'goto-inspiration',
     group: t('app.palette.groups.navigate'),
     label: t('app.nav.inspiration'),
     hint: t('app.palette.hints.inspiration'),
     icon: Lightbulb,
     run: () => go('/inspiration'),
+  },
+  {
+    id: 'goto-stats',
+    group: t('app.palette.groups.navigate'),
+    label: t('app.nav.stats'),
+    hint: t('app.palette.hints.stats'),
+    icon: ChartColumn,
+    run: () => go('/stats'),
   },
   {
     id: 'goto-settings',

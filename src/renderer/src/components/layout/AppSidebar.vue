@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Primary navigation: brand, tasks with their project menu, inspiration and settings.
+ * Primary navigation: brand, current inspiration, tasks with their project menu, calendar, plus
+ * statistics and settings.
  *
  * Projects are created inline under Tasks, renamed and deleted through their context menu, and can
  * be moved to the front without adding a pin indicator or changing their color.
@@ -18,6 +19,8 @@ import { ApiError } from '@renderer/lib/api'
 import { PROJECT_NAME_MAX_LENGTH } from '@shared/types'
 import {
   ArrowUpToLine,
+  CalendarDays,
+  ChartColumn,
   Check,
   Lightbulb,
   ListTodo,
@@ -60,9 +63,17 @@ const {
   remove,
 } = useProjects()
 
-const workItems: NavItem[] = [
-  { to: '/inspiration', labelKey: 'app.nav.inspiration', icon: Lightbulb },
-]
+const inspirationItem: NavItem = {
+  to: '/inspiration',
+  labelKey: 'app.nav.inspiration',
+  icon: Lightbulb,
+}
+const calendarItem: NavItem = {
+  to: '/calendar',
+  labelKey: 'app.nav.calendar',
+  icon: CalendarDays,
+}
+const statsItem: NavItem = { to: '/stats', labelKey: 'app.nav.stats', icon: ChartColumn }
 const settingsItem: NavItem = { to: '/settings', labelKey: 'app.nav.settings', icon: Settings2 }
 
 const navClass
@@ -269,6 +280,15 @@ async function confirmDelete(): Promise<void> {
     </div>
 
     <nav class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+      <RouterLink
+        :to="inspirationItem.to"
+        :class="navClass"
+        :active-class="navActiveClass"
+      >
+        <component :is="inspirationItem.icon" class="size-4 shrink-0" :stroke-width="1.8" />
+        {{ t(inspirationItem.labelKey) }}
+      </RouterLink>
+
       <div class="group relative">
         <RouterLink
           to="/tasks"
@@ -423,26 +443,34 @@ async function confirmDelete(): Promise<void> {
       </div>
 
       <RouterLink
-        v-for="item in workItems"
-        :key="item.to"
-        :to="item.to"
+        :to="calendarItem.to"
+        class="mt-1"
         :class="navClass"
         :active-class="navActiveClass"
       >
-        <component :is="item.icon" class="size-4 shrink-0" :stroke-width="1.8" />
-        {{ t(item.labelKey) }}
+        <component :is="calendarItem.icon" class="size-4 shrink-0" :stroke-width="1.8" />
+        {{ t(calendarItem.labelKey) }}
       </RouterLink>
     </nav>
 
-    <RouterLink
-      :to="settingsItem.to"
-      class="mt-3"
-      :class="navClass"
-      :active-class="navActiveClass"
-    >
-      <component :is="settingsItem.icon" class="size-4 shrink-0" :stroke-width="1.8" />
-      {{ t(settingsItem.labelKey) }}
-    </RouterLink>
+    <div class="mt-3 flex flex-col gap-0.5">
+      <RouterLink
+        :to="statsItem.to"
+        :class="navClass"
+        :active-class="navActiveClass"
+      >
+        <component :is="statsItem.icon" class="size-4 shrink-0" :stroke-width="1.8" />
+        {{ t(statsItem.labelKey) }}
+      </RouterLink>
+      <RouterLink
+        :to="settingsItem.to"
+        :class="navClass"
+        :active-class="navActiveClass"
+      >
+        <component :is="settingsItem.icon" class="size-4 shrink-0" :stroke-width="1.8" />
+        {{ t(settingsItem.labelKey) }}
+      </RouterLink>
+    </div>
   </aside>
 
   <ConfirmDialog

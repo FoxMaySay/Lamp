@@ -3,12 +3,16 @@
     "name": "Lamp",
     "nav": {
       "tasks": "Tasks",
-      "inspiration": "Inspiration",
+      "inspiration": "Current inspiration",
+      "calendar": "Calendar",
+      "stats": "Stats",
       "settings": "Settings"
     },
     "pages": {
       "tasks": "Tasks",
-      "inspiration": "Inspiration",
+      "inspiration": "Current inspiration",
+      "calendar": "Calendar",
+      "stats": "Statistics",
       "settings": "Settings"
     },
     "projects": {
@@ -55,7 +59,9 @@
       },
       "hints": {
         "tasks": "Manage your personal tasks",
-        "inspiration": "Jot down inspiration notes",
+        "inspiration": "Review and capture current inspiration notes",
+        "calendar": "See and plan tasks by month",
+        "stats": "Review task shapes and yearly activity",
         "settings": "Appearance, language and storage settings",
         "themeAuto": "Follow the system theme",
         "themeLight": "Switch to light",
@@ -267,6 +273,72 @@
         "createdAt": "Created {date}",
         "updatedAt": "Updated {date}",
         "delete": "Delete task"
+      }
+    },
+    "calendar": {
+      "filterAria": "Task filter",
+      "filters": {
+        "all": "All",
+        "open": "Open",
+        "done": "Done"
+      },
+      "today": "Today",
+      "addTask": "Add task",
+      "composerPlaceholder": "Add a task…",
+      "composerSubmit": "Add",
+      "moreTasks": "{total} more",
+      "dayAria": "Select {date}, {total} tasks",
+      "taskChipAria": "{title}, {status}",
+      "dayPanelAria": "Tasks for the selected day",
+      "prevDay": "Previous day",
+      "nextDay": "Next day",
+      "completeTask": "Mark complete",
+      "reopenTask": "Reopen task",
+      "starred": "Starred",
+      "dayEmptyTitle": "No tasks on this day",
+      "dayEmptyDescription": "Click \"Add task\" to schedule something for this day.",
+      "dayFilterEmptyDescription": "Change the filter to see other tasks on this day."
+    },
+    "stats": {
+      "loadError": "Couldn't load statistics",
+      "retry": "Retry",
+      "cards": {
+        "tasks": "All tasks",
+        "tasksHint": "{open} open · {projects} projects",
+        "done": "Completed",
+        "doneHint": "{rate}% completion rate",
+        "starred": "Starred",
+        "starredHint": "{urgent} urgent",
+        "notes": "Notes",
+        "notesHint": "{pinned} pinned"
+      },
+      "heatmap": {
+        "title": "Yearly activity",
+        "summary": "Completed {completed} · Active days {active} · Longest streak {streak}",
+        "ariaLabel": "Yearly activity heatmap for {year}: {summary}",
+        "legendHint": "Each cell is a day; darker means more completed tasks",
+        "less": "Less",
+        "more": "More",
+        "dayWithCount": "{date} · {count} completed",
+        "dayEmpty": "{date} · No completed tasks"
+      },
+      "status": {
+        "title": "Status",
+        "total": "{count} total"
+      },
+      "priority": {
+        "title": "Priority"
+      },
+      "due": {
+        "title": "Due dates",
+        "hint": "Open tasks only",
+        "buckets": {
+          "overdue": "Overdue",
+          "today": "Today",
+          "upcoming": "Next 7 days",
+          "later": "Later",
+          "none": "No due date"
+        }
       }
     },
     "common": {

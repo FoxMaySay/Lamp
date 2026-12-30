@@ -3,12 +3,16 @@
     "name": "Lamp",
     "nav": {
       "tasks": "任务",
-      "inspiration": "灵感",
+      "inspiration": "当前的灵感",
+      "calendar": "日历",
+      "stats": "统计",
       "settings": "设置"
     },
     "pages": {
       "tasks": "任务",
-      "inspiration": "灵感",
+      "inspiration": "当前的灵感",
+      "calendar": "日历",
+      "stats": "统计",
       "settings": "设置"
     },
     "projects": {
@@ -55,7 +59,9 @@
       },
       "hints": {
         "tasks": "管理个人任务列表",
-        "inspiration": "随手记录灵感便签",
+        "inspiration": "查看并记录当前的灵感便签",
+        "calendar": "按月查看和安排任务",
+        "stats": "查看任务形态与年度活跃",
         "settings": "外观、语言与存储设置",
         "themeAuto": "跟随系统主题",
         "themeLight": "切换到浅色",
@@ -267,6 +273,72 @@
         "createdAt": "创建于 {date}",
         "updatedAt": "更新于 {date}",
         "delete": "删除任务"
+      }
+    },
+    "calendar": {
+      "filterAria": "任务筛选",
+      "filters": {
+        "all": "全部",
+        "open": "未完成",
+        "done": "已完成"
+      },
+      "today": "今天",
+      "addTask": "添加任务",
+      "composerPlaceholder": "添加任务…",
+      "composerSubmit": "添加",
+      "moreTasks": "还有 {total} 项",
+      "dayAria": "选择 {date}，共 {total} 项任务",
+      "taskChipAria": "{title}，{status}",
+      "dayPanelAria": "选中日期的任务",
+      "prevDay": "前一天",
+      "nextDay": "后一天",
+      "completeTask": "标记完成",
+      "reopenTask": "重新打开",
+      "starred": "已加星标",
+      "dayEmptyTitle": "这一天没有任务",
+      "dayEmptyDescription": "点击「添加任务」，把要做的事安排到这一天。",
+      "dayFilterEmptyDescription": "切换筛选查看这一天的其他任务。"
+    },
+    "stats": {
+      "loadError": "读取统计数据失败",
+      "retry": "重试",
+      "cards": {
+        "tasks": "全部任务",
+        "tasksHint": "未完成 {open} · {projects} 个项目",
+        "done": "已完成",
+        "doneHint": "完成率 {rate}%",
+        "starred": "星标任务",
+        "starredHint": "紧急 {urgent} 条",
+        "notes": "灵感便签",
+        "notesHint": "置顶 {pinned} 条"
+      },
+      "heatmap": {
+        "title": "年度活跃",
+        "summary": "今年完成 {completed} 条 · 活跃 {active} 天 · 最长连续 {streak} 天",
+        "ariaLabel": "{year} 年年度活跃热力图：{summary}",
+        "legendHint": "每格代表一天，颜色越深表示完成的任务越多",
+        "less": "少",
+        "more": "多",
+        "dayWithCount": "{date} · 完成 {count} 条",
+        "dayEmpty": "{date} · 没有完成记录"
+      },
+      "status": {
+        "title": "状态分布",
+        "total": "共 {count} 条"
+      },
+      "priority": {
+        "title": "优先级分布"
+      },
+      "due": {
+        "title": "截止日期",
+        "hint": "仅统计未完成任务",
+        "buckets": {
+          "overdue": "已逾期",
+          "today": "今天",
+          "upcoming": "7 天内",
+          "later": "更晚",
+          "none": "未设置"
+        }
       }
     },
     "common": {

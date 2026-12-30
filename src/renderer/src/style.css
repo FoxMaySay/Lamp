@@ -24,6 +24,7 @@
   --surface-2: #f3f3f5;
   --surface-3: #f0f0f2;
   --line: #e5e5ea;
+  --line-subtle: color-mix(in oklab, var(--line) 55%, var(--surface) 45%);
   --line-strong: #d4d4d8;
   --ink: #18181b;
   --ink-soft: color-mix(in oklab, var(--ink) 55%, var(--muted) 45%);
@@ -61,6 +62,11 @@
   --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-field-focus: 0 0 0 1px var(--accent), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-field-invalid: 0 0 0 1px var(--danger), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --heat-0: #f0f0f2;
+  --heat-1: #fff2c8;
+  --heat-2: #ffe08a;
+  --heat-3: #ffd43a;
+  --heat-4: #e2b414;
 }
 
 .dark {
@@ -71,6 +77,7 @@
   --surface-2: #232326;
   --surface-3: #2a2a2e;
   --line: #28282c;
+  --line-subtle: color-mix(in oklab, var(--line) 55%, var(--surface) 45%);
   --line-strong: #3f3f46;
   --ink: #fcfcfc;
   --ink-soft: color-mix(in oklab, var(--ink) 55%, var(--muted) 45%);
@@ -97,6 +104,11 @@
   --danger-soft: #451a1b;
   --danger-soft-hover: color-mix(in oklab, var(--danger) 20%, transparent);
   --danger-soft-foreground: #fecaca;
+  --heat-0: #232326;
+  --heat-1: #332a08;
+  --heat-2: #5c4a12;
+  --heat-3: #b3921c;
+  --heat-4: #ffd43a;
   --backdrop: rgba(0, 0, 0, 0.6);
   --shadow-soft: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --shadow-overlay: 0 0 1px 0 rgba(255, 255, 255, 0.3) inset;
@@ -114,6 +126,7 @@
   --surface-2: #d5eed9;
   --surface-3: #cbe8d0;
   --line: #bedfc4;
+  --line-subtle: color-mix(in oklab, var(--line) 55%, var(--surface) 45%);
   --line-strong: #a2cbaa;
   --ink: #1f3524;
   --ink-soft: color-mix(in oklab, var(--ink) 55%, var(--muted) 45%);
@@ -151,6 +164,11 @@
   --shadow-field-hover: 0 0 0 1px var(--line-strong), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-field-focus: 0 0 0 1px var(--accent), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   --shadow-field-invalid: 0 0 0 1px var(--danger), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --heat-0: #cbe8d0;
+  --heat-1: #c5e8cd;
+  --heat-2: #93cfa5;
+  --heat-3: #55ab6f;
+  --heat-4: #2a8546;
 }
 
 @theme inline {
@@ -161,6 +179,7 @@
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
   --color-line: var(--line);
+  --color-line-subtle: var(--line-subtle);
   --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
@@ -190,6 +209,11 @@
   --color-danger-soft: var(--danger-soft);
   --color-danger-soft-hover: var(--danger-soft-hover);
   --color-danger-soft-foreground: var(--danger-soft-foreground);
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
   --color-backdrop: var(--backdrop);
 
   --radius-card: 0.75rem;

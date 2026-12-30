@@ -5,8 +5,10 @@
  * the breadcrumb the moment the locale changes.
  */
 
+import CalendarPage from '@renderer/pages/CalendarPage.vue'
 import InspirationPage from '@renderer/pages/InspirationPage.vue'
 import SettingsPage from '@renderer/pages/SettingsPage.vue'
+import StatsPage from '@renderer/pages/StatsPage.vue'
 import TasksPage from '@renderer/pages/TasksPage.vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
@@ -31,6 +33,18 @@ export const router = createRouter({
       name: 'tasks',
       component: TasksPage,
       meta: { titleKey: 'app.pages.tasks' },
+    },
+    {
+      path: '/stats',
+      name: 'stats',
+      component: StatsPage,
+      meta: { titleKey: 'app.pages.stats' },
+    },
+    {
+      path: '/calendar',
+      name: 'calendar',
+      component: CalendarPage,
+      meta: { titleKey: 'app.pages.calendar' },
     },
     {
       path: '/settings',

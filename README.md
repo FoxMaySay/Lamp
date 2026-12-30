@@ -4,9 +4,15 @@
 
 A local-first desktop app for inspiration notes and personal tasks.
 
-Lamp is a single-user Electron app for capturing ideas and tracking personal tasks: a masonry board of Markdown-aware sticky notes, a Linear-style task list, plus a small settings hub for appearance, language and storage. There is no login, account, backend or telemetry — notes, tasks and preferences live in a local SQLite database, and nothing is ever uploaded.
+Lamp is a single-user Electron app for capturing ideas and tracking personal tasks: a masonry board of Markdown-aware sticky notes, a month calendar for scheduled tasks, a Linear-style task list, plus a small settings hub for appearance, language and storage. There is no login, account, backend or telemetry — notes, tasks and preferences live in a local SQLite database, and nothing is ever uploaded.
 
 ## Features
+
+### Calendar
+
+- Month grid that shows the tasks due on each day, with overflow folded into a "N more" action.
+- Previous / next month, Today, selected-day paging and All / Open / Done filters; arrow keys move the selected day and PageUp / PageDown change the month.
+- Selected-day agenda with inline quick add, one-click completion toggle and the shared task detail dialog.
 
 ### Tasks
 
@@ -33,7 +39,7 @@ Lamp is a single-user Electron app for capturing ideas and tracking personal tas
 
 ### Navigation
 
-- Sidebar with the task list, the board and settings, plus a command palette (`⌘K` / `Ctrl+K`) for pages, theme and language.
+- Sidebar with current inspiration, tasks and their projects, calendar, statistics and settings, plus a command palette (`⌘K` / `Ctrl+K`) for pages, theme and language.
 
 ## Tech stack
 

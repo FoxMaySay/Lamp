@@ -126,10 +126,11 @@ Lamp 统一使用 Lucide 图标，不允许混用其他图标库或使用 emoji 
 - 主文字：`text-ink`
 - 次文字：`text-ink-soft`
 - 弱化信息：`text-muted`
-- 分割线：`border-line`、`border-line-strong`
+- 分割线：`border-line`、`border-line-strong`；需要弱化时使用 `border-line-subtle`（如日历网格、卡片内部分隔）
 - 交互填充：`bg-fill`、`bg-fill-hover`
 - 品牌强调：`accent` 系列
 - 状态色：`success`、`warning`、`danger` 及其 soft/foreground 组合
+- 统计热力图：`bg-heat-0` 至 `bg-heat-4` 五档热度色阶，仅用于统计页的年度活跃热力图，不得作为普通背景或状态色使用
 
 禁止：
 
@@ -175,7 +176,9 @@ Lamp 统一使用 Lucide 图标，不允许混用其他图标库或使用 emoji 
 - 主内容区域必须占满剩余宽度，不允许页面自身制造横向滚动。
 - 任务页最大内容宽度：`1100px`。
 - 灵感页最大内容宽度：`1440px`。
+- 日历页最大内容宽度：`1440px`；宽屏下月历与选中日期任务面板为双栏（面板宽 `300px`），窄屏下任务面板排列在月历下方。
 - 设置页最大内容宽度：`720px`。
+- 统计页最大内容宽度：`1100px`。
 - 任务详情弹窗使用 `Modal` 的 `full` 尺寸。可编辑标题、删除和关闭位于同一行。正文与属性栏相隔 24px，属性栏宽 256px，空间不足时改为上下排列。
 - 页面使用纵向滚动，仅内容区滚动；应用外壳保持 `overflow-hidden`。
 
@@ -236,12 +239,28 @@ Lamp 统一使用 Lucide 图标，不允许混用其他图标库或使用 emoji 
 - 同组行通过分隔线或间距组织，不用外阴影堆叠。
 - 空状态使用现有 EmptyState，图标容器 40px、图标 18px、标题 14px、描述 13px。
 
+### 统计卡片与热力图
+
+- 统计卡片（指标卡、分布卡、热力图卡）统一使用 `rounded-card`、`border border-line`、`bg-surface`、`shadow-soft`。
+- 指标卡数值使用 22px / 28px / 600 的标题档位并启用 `tabular-nums`；标签 13px，辅助说明 12.5px。
+- 分布行由标签（13px）、数量（13px / 500）和占比（12.5px）组成，进度条高 6px、圆角 4px，轨道使用 `bg-surface-2`。
+- 热力图横向撑满卡片可用宽度，单元格为正方形（最小 10px，空间不足时横向滚动），间距 `3px`、圆角 `2px`，按 `bg-heat-0` 至 `bg-heat-4` 分档；月份标签 12px，星期标签 11px。
+- 热力图按周一至周日排列，跨年补齐的空白格与今天的高亮描边不得使用硬编码颜色。
+
 ### 列表与任务行
 
 - 标准行高 40px；标题 14px；辅助元数据 12.5–13px。
 - Hover 只改变背景色；不能让行上浮或缩放。
 - 行内操作图标 16px；紧凑图标按钮 28px。
 - 必须提供键盘可达的等价操作，不能只依赖 hover 显示的按钮。
+
+### 日历与日期任务条
+
+- 月历容器使用 `rounded-card`、`border border-line`、`bg-surface`、`shadow-soft`；月份翻页、今天按钮和状态筛选位于卡片顶部工具条（`px-4 py-3`，底部分隔线），页面头部只保留标题。卡片内部的分隔线（工具条、星期栏、单元格）统一使用 `border-line-subtle`，外边框保持 `border-line`。
+- 星期栏高 36px，使用卡片表面色，文字 12.5px；月历单元格最小高度 `96px`，内边距 6px，随任务条数量向下撑开，单元格之间用 `border-line-subtle` 分隔且不使用独立阴影；非本月单元格使用 `bg-canvas` 与弱化日期文字。
+- 日期按钮为 24px 圆形，文字 13px；今天使用 `bg-accent text-accent-ink` 的日期圆底，选中日期（非今天）使用 `bg-accent-soft text-accent-soft-foreground`。选中单元格使用 `bg-accent-faint` 与 `ring-1 ring-inset ring-accent`，不额外添加发光或阴影。
+- 单元格内任务条高 24px、水平内边距 8px、文字 12.5px / 18px、`rounded-md`，前置 6px 状态圆点：待办使用 `bg-surface-2 text-ink-soft`，进行中使用 `bg-warning-soft text-warning-soft-foreground`，已完成使用 `bg-success-soft text-success-soft-foreground`，已取消使用 `bg-surface-2 text-muted`；已完成和已取消任务使用删除线与弱化文字。每格最多显示 3 条，超出的条目折叠为 24px 的“还有 N 项”按钮。
+- 选中日期任务面板使用普通 Card 外观；面板头部使用 `bg-accent-faint` 和底部分隔线，日期数字使用 22px / 600，星期与年月使用 13px，今天使用 `bg-accent text-accent-ink` 胶囊。面板内任务行最小高度 40px、标题 14px，行内状态按钮 28px，图标 16px。
 
 ### 笔记卡片
 

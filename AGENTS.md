@@ -6,7 +6,9 @@ Lamp is a local, single-user Electron app for inspiration notes and personal tas
 
 - `/tasks`: the personal task list — status-grouped rows with priority, due date, a Markdown description and a Linear-style detail panel.
 - `/inspiration`: the inspiration board — a masonry wall of Markdown-aware sticky notes with 2/3/4 columns, inline editing, drag-to-resize heights, pinning and deletion.
+- `/calendar`: the month calendar — tasks due on each day, month paging, Today, selected-day agenda, quick add and the shared task detail dialog.
 - Page headers: never render an eyebrow/kicker line above the page title (including on new pages); prefix the title with a short thick accent (`bg-accent`) vertical bar.
+- `/stats`: the statistics page — overview counters, task breakdowns by status/priority/due date and the yearly completion heatmap.
 - `/settings`: appearance, interface language, storage management, user data folder and the offline version check.
 
 ## UI standard (mandatory)
