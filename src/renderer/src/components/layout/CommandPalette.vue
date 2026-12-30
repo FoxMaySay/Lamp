@@ -12,7 +12,7 @@ import type { LucideIcon } from 'lucide-vue-next'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { setLocale } from '@renderer/i18n'
-import { Languages, Leaf, Lightbulb, Monitor, Moon, Search, Settings2, Sun } from 'lucide-vue-next'
+import { Languages, Leaf, Lightbulb, ListTodo, Monitor, Moon, Search, Settings2, Sun } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -50,6 +50,14 @@ function setAppLocale(next: AppLocale): void {
 }
 
 const commands = computed<CommandItem[]>(() => [
+  {
+    id: 'goto-tasks',
+    group: t('app.palette.groups.navigate'),
+    label: t('app.nav.tasks'),
+    hint: t('app.palette.hints.tasks'),
+    icon: ListTodo,
+    run: () => go('/tasks'),
+  },
   {
     id: 'goto-inspiration',
     group: t('app.palette.groups.navigate'),

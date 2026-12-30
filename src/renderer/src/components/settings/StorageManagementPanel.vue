@@ -16,6 +16,7 @@ import {
   FolderClock,
   FolderOpen,
   HardDrive,
+  ListTodo,
   Loader2,
   NotebookPen,
   RefreshCw,
@@ -41,6 +42,7 @@ const rowIcons: Record<StorageCategoryKey, typeof Database> = {
   database: Database,
   wal: FolderClock,
   notes: NotebookPen,
+  tasks: ListTodo,
 }
 
 const numberFormat = computed(() => new Intl.NumberFormat(locale.value))
@@ -119,6 +121,11 @@ async function openDirectory(): Promise<void> {
       <SettingsInfoRow
         :label="t('app.settings.storage.database.noteCountLabel')"
         :value="overview ? t('app.settings.storage.database.noteCountValue', { count: numberFormat.format(overview.noteCount) }) : '—'"
+        show-divider
+      />
+      <SettingsInfoRow
+        :label="t('app.settings.storage.database.taskCountLabel')"
+        :value="overview ? t('app.settings.storage.database.taskCountValue', { count: numberFormat.format(overview.taskCount) }) : '—'"
       />
     </SettingsSectionCard>
 

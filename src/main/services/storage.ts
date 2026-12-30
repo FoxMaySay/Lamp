@@ -1,6 +1,9 @@
 /**
  * Storage management: real disk usage of the database files plus a logical breakdown of stored
- * note content, and cache cleanup via WAL checkpoint + VACUUM.
+ * note and task content, and cache cleanup via WAL checkpoint + VACUUM.
+ *
+ * The reported task count covers active tasks only; deleted tasks still count toward task content
+ * bytes because their rows remain on disk.
  */
 
 import type { StorageOverviewDto, StorageUsageRowDto } from '@shared/types'
@@ -36,15 +39,28 @@ export async function getStorageOverview(store: LocalStore): Promise<StorageOver
     }))
   }
 
+  let taskBytes = 0
+  for (const task of state.tasks) {
+    taskBytes += bytesOf(JSON.stringify({
+      title: task.title,
+      description: task.description,
+      status: task.status,
+      priority: task.priority,
+      dueDate: task.dueDate,
+    }))
+  }
+
   const rows: StorageUsageRowDto[] = [
     { key: 'database', bytes: databaseBytes },
     { key: 'wal', bytes: walBytes },
     { key: 'notes', bytes: noteBytes },
+    { key: 'tasks', bytes: taskBytes },
   ]
 
   return {
     databasePath,
     noteCount: state.notes.length,
+    taskCount: state.tasks.filter(task => task.deletedAt === null).length,
     rows,
     totalBytes: databaseBytes + walBytes,
   }

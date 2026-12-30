@@ -8,6 +8,8 @@
 export type ApiErrorName
   = | 'INVALID_NOTE_INPUT'
     | 'NOTE_NOT_FOUND'
+    | 'INVALID_TASK_INPUT'
+    | 'TASK_NOT_FOUND'
     | 'INVALID_SETTINGS_INPUT'
     | 'STORE_WRITE_FAILED'
     | 'INTERNAL_ERROR'

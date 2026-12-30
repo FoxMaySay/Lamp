@@ -8,8 +8,8 @@
  */
 
 import type { NoteDto } from '@shared/types'
+import MarkdownContent from '@renderer/components/markdown/MarkdownContent.vue'
 import IconButton from '@renderer/components/ui/IconButton.vue'
-import { renderMarkdownBlocks } from '@renderer/lib/markdown-blocks'
 import { isMarkdownContent } from '@renderer/lib/markdown-detect'
 import { cn } from '@renderer/lib/utils'
 import { NOTE_CONTENT_MAX_LENGTH, NOTE_HEIGHT_MAX, NOTE_HEIGHT_MIN } from '@shared/types'
@@ -35,40 +35,15 @@ const { t } = useI18n()
 
 const draft = ref(props.note.content)
 const textarea = ref<HTMLTextAreaElement | null>(null)
-const html = ref('')
 const dragHeight = ref<number | null>(null)
 const resizing = ref(false)
 
-let renderSeq = 0
 let dragStartY = 0
 let dragStartHeight = props.note.height
 
 const markdown = computed(() => isMarkdownContent(props.note.content))
 const displayHeight = computed(() => dragHeight.value ?? props.note.height)
 const empty = computed(() => props.note.content.trim() === '')
-
-async function renderPreview(): Promise<void> {
-  const seq = ++renderSeq
-  if (!markdown.value) {
-    html.value = ''
-    return
-  }
-  const rendered = await renderMarkdownBlocks(props.note.content)
-  if (seq === renderSeq) {
-    html.value = rendered
-  }
-}
-
-watch(
-  [
-    () => props.note.content,
-    markdown,
-  ],
-  () => {
-    void renderPreview()
-  },
-  { immediate: true },
-)
 
 watch(
   () => props.editing,
@@ -225,7 +200,7 @@ function onResizeEnd(event: PointerEvent): void {
         <p v-if="empty" class="text-muted">
           {{ t('app.inspiration.placeholder') }}
         </p>
-        <div v-else-if="markdown" class="note-markdown" v-html="html" />
+        <MarkdownContent v-else-if="markdown" :content="props.note.content" />
         <p v-else class="whitespace-pre-wrap break-words">
           {{ props.note.content }}
         </p>
@@ -247,152 +222,3 @@ function onResizeEnd(event: PointerEvent): void {
     </article>
   </div>
 </template>
-
-<style scoped>
-.note-markdown {
-  color: var(--ink-soft);
-  overflow-wrap: break-word;
-}
-
-.note-markdown :deep(.md-block > :first-child) {
-  margin-top: 0;
-}
-
-.note-markdown :deep(.md-block > :last-child) {
-  margin-bottom: 0;
-}
-
-.note-markdown :deep(.md-blank) {
-  height: 0.9em;
-}
-
-.note-markdown :deep(p),
-.note-markdown :deep(ul),
-.note-markdown :deep(ol),
-.note-markdown :deep(blockquote),
-.note-markdown :deep(pre),
-.note-markdown :deep(table),
-.note-markdown :deep(hr) {
-  margin: 0.5em 0;
-}
-
-.note-markdown :deep(p:first-child) {
-  margin-top: 0;
-}
-
-.note-markdown :deep(h1),
-.note-markdown :deep(h2),
-.note-markdown :deep(h3),
-.note-markdown :deep(h4),
-.note-markdown :deep(h5),
-.note-markdown :deep(h6) {
-  margin: 0.6em 0 0.3em;
-  color: var(--ink);
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.note-markdown :deep(h1),
-.note-markdown :deep(h2) {
-  font-size: 1.15em;
-}
-
-.note-markdown :deep(h3),
-.note-markdown :deep(h4),
-.note-markdown :deep(h5),
-.note-markdown :deep(h6) {
-  font-size: 1.06em;
-}
-
-.note-markdown :deep(strong) {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.note-markdown :deep(em) {
-  font-style: italic;
-}
-
-.note-markdown :deep(a) {
-  color: var(--accent-soft-foreground);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.note-markdown :deep(ul),
-.note-markdown :deep(ol) {
-  padding-left: 1.25em;
-}
-
-.note-markdown :deep(ul) {
-  list-style: disc;
-}
-
-.note-markdown :deep(ol) {
-  list-style: decimal;
-}
-
-.note-markdown :deep(li) {
-  margin-top: 0.2em;
-}
-
-.note-markdown :deep(li::marker) {
-  color: var(--accent-soft-foreground);
-}
-
-.note-markdown :deep(blockquote) {
-  border-left: 2px solid var(--accent);
-  padding-left: 0.8em;
-  color: var(--muted);
-}
-
-.note-markdown :deep(:not(pre) > code) {
-  border-radius: 4px;
-  background: var(--accent-soft);
-  padding: 0.1em 0.35em;
-  color: var(--accent-soft-foreground);
-  font-family: var(--font-mono);
-  font-size: 0.92em;
-}
-
-.note-markdown :deep(pre) {
-  overflow-x: auto;
-  border-radius: 8px;
-  background: var(--surface-2);
-  padding: 0.7em 0.8em;
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-  line-height: 1.6;
-}
-
-.note-markdown :deep(pre code) {
-  background: none;
-  padding: 0;
-  color: inherit;
-  font-size: inherit;
-}
-
-.note-markdown :deep(table) {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.92em;
-}
-
-.note-markdown :deep(th),
-.note-markdown :deep(td) {
-  border-bottom: 1px solid var(--line);
-  padding: 0.4em 0.6em;
-  text-align: left;
-  vertical-align: top;
-}
-
-.note-markdown :deep(th) {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.note-markdown :deep(hr) {
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-</style>

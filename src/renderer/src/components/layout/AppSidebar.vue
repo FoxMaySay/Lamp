@@ -5,7 +5,7 @@
 
 import type { Component } from 'vue'
 import lampLogo from '@renderer/assets/lamp-logo.png'
-import { Lightbulb, Settings2 } from 'lucide-vue-next'
+import { Lightbulb, ListTodo, Settings2 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
@@ -18,6 +18,7 @@ interface NavItem {
 const { t } = useI18n()
 
 const workItems: NavItem[] = [
+  { to: '/tasks', labelKey: 'app.nav.tasks', icon: ListTodo },
   { to: '/inspiration', labelKey: 'app.nav.inspiration', icon: Lightbulb },
 ]
 

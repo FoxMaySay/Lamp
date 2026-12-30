@@ -20,7 +20,7 @@ withDefaults(
       <span class="w-[36%] shrink-0 truncate text-[12.5px] text-muted">
         {{ label }}
       </span>
-      <span class="min-w-0 flex-1 truncate text-right text-[13px] font-medium text-ink">
+      <span class="min-w-0 flex-1 truncate text-right text-[13px] font-normal text-ink">
         {{ value }}
       </span>
     </div>

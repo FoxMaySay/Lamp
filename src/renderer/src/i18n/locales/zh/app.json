@@ -3,10 +3,12 @@
     "name": "Lamp",
     "tagline": "灵感便签",
     "nav": {
+      "tasks": "任务",
       "inspiration": "灵感",
       "settings": "设置"
     },
     "pages": {
+      "tasks": "任务",
       "inspiration": "灵感",
       "settings": "设置"
     },
@@ -29,6 +31,7 @@
         "language": "语言"
       },
       "hints": {
+        "tasks": "管理个人任务列表",
         "inspiration": "随手记录灵感便签",
         "settings": "外观、语言与存储设置",
         "themeAuto": "跟随系统主题",
@@ -53,17 +56,17 @@
         "theme": "主题",
         "language": "语言",
         "storage": {
-          "title": "存储管理",
-          "subtitle": "查看数据库占用并清理缓存"
+          "title": "存储管理"
+        },
+        "deletedTasks": {
+          "title": "已删除任务"
         },
         "updateAuto": {
           "title": "自动检查更新",
-          "subtitle": "启动时在本机核对版本，不连接网络",
           "failed": "更新自动检查设置失败"
         },
         "updateCheck": {
-          "title": "立即检查更新",
-          "subtitle": "核对当前版本与离线构建信息"
+          "title": "立即检查更新"
         }
       },
       "update": {
@@ -88,7 +91,9 @@
           "title": "数据库位置",
           "pathLabel": "数据库文件",
           "noteCountLabel": "便签数量",
-          "noteCountValue": "{count} 条"
+          "noteCountValue": "{count} 条",
+          "taskCountLabel": "任务数量",
+          "taskCountValue": "{count} 条"
         },
         "usage": {
           "title": "占用明细",
@@ -98,7 +103,8 @@
           "categories": {
             "database": "数据库文件",
             "wal": "预写日志缓存",
-            "notes": "便签内容"
+            "notes": "便签内容",
+            "tasks": "任务内容"
           }
         },
         "actions": {
@@ -107,11 +113,29 @@
         },
         "compactConfirm": {
           "title": "清理缓存并压缩数据库？",
-          "message": "会合并预写日志并整理数据库文件，不会删除任何便签内容。"
+          "message": "合并预写日志并整理数据库文件，保留便签和任务。"
         },
         "compactSuccess": "缓存已清理，数据库已压缩",
         "compactFailed": "清理缓存失败",
         "openFailed": "打开数据目录失败"
+      },
+      "deletedTasks": {
+        "title": "已删除任务",
+        "emptyTitle": "没有已删除任务",
+        "emptyDescription": "删除的任务会保留在这里，可以恢复或彻底删除。",
+        "deletedAt": "删除于 {date}",
+        "restore": "恢复",
+        "purge": "彻底删除",
+        "restored": "任务已恢复",
+        "purged": "任务已彻底删除",
+        "loadError": "读取已删除任务失败",
+        "retry": "重试",
+        "opFailed": "操作失败",
+        "confirmPurge": {
+          "title": "彻底删除任务？",
+          "message": "该任务将被永久移除，无法恢复。",
+          "confirm": "彻底删除"
+        }
       }
     },
     "inspiration": {
@@ -136,6 +160,82 @@
         "title": "删除便签？",
         "message": "删除后无法恢复。",
         "confirm": "删除"
+      }
+    },
+    "tasks": {
+      "filterAria": "任务筛选",
+      "filters": {
+        "all": "全部",
+        "today": "今天",
+        "upcoming": "即将到期",
+        "done": "已完成"
+      },
+      "newTask": "新建任务",
+      "composerPlaceholder": "接下来要做什么？",
+      "composerKey": "Enter",
+      "composerHint": "创建",
+      "composerSubmit": "创建",
+      "composerCancel": "取消",
+      "statusAria": "更改状态",
+      "priorityMenuAria": "更改优先级",
+      "status": {
+        "in_progress": "进行中",
+        "todo": "待办",
+        "backlog": "待整理",
+        "done": "已完成",
+        "canceled": "已取消"
+      },
+      "priority": {
+        "none": "无优先级",
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "urgent": "紧急"
+      },
+      "due": {
+        "label": "截止日期",
+        "set": "设置截止日期",
+        "today": "今天",
+        "tomorrow": "明天",
+        "nextWeek": "下周",
+        "clear": "清除",
+        "chipAria": "截止日期：{date}",
+        "prevMonth": "上个月",
+        "nextMonth": "下个月",
+        "dayAria": "选择 {date}"
+      },
+      "loadError": "读取任务失败",
+      "retry": "重试",
+      "emptyTitle": "还没有任务",
+      "emptyDescription": "创建第一条任务，把接下来要做的事记下来。",
+      "filterEmpty": "没有符合当前筛选的任务",
+      "opFailed": "操作失败",
+      "errors": {
+        "INVALID_TASK_INPUT": "部分任务信息无效。",
+        "TASK_NOT_FOUND": "该任务已不存在。",
+        "STORE_WRITE_FAILED": "无法将更改保存到本地。",
+        "INTERNAL_ERROR": "发生错误，请重试。"
+      },
+      "deleted": "任务已移至已删除任务",
+      "confirmDelete": {
+        "title": "删除任务？",
+        "message": "删除后可在「设置 › 已删除任务」中恢复。",
+        "confirm": "删除"
+      },
+      "detail": {
+        "regionAria": "任务详情",
+        "close": "关闭详情",
+        "titleLabel": "标题",
+        "titlePlaceholder": "任务标题",
+        "statusLabel": "状态",
+        "priorityLabel": "优先级",
+        "dueLabel": "截止日期",
+        "descriptionLabel": "描述",
+        "descriptionPlaceholder": "补充细节，支持 Markdown…",
+        "descriptionEmpty": "点击添加描述",
+        "createdAt": "创建于 {date}",
+        "updatedAt": "更新于 {date}",
+        "delete": "删除任务"
       }
     },
     "common": {

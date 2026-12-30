@@ -4,6 +4,7 @@
  */
 
 import { cn } from '@renderer/lib/utils'
+import { ref } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -18,11 +19,20 @@ const props = withDefaults(
 )
 
 const model = defineModel<string>({ default: '' })
+
+const textareaEl = ref<HTMLTextAreaElement | null>(null)
+
+function focus(): void {
+  textareaEl.value?.focus()
+}
+
+defineExpose({ focus })
 </script>
 
 <template>
   <textarea
     :id="id"
+    ref="textareaEl"
     v-model="model"
     :rows="rows"
     :placeholder="placeholder"

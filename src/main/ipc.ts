@@ -16,6 +16,15 @@ import { app, ipcMain, shell } from 'electron'
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { createNote, deleteNote, listNotes, updateNote } from './services/note'
 import { compactStorage, getStorageOverview } from './services/storage'
+import {
+  createTask,
+  deleteTask,
+  listDeletedTasks,
+  listTasks,
+  purgeTask,
+  restoreTask,
+  updateTask,
+} from './services/task'
 import { checkDesktopUpdates, getUpdateState, setAutoCheckUpdates } from './services/update'
 
 function asInput<T>(value: unknown): T {
@@ -23,6 +32,20 @@ function asInput<T>(value: unknown): T {
     throw new DomainError('INVALID_SETTINGS_INPUT', { field: 'body' })
   }
   return value as T
+}
+
+function taskInput(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new DomainError('INVALID_TASK_INPUT', { resource: 'task', field: 'body' })
+  }
+  return value as Record<string, unknown>
+}
+
+function taskIdInput(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new DomainError('INVALID_TASK_INPUT', { resource: 'task', field: 'id' })
+  }
+  return value
 }
 
 function handle<T>(channel: string, run: (...args: unknown[]) => T | Promise<T>): void {
@@ -68,6 +91,15 @@ export function registerIpcHandlers(store: LocalStore): void {
   handle('notes:update', (noteId, input) =>
     updateNote(store, String(noteId), asInput<NoteUpdateInput>(input)))
   handle('notes:delete', noteId => deleteNote(store, String(noteId)))
+
+  handle('tasks:list', () => listTasks(store))
+  handle('tasks:list-deleted', () => listDeletedTasks(store))
+  handle('tasks:create', input => createTask(store, taskInput(input)))
+  handle('tasks:update', (taskId, input) =>
+    updateTask(store, taskIdInput(taskId), taskInput(input)))
+  handle('tasks:delete', taskId => deleteTask(store, taskIdInput(taskId)))
+  handle('tasks:restore', taskId => restoreTask(store, taskIdInput(taskId)))
+  handle('tasks:purge', taskId => purgeTask(store, taskIdInput(taskId)))
 
   handle('storage:overview', () => getStorageOverview(store))
   handle('storage:compact', () => compactStorage(store))

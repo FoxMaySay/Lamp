@@ -1,6 +1,6 @@
 /**
- * Local SQLite store: preferences and inspiration notes live in one database under `userData`,
- * loaded once per run.
+ * Local SQLite store: preferences, inspiration notes and personal tasks live in one database under
+ * `userData`, loaded once per run.
  *
  * Each mutation runs in memory and is then persisted as one immediate transaction, so a failed
  * write restores the previous snapshot and the IPC caller learns about it. The database uses
@@ -8,9 +8,11 @@
  * An unreadable database is moved aside as `*.corrupt-<timestamp>` and the app starts empty.
  */
 
+import type { TaskPriority, TaskStatus } from '@shared/types'
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { isTaskPriority, isTaskStatus } from '@shared/types'
 import { app } from 'electron'
 import { DomainError } from '../services/errors'
 import { DROP_LEGACY_TABLES_SQL, INDEX_SQL, RECONCILED_COLUMNS, SCHEMA_SQL, SCHEMA_VERSION } from './migrations'
@@ -24,10 +26,24 @@ export interface NoteRecord {
   updatedAt: string
 }
 
+export interface TaskRecord {
+  id: string
+  title: string
+  description: string
+  status: TaskStatus
+  priority: TaskPriority
+  dueDate: string | null
+  completedAt: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export interface StoreFile {
   version: 1
   preferences: Record<string, string>
   notes: NoteRecord[]
+  tasks: TaskRecord[]
 }
 
 const DB_FILE = 'lamp.db'
@@ -44,6 +60,17 @@ function describe(cause: unknown): string {
 
 function text(row: Record<string, unknown>, column: string): string {
   const value = row[column]
+  if (typeof value !== 'string') {
+    throw new TypeError(`SQLite 字段 ${column} 类型异常`)
+  }
+  return value
+}
+
+function textOrNull(row: Record<string, unknown>, column: string): string | null {
+  const value = row[column]
+  if (value === null || value === undefined) {
+    return null
+  }
   if (typeof value !== 'string') {
     throw new TypeError(`SQLite 字段 ${column} 类型异常`)
   }
@@ -106,14 +133,14 @@ export class LocalStore {
       result = mutate(state)
     }
     catch (cause) {
-      this.state = snapshot
+      Object.assign(state, snapshot)
       throw cause
     }
     try {
       writeGraph(this.requireDb(), state)
     }
     catch (cause) {
-      this.state = snapshot
+      Object.assign(state, snapshot)
       throw new DomainError('STORE_WRITE_FAILED', {
         path: this.filePath,
         cause: describe(cause),
@@ -264,10 +291,38 @@ function readGraph(db: DatabaseSync): StoreFile {
     updatedAt: text(row, 'updated_at'),
   }))
 
+  const tasks: TaskRecord[] = db.prepare(`
+    SELECT id, title, description, status, priority, due_date, completed_at, created_at, updated_at, deleted_at
+    FROM tasks
+    ORDER BY created_at ASC, id ASC
+  `).all().map((row) => {
+    const status = text(row, 'status')
+    if (!isTaskStatus(status)) {
+      throw new TypeError('SQLite 字段 status 枚举异常')
+    }
+    const priority = integer(row, 'priority')
+    if (!isTaskPriority(priority)) {
+      throw new TypeError('SQLite 字段 priority 枚举异常')
+    }
+    return {
+      id: text(row, 'id'),
+      title: text(row, 'title'),
+      description: text(row, 'description'),
+      status,
+      priority,
+      dueDate: textOrNull(row, 'due_date'),
+      completedAt: textOrNull(row, 'completed_at'),
+      createdAt: text(row, 'created_at'),
+      updatedAt: text(row, 'updated_at'),
+      deletedAt: textOrNull(row, 'deleted_at'),
+    }
+  })
+
   return {
     version: 1,
     preferences,
     notes,
+    tasks,
   }
 }
 
@@ -276,6 +331,7 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
   try {
     db.exec(`
       DELETE FROM notes;
+      DELETE FROM tasks;
       DELETE FROM app_preferences;
     `)
 
@@ -283,6 +339,10 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
     const insertNote = db.prepare(`
       INSERT INTO notes (id, content, height, pinned, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?)
+    `)
+    const insertTask = db.prepare(`
+      INSERT INTO tasks (id, title, description, status, priority, due_date, completed_at, created_at, updated_at, deleted_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
 
     for (const [key, value] of Object.entries(state.preferences)) {
@@ -296,6 +356,20 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         note.pinned ? 1 : 0,
         note.createdAt,
         note.updatedAt,
+      )
+    }
+    for (const task of state.tasks) {
+      insertTask.run(
+        task.id,
+        task.title,
+        task.description,
+        task.status,
+        task.priority,
+        task.dueDate,
+        task.completedAt,
+        task.createdAt,
+        task.updatedAt,
+        task.deletedAt,
       )
     }
     db.exec('COMMIT')

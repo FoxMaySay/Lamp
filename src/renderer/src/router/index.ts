@@ -7,6 +7,7 @@
 
 import InspirationPage from '@renderer/pages/InspirationPage.vue'
 import SettingsPage from '@renderer/pages/SettingsPage.vue'
+import TasksPage from '@renderer/pages/TasksPage.vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 declare module 'vue-router' {
@@ -24,6 +25,12 @@ export const router = createRouter({
       name: 'inspiration',
       component: InspirationPage,
       meta: { titleKey: 'app.pages.inspiration' },
+    },
+    {
+      path: '/tasks',
+      name: 'tasks',
+      component: TasksPage,
+      meta: { titleKey: 'app.pages.tasks' },
     },
     {
       path: '/settings',

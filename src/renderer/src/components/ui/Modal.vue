@@ -81,7 +81,7 @@ function blockDismiss(event: Event): void {
       >
         <header class="flex items-start gap-3 px-5 pt-5">
           <div class="min-w-0 flex-1">
-            <DialogTitle v-if="title" class="font-display text-[22px] leading-tight text-ink">
+            <DialogTitle v-if="title" class="text-[22px] leading-tight text-ink">
               {{ title }}
             </DialogTitle>
             <DialogTitle v-else class="sr-only">

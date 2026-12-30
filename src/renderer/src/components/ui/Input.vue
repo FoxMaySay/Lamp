@@ -12,7 +12,7 @@ import { ref } from 'vue'
 const props = withDefaults(
   defineProps<{
     id?: string
-    type?: 'text' | 'search' | 'url' | 'email' | 'password' | 'tel'
+    type?: 'text' | 'search' | 'url' | 'email' | 'password' | 'tel' | 'date'
     placeholder?: string
     maxlength?: number
     disabled?: boolean

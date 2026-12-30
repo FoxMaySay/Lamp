@@ -9,6 +9,7 @@ export const STORAGE_CATEGORIES = [
   'database',
   'wal',
   'notes',
+  'tasks',
 ] as const
 
 export type StorageCategoryKey = (typeof STORAGE_CATEGORIES)[number]
@@ -21,6 +22,7 @@ export interface StorageUsageRowDto {
 export interface StorageOverviewDto {
   databasePath: string
   noteCount: number
+  taskCount: number
   rows: StorageUsageRowDto[]
   totalBytes: number
 }

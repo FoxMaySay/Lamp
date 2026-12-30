@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Settings list row: fixed leading slot (icon or avatar), title/subtitle column, optional value,
+ * Settings list row: fixed leading slot (icon or avatar), title column, optional value,
  * trailing control and chevron. Interactive rows render as buttons so keyboard focus comes free.
  */
 
@@ -11,7 +11,6 @@ const props = withDefaults(
   defineProps<{
     icon?: Component
     title: string
-    subtitle?: string
     value?: string
     interactive?: boolean
     tone?: 'default' | 'danger'
@@ -55,13 +54,10 @@ const emit = defineEmits<{ click: [] }>()
 
       <span class="min-w-0 flex-1">
         <span
-          class="block truncate text-[13.5px] font-semibold"
+          class="block truncate text-[13.5px] font-normal"
           :class="props.tone === 'danger' ? 'text-danger' : 'text-ink'"
         >
           {{ props.title }}
-        </span>
-        <span v-if="props.subtitle" class="mt-0.5 block truncate text-[12px] text-muted">
-          {{ props.subtitle }}
         </span>
       </span>
 

@@ -9,9 +9,9 @@
 | 存储引擎 | SQLite，通过 Electron 内置 Node 的原生模块 `node:sqlite`（`DatabaseSync`）访问 |
 | 原生依赖 | 无。不引入 `better-sqlite3` 等需按平台重编译的第三方原生模块 |
 | 数据库文件 | `app.getPath('userData')/lamp.db` |
-| Schema 版本 | `PRAGMA user_version = 12`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
+| Schema 版本 | `PRAGMA user_version = 13`（常量 `SCHEMA_VERSION`）；高版本数据库拒绝打开，低版本在原地升级后写回版本号 |
 | 访问边界 | 仅主进程访问数据库；渲染进程通过 `window.api` / IPC 获取 DTO，不直接接触数据库或文件 |
-| 数据模型 | 2 张表：`notes` 为灵感便签，`app_preferences` 为本机键值偏好 |
+| 数据模型 | 3 张表：`notes` 为灵感便签，`tasks` 为个人任务，`app_preferences` 为本机键值偏好 |
 
 ### 1.1 文件位置（跨平台）
 
@@ -27,10 +27,11 @@
 
 ### 1.2 实体关系
 
-两张表互不引用：
+三张表互不引用：
 
 ```text
 notes            (0..n) 灵感便签，独立存在，不归属任何父实体
+tasks            (0..n) 个人任务，独立存在，不归属任何父实体
 app_preferences  (0..n) 键值对
 ```
 
@@ -44,7 +45,7 @@ app_preferences  (0..n) 键值对
 | `synchronous` | `NORMAL` | WAL 下的推荐同步级别，兼顾性能与掉电安全 |
 | `foreign_keys` | `ON` | 保持与历史库一致的连接语义 |
 | `busy_timeout` | `5000`（毫秒） | 锁等待超时，避免短暂占用直接报错 |
-| `user_version` | `12` | 记录 Schema 版本 |
+| `user_version` | `13` | 记录 Schema 版本 |
 
 ## 2. 表结构
 
@@ -53,7 +54,8 @@ app_preferences  (0..n) 键值对
 - **主键/外键 ID**：`TEXT`，UUIDv7 字符串（时间有序，由 `src/shared/utils/uuid7.ts` 生成）。
 - **时间字段**：`TEXT`，ISO-8601 UTC 字符串（如 `2026-12-18T13:38:55.000Z`），由 `nowIso()` 生成；排序直接按字符串比较。
 - **布尔字段**：`INTEGER`，`0` = 否、`1` = 是，带 `CHECK (x IN (0, 1))` 约束。
-- **TEXT 无长度约束**：长度上限由应用层校验（`src/shared/types/note.ts` 常量）保证，数据库不重复设置 `CHECK(length(...))`。
+- **枚举字段**：`TEXT` / `INTEGER`，由数据库 `CHECK` 与应用层守卫共同约束，例如 `tasks.status` 与 `tasks.priority`。
+- **TEXT 无长度约束**：长度上限由应用层校验（`src/shared/types/note.ts` 与 `src/shared/types/task.ts` 常量）保证，数据库不重复设置 `CHECK(length(...))`。
 
 ### 2.1 `notes`（灵感便签）
 
@@ -70,18 +72,37 @@ app_preferences  (0..n) 键值对
 
 索引：主键 `id`。列数偏好（2/3/4 列）属于纯渲染层偏好，保存在 `localStorage` 的 `lamp:inspiration-columns`。
 
-### 2.2 `app_preferences`（主进程偏好）
+### 2.2 `tasks`（个人任务）
+
+独立表，不归属任何项目或父实体；按 `created_at` 正序装载，列表服务再按「状态分组顺序 + 组内创建时间倒序」排序（`done` 按完成时间、`canceled` 按更新时间倒序）。`deleted_at` 非空的任务不进入活动列表，而是按删除时间倒序出现在设置页的「已删除任务」中。
+
+| 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | TEXT | 否 | — | `PRIMARY KEY` | 任务 ID（UUIDv7） |
+| `title` | TEXT | 否 | — | `NOT NULL` | 标题，单行；应用层要求非空且不超过 200 字符（`TASK_TITLE_MAX_LENGTH`） |
+| `description` | TEXT | 否 | `''` | `NOT NULL` | Markdown 描述，应用层上限 10000 字符（`TASK_DESCRIPTION_MAX_LENGTH`） |
+| `status` | TEXT | 否 | `'todo'` | `NOT NULL`，`CHECK (status IN ('backlog', 'todo', 'in_progress', 'done', 'canceled'))` | 状态；数组顺序 `in_progress → todo → backlog → done → canceled` 同时是列表分组顺序 |
+| `priority` | INTEGER | 否 | `0` | `NOT NULL`，`CHECK (priority IN (0, 1, 2, 3, 4))` | 优先级：`0` 无、`1` 低、`2` 中、`3` 高、`4` 紧急 |
+| `due_date` | TEXT | 是 | `NULL` | `CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')` | 本地日历截止日期（`YYYY-MM-DD`），不含时间、不做时区换算 |
+| `completed_at` | TEXT | 是 | `NULL` | — | 进入 `done` 时写入，离开 `done` 时置空（ISO-8601 UTC） |
+| `created_at` | TEXT | 否 | — | `NOT NULL` | 创建时间（ISO-8601） |
+| `updated_at` | TEXT | 否 | — | `NOT NULL` | 最近更新时间（ISO-8601），任意字段变更都会刷新 |
+| `deleted_at` | TEXT | 是 | `NULL` | — | 软删除时间（ISO-8601 UTC）：非空表示任务在「已删除任务」中，活动列表不再返回 |
+
+索引：主键 `id`。任务筛选（全部 / 今天 / 即将到期 / 已完成）与分组在渲染层基于已加载数据计算，不落库、不额外建索引。任务筛选偏好保存在 `localStorage` 的 `lamp:tasks-filter`。
+
+### 2.3 `app_preferences`（主进程偏好）
 
 | 字段 | 类型 | 可空 | 默认值 | 约束 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `key` | TEXT | 否 | — | `PRIMARY KEY` | 键名，如 `window.state`、`updates.autoCheck`、`updates.lastCheckedAt`、`app.locale` |
 | `value` | TEXT | 否 | — | `NOT NULL` | 字符串值（布尔存 `'true'` / `'false'`，窗口状态存 JSON） |
 
-主题、界面语言、便签列数等纯渲染层偏好保存在 `localStorage` 的 `lamp:` 前缀键中，不进入此表。
+主题、界面语言、便签列数、任务筛选等纯渲染层偏好保存在 `localStorage` 的 `lamp:` 前缀键中，不进入此表。
 
-### 2.3 完整 DDL
+### 2.4 完整 DDL
 
-与 `src/main/data/migrations/settings.ts` 保持一致：
+与 `src/main/data/migrations/settings.ts`、`src/main/data/migrations/tasks.ts` 保持一致：
 
 ```sql
 CREATE TABLE IF NOT EXISTS app_preferences (
@@ -97,32 +118,48 @@ CREATE TABLE IF NOT EXISTS notes (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'todo'
+    CHECK (status IN ('backlog', 'todo', 'in_progress', 'done', 'canceled')),
+  priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1, 2, 3, 4)),
+  due_date TEXT CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  completed_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
 ```
 
-### 2.4 迁移组织方式
+### 2.5 迁移组织方式
 
 项目尚未正式上线，不按版本号拆分迁移文件，而是按领域分类存放在 `src/main/data/migrations/`，每次打开数据库时幂等执行：
 
 | 文件 | 分类 | 内容 |
 | --- | --- | --- |
 | `settings.ts` | 设置与便签 | `app_preferences`、`notes` |
+| `tasks.ts` | 个人任务 | `tasks` |
 | `index.ts` | 汇总 | 拼接建表与索引 SQL，维护 `SCHEMA_VERSION`、兼容列清单，以及被移除模块的旧表清理语句 |
 
-打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`；当 `user_version` 小于 `SCHEMA_VERSION`（12）时先执行 `DROP_LEGACY_TABLES_SQL` 删除已移除模块留下的表，随后把 `user_version` 写为 12，最后执行索引脚本。
+打开数据库时先执行全部建表语句，再逐列检查并 `ALTER TABLE ADD COLUMN` 补齐 `RECONCILED_COLUMNS`；当 `user_version` 小于 `SCHEMA_VERSION`（13）时先执行 `DROP_LEGACY_TABLES_SQL` 删除已移除模块留下的表，随后把 `user_version` 写为 13，最后执行索引脚本。
 
-被删除的历史表（按子表在前的顺序）：`script_ai_edits`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`、`script_ai_conversations`、`script_storyboards`、`script_scenes`、`script_character_relations`、`script_characters`、`script_locations`、`script_props`、`script_worldviews`、`script_outlines`、`scripts`、`skills`、`app_profile`。升级时会连同这些表里的历史数据一起移除，且不可恢复。
+被删除的历史表（按子表在前的顺序）：`script_ai_edits`、`script_ai_messages`、`script_ai_runs`、`script_ai_compactions`、`script_ai_conversations`、`script_storyboards`、`script_scenes`、`script_character_relations`、`script_characters`、`script_locations`、`script_props`、`script_worldviews`、`script_outlines`、`scripts`、`skills`、`app_profile`、`todos`。升级时会连同这些表里的历史数据一起移除，且不可恢复。其中 `todos` 是预发布阶段遗留的扁平待办表（自增整数主键、无状态字段），结构与新的 `tasks` 表不兼容，因此随升级丢弃而不是迁移。
 
 ## 3. 读写与持久化策略
 
 ### 3.1 加载
 
-- 首次访问时打开数据库、应用 Schema，然后把偏好与便签读入内存聚合对象（`StoreFile`），本次进程内复用。
+- 首次访问时打开数据库、应用 Schema，然后把偏好、便签与任务读入内存聚合对象（`StoreFile`），本次进程内复用。
 - 便签按 `(pinned DESC, created_at DESC, id DESC)` 顺序还原。
+- 任务按 `(created_at ASC, id ASC)` 顺序装载，列表服务再按状态分组顺序与组内时间排序。
 
 ### 3.2 写入
 
 - 所有领域服务通过 `LocalStore.update(state => ...)` 在内存聚合对象上做变更，领域校验在变更前完成；校验失败不落库，并把内存恢复为调用前快照。
-- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，清空 `notes` / `app_preferences` 两张表再整体重新插入，保证内存与磁盘一致。
+- 变更完成后在**单个 `BEGIN IMMEDIATE ... COMMIT` 事务**内，清空 `notes` / `tasks` / `app_preferences` 三张表再整体重新插入，保证内存与磁盘一致。任务的任何字段变更（含标题、Markdown 描述）都会触发整图重写，因此编辑器在失焦或快捷键保存时写入，不逐键写入。
 - 窗口状态这类高频写入走 `setPreference`，只 `INSERT ... ON CONFLICT DO UPDATE` 单行偏好，不重写整库。
 - 任一 SQL 失败执行 `ROLLBACK`，内存恢复到变更前快照，并通过 IPC 返回 `STORE_WRITE_FAILED`（携带数据库路径与原因）。
 - 每次写入都是同步提交，不再有延迟合并队列；`before-quit` 时 `flush()` 会执行 WAL checkpoint 并关闭连接，保证退出后无未落盘数据与残留 WAL。
@@ -131,6 +168,8 @@ CREATE TABLE IF NOT EXISTS notes (
 
 - 删除便签直接移除该行并重写整表。
 - 删除便签不可恢复，界面在删除非空便签前弹出二次确认。
+- 删除任务为软删除：写入 `deleted_at` 并重写整表，任务从活动列表消失但行保留，可在设置页的「已删除任务」中恢复（清空 `deleted_at`）或彻底删除（移除该行）。
+- 彻底删除不可恢复，界面在彻底删除前弹出二次确认；普通删除只会移动任务到「已删除任务」，界面同样二次确认并在文案中说明可恢复。
 
 ## 4. 数据库损坏与备份
 
@@ -141,6 +180,7 @@ CREATE TABLE IF NOT EXISTS notes (
 
 | 内存结构（`StoreFile`） | 数据库位置 |
 | --- | --- |
-| `version: 1`（仅结构字段，不落库） | SQLite `PRAGMA user_version`（固定为 12） |
+| `version: 1`（仅结构字段，不落库） | — |
 | `preferences` | `app_preferences`（键值对） |
 | `notes[]` | `notes` |
+| `tasks[]` | `tasks` |

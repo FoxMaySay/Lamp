@@ -1,0 +1,246 @@
+/**
+ * Personal tasks: title, Markdown description, status, priority and an optional local due date.
+ *
+ * The title is normalized to one nonempty line. The description preserves Markdown indentation
+ * and line breaks. Length limits count code points. The service owns the completion timestamp.
+ * Deleting only stamps `deletedAt`, so the row survives in the deleted-task bin until it is purged.
+ */
+
+import type { TaskDto, TaskPriority, TaskStatus, TaskUpdateInput } from '@shared/types'
+import type { LocalStore, TaskRecord } from '../data/store'
+import {
+  isTaskPriority,
+  isTaskStatus,
+  TASK_DESCRIPTION_MAX_LENGTH,
+  TASK_TITLE_MAX_LENGTH,
+} from '@shared/types'
+import { nowIso } from '@shared/utils/date'
+import { sortTasks } from '@shared/utils/task'
+import { uuid7 } from '@shared/utils/uuid7'
+import { DomainError } from './errors'
+
+const CONTROL_PATTERN = /[\p{Cc}\p{Cs}]/gu
+const DATE_KEY_PATTERN = /^(?!0000)\d{4}-\d{2}-\d{2}$/u
+type TaskInput = Partial<Record<keyof TaskUpdateInput, unknown>>
+
+function invalid(field: string): DomainError {
+  return new DomainError('INVALID_TASK_INPUT', { resource: 'task', field })
+}
+
+function assertTitle(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    throw invalid('title')
+  }
+  const title = raw
+    .replace(/\r\n?/gu, '\n')
+    .replace(CONTROL_PATTERN, char => (char === '\n' || char === '\t'
+      ? ' '
+      : ''))
+    .replace(/\s+/gu, ' ')
+    .trim()
+  if (title === '' || [
+    ...title,
+  ].length > TASK_TITLE_MAX_LENGTH) {
+    throw invalid('title')
+  }
+  return title
+}
+
+function assertDescription(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    throw invalid('description')
+  }
+  const description = raw
+    .replace(/\r\n?/gu, '\n')
+    .replace(CONTROL_PATTERN, char => (char === '\n' || char === '\t'
+      ? char
+      : ''))
+  if ([
+    ...description,
+  ].length > TASK_DESCRIPTION_MAX_LENGTH) {
+    throw invalid('description')
+  }
+  return description.trim() === ''
+    ? ''
+    : description
+}
+
+function assertStatus(raw: unknown): TaskStatus {
+  if (!isTaskStatus(raw)) {
+    throw invalid('status')
+  }
+  return raw
+}
+
+function assertPriority(raw: unknown): TaskPriority {
+  if (!isTaskPriority(raw)) {
+    throw invalid('priority')
+  }
+  return raw
+}
+
+function parseDueDate(raw: unknown): string | null {
+  if (raw === null) {
+    return null
+  }
+  if (typeof raw !== 'string' || !DATE_KEY_PATTERN.test(raw)) {
+    throw invalid('dueDate')
+  }
+  const date = new Date(`${raw}T00:00:00.000Z`)
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) {
+    throw invalid('dueDate')
+  }
+  return raw
+}
+
+function toDto(record: TaskRecord): TaskDto {
+  return {
+    id: record.id,
+    title: record.title,
+    description: record.description,
+    status: record.status,
+    priority: record.priority,
+    dueDate: record.dueDate,
+    completedAt: record.completedAt,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    deletedAt: record.deletedAt,
+  }
+}
+
+export async function listTasks(store: LocalStore): Promise<TaskDto[]> {
+  const state = await store.read()
+  return sortTasks(state.tasks
+    .filter(record => record.deletedAt === null)
+    .map(toDto))
+}
+
+export async function listDeletedTasks(store: LocalStore): Promise<TaskDto[]> {
+  const state = await store.read()
+  return state.tasks
+    .filter(record => record.deletedAt !== null)
+    .map(toDto)
+    .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''))
+}
+
+export async function createTask(store: LocalStore, input: TaskInput): Promise<TaskDto> {
+  const title = assertTitle(input.title)
+  const description = input.description === undefined
+    ? ''
+    : assertDescription(input.description)
+  const status = input.status === undefined
+    ? 'todo'
+    : assertStatus(input.status)
+  const priority = input.priority === undefined
+    ? 0
+    : assertPriority(input.priority)
+  const dueDate = input.dueDate === undefined
+    ? null
+    : parseDueDate(input.dueDate)
+
+  return store.update((state) => {
+    const now = nowIso()
+    const record: TaskRecord = {
+      id: uuid7(),
+      title,
+      description,
+      status,
+      priority,
+      dueDate,
+      completedAt: status === 'done'
+        ? now
+        : null,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    }
+    state.tasks.push(record)
+    return toDto(record)
+  })
+}
+
+export async function updateTask(
+  store: LocalStore,
+  taskId: string,
+  input: TaskInput,
+): Promise<TaskDto> {
+  const title = input.title === undefined
+    ? undefined
+    : assertTitle(input.title)
+  const description = input.description === undefined
+    ? undefined
+    : assertDescription(input.description)
+  const status = input.status === undefined
+    ? undefined
+    : assertStatus(input.status)
+  const priority = input.priority === undefined
+    ? undefined
+    : assertPriority(input.priority)
+  const dueDate = input.dueDate === undefined
+    ? undefined
+    : parseDueDate(input.dueDate)
+
+  return store.update((state) => {
+    const task = state.tasks.find(item => item.id === taskId && item.deletedAt === null)
+    if (!task) {
+      throw new DomainError('TASK_NOT_FOUND', { taskId })
+    }
+    const now = nowIso()
+    if (title !== undefined) {
+      task.title = title
+    }
+    if (description !== undefined) {
+      task.description = description
+    }
+    if (priority !== undefined) {
+      task.priority = priority
+    }
+    if (dueDate !== undefined) {
+      task.dueDate = dueDate
+    }
+    if (status !== undefined && status !== task.status) {
+      task.status = status
+      task.completedAt = status === 'done'
+        ? now
+        : null
+    }
+    task.updatedAt = now
+    return toDto(task)
+  })
+}
+
+export async function deleteTask(store: LocalStore, taskId: string): Promise<null> {
+  await store.update((state) => {
+    const task = state.tasks.find(item => item.id === taskId && item.deletedAt === null)
+    if (!task) {
+      throw new DomainError('TASK_NOT_FOUND', { taskId })
+    }
+    const now = nowIso()
+    task.deletedAt = now
+    task.updatedAt = now
+  })
+  return null
+}
+
+export async function restoreTask(store: LocalStore, taskId: string): Promise<TaskDto> {
+  return store.update((state) => {
+    const task = state.tasks.find(item => item.id === taskId && item.deletedAt !== null)
+    if (!task) {
+      throw new DomainError('TASK_NOT_FOUND', { taskId })
+    }
+    task.deletedAt = null
+    task.updatedAt = nowIso()
+    return toDto(task)
+  })
+}
+
+export async function purgeTask(store: LocalStore, taskId: string): Promise<null> {
+  await store.update((state) => {
+    const index = state.tasks.findIndex(item => item.id === taskId && item.deletedAt !== null)
+    if (index === -1) {
+      throw new DomainError('TASK_NOT_FOUND', { taskId })
+    }
+    state.tasks.splice(index, 1)
+  })
+  return null
+}

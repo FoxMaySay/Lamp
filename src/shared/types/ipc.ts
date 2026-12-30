@@ -13,12 +13,23 @@ import type {
   UpdateCheckResultDto,
   UpdateStateDto,
 } from './settings'
+import type { TaskCreateInput, TaskDto, TaskUpdateInput } from './task'
 
 export interface NotesApi {
   list: () => Promise<ApiResult<NoteDto[]>>
   create: (input: NoteCreateInput) => Promise<ApiResult<NoteDto>>
   update: (noteId: string, input: NoteUpdateInput) => Promise<ApiResult<NoteDto>>
   remove: (noteId: string) => Promise<ApiResult<null>>
+}
+
+export interface TasksApi {
+  list: () => Promise<ApiResult<TaskDto[]>>
+  listDeleted: () => Promise<ApiResult<TaskDto[]>>
+  create: (input: TaskCreateInput) => Promise<ApiResult<TaskDto>>
+  update: (taskId: string, input: TaskUpdateInput) => Promise<ApiResult<TaskDto>>
+  remove: (taskId: string) => Promise<ApiResult<null>>
+  restore: (taskId: string) => Promise<ApiResult<TaskDto>>
+  purge: (taskId: string) => Promise<ApiResult<null>>
 }
 
 export interface StorageApi {
@@ -36,6 +47,7 @@ export interface ElectronApi {
   info: () => Promise<ApiResult<AppInfo>>
   openUserData: () => Promise<ApiResult<null>>
   notes: NotesApi
+  tasks: TasksApi
   storage: StorageApi
   updates: UpdatesApi
 }

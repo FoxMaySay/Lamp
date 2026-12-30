@@ -10,6 +10,7 @@
 
 import type { ThemePreference } from '@renderer/composables/useAppearance'
 import type { AppLocale } from '@renderer/i18n'
+import DeletedTasksPanel from '@renderer/components/settings/DeletedTasksPanel.vue'
 import SettingsListRow from '@renderer/components/settings/SettingsListRow.vue'
 import SettingsSectionCard from '@renderer/components/settings/SettingsSectionCard.vue'
 import SettingsSelectionDialog from '@renderer/components/settings/SettingsSelectionDialog.vue'
@@ -31,12 +32,13 @@ import {
   Loader2,
   Palette,
   RefreshCw,
+  Trash2,
 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
-type SettingsDetail = 'storage'
+type SettingsDetail = 'storage' | 'deleted'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -45,7 +47,7 @@ const { mode } = useAppearance()
 const update = useDesktopUpdate()
 
 function isSettingsDetail(value: unknown): value is SettingsDetail {
-  return value === 'storage'
+  return value === 'storage' || value === 'deleted'
 }
 
 const detail = ref<SettingsDetail | null>(
@@ -165,6 +167,7 @@ function closeUpdateDialog(value: boolean): void {
         </div>
 
         <StorageManagementPanel v-if="detail === 'storage'" />
+        <DeletedTasksPanel v-else-if="detail === 'deleted'" />
       </template>
 
       <template v-else>
@@ -188,14 +191,19 @@ function closeUpdateDialog(value: boolean): void {
           <SettingsListRow
             :icon="HardDrive"
             :title="t('app.settings.rows.storage.title')"
-            :subtitle="t('app.settings.rows.storage.subtitle')"
             interactive
             show-divider
             @click="detail = 'storage'"
           />
           <SettingsListRow
+            :icon="Trash2"
+            :title="t('app.settings.rows.deletedTasks.title')"
+            interactive
+            show-divider
+            @click="detail = 'deleted'"
+          />
+          <SettingsListRow
             :title="t('app.settings.rows.updateAuto.title')"
-            :subtitle="t('app.settings.rows.updateAuto.subtitle')"
             show-divider
           >
             <template #leading>
@@ -213,7 +221,6 @@ function closeUpdateDialog(value: boolean): void {
           <SettingsListRow
             :icon="RefreshCw"
             :title="t('app.settings.rows.updateCheck.title')"
-            :subtitle="t('app.settings.rows.updateCheck.subtitle')"
             interactive
             @click="update.check()"
           />

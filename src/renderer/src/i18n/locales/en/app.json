@@ -3,10 +3,12 @@
     "name": "Lamp",
     "tagline": "Idea notes",
     "nav": {
+      "tasks": "Tasks",
       "inspiration": "Inspiration",
       "settings": "Settings"
     },
     "pages": {
+      "tasks": "Tasks",
       "inspiration": "Inspiration",
       "settings": "Settings"
     },
@@ -29,6 +31,7 @@
         "language": "Language"
       },
       "hints": {
+        "tasks": "Manage your personal tasks",
         "inspiration": "Jot down inspiration notes",
         "settings": "Appearance, language and storage settings",
         "themeAuto": "Follow the system theme",
@@ -53,17 +56,17 @@
         "theme": "Theme",
         "language": "Language",
         "storage": {
-          "title": "Storage management",
-          "subtitle": "Inspect database usage and clear caches"
+          "title": "Storage management"
+        },
+        "deletedTasks": {
+          "title": "Deleted tasks"
         },
         "updateAuto": {
           "title": "Check for updates automatically",
-          "subtitle": "Verifies the local build on launch without using the network",
           "failed": "Couldn't update the auto-check preference"
         },
         "updateCheck": {
-          "title": "Check for updates now",
-          "subtitle": "Compare the current version with the offline build"
+          "title": "Check for updates now"
         }
       },
       "update": {
@@ -88,7 +91,9 @@
           "title": "Database location",
           "pathLabel": "Database file",
           "noteCountLabel": "Notes",
-          "noteCountValue": "{count}"
+          "noteCountValue": "{count}",
+          "taskCountLabel": "Tasks",
+          "taskCountValue": "{count}"
         },
         "usage": {
           "title": "Usage breakdown",
@@ -98,7 +103,8 @@
           "categories": {
             "database": "Database file",
             "wal": "Write-ahead log cache",
-            "notes": "Note content"
+            "notes": "Note content",
+            "tasks": "Task content"
           }
         },
         "actions": {
@@ -107,11 +113,29 @@
         },
         "compactConfirm": {
           "title": "Clear cache and compact the database?",
-          "message": "Merges the write-ahead log and tidies the database file without removing any note content."
+          "message": "Merges the write-ahead log and tidies the database file while keeping your notes and tasks."
         },
         "compactSuccess": "Cache cleared and database compacted",
         "compactFailed": "Couldn't clear the cache",
         "openFailed": "Couldn't open the data folder"
+      },
+      "deletedTasks": {
+        "title": "Deleted tasks",
+        "emptyTitle": "No deleted tasks",
+        "emptyDescription": "Deleted tasks stay here so you can restore them or remove them for good.",
+        "deletedAt": "Deleted {date}",
+        "restore": "Restore",
+        "purge": "Delete permanently",
+        "restored": "Task restored",
+        "purged": "Task permanently deleted",
+        "loadError": "Couldn't load deleted tasks",
+        "retry": "Retry",
+        "opFailed": "Operation failed",
+        "confirmPurge": {
+          "title": "Permanently delete task?",
+          "message": "The task is removed for good and cannot be restored.",
+          "confirm": "Delete permanently"
+        }
       }
     },
     "inspiration": {
@@ -136,6 +160,82 @@
         "title": "Delete note?",
         "message": "This cannot be undone.",
         "confirm": "Delete"
+      }
+    },
+    "tasks": {
+      "filterAria": "Task filter",
+      "filters": {
+        "all": "All",
+        "today": "Today",
+        "upcoming": "Upcoming",
+        "done": "Done"
+      },
+      "newTask": "New task",
+      "composerPlaceholder": "What needs doing next?",
+      "composerKey": "Enter",
+      "composerHint": "to create",
+      "composerSubmit": "Create",
+      "composerCancel": "Cancel",
+      "statusAria": "Change status",
+      "priorityMenuAria": "Change priority",
+      "status": {
+        "in_progress": "In progress",
+        "todo": "Todo",
+        "backlog": "Backlog",
+        "done": "Done",
+        "canceled": "Canceled"
+      },
+      "priority": {
+        "none": "No priority",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "urgent": "Urgent"
+      },
+      "due": {
+        "label": "Due date",
+        "set": "Set due date",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "nextWeek": "Next week",
+        "clear": "Clear",
+        "chipAria": "Due date: {date}",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month",
+        "dayAria": "Select {date}"
+      },
+      "loadError": "Couldn't load tasks",
+      "retry": "Retry",
+      "emptyTitle": "No tasks yet",
+      "emptyDescription": "Create your first task to capture what needs doing next.",
+      "filterEmpty": "No tasks match this filter",
+      "opFailed": "Operation failed",
+      "errors": {
+        "INVALID_TASK_INPUT": "Some task details are invalid.",
+        "TASK_NOT_FOUND": "The task no longer exists.",
+        "STORE_WRITE_FAILED": "Couldn't save changes to local storage.",
+        "INTERNAL_ERROR": "Something went wrong. Please try again."
+      },
+      "deleted": "Task moved to deleted tasks",
+      "confirmDelete": {
+        "title": "Delete task?",
+        "message": "You can restore it later from Settings › Deleted tasks.",
+        "confirm": "Delete"
+      },
+      "detail": {
+        "regionAria": "Task details",
+        "close": "Close details",
+        "titleLabel": "Title",
+        "titlePlaceholder": "Task title",
+        "statusLabel": "Status",
+        "priorityLabel": "Priority",
+        "dueLabel": "Due date",
+        "descriptionLabel": "Description",
+        "descriptionPlaceholder": "Add details, Markdown supported…",
+        "descriptionEmpty": "Click to add a description",
+        "createdAt": "Created {date}",
+        "updatedAt": "Updated {date}",
+        "delete": "Delete task"
       }
     },
     "common": {

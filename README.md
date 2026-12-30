@@ -2,11 +2,18 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A local-first desktop inspiration board.
+A local-first desktop app for inspiration notes and personal tasks.
 
-Lamp is a single-user Electron app for capturing ideas: a masonry board of Markdown-aware sticky notes, plus a small settings hub for the local profile, appearance, language and storage. There is no login, account, backend or telemetry — notes, profile and preferences live in a local SQLite database, and nothing is ever uploaded.
+Lamp is a single-user Electron app for capturing ideas and tracking personal tasks: a masonry board of Markdown-aware sticky notes, a Linear-style task list, plus a small settings hub for appearance, language and storage. There is no login, account, backend or telemetry — notes, tasks and preferences live in a local SQLite database, and nothing is ever uploaded.
 
 ## Features
+
+### Tasks
+
+- Status-grouped list (In progress / Todo / Backlog / Done / Canceled) with collapsible groups and All / Today / Upcoming / Done filters.
+- Quick capture with `C` then `Enter`; priority from none to urgent and an optional due date with today / tomorrow / next week presets.
+- Markdown description, metadata and deletion in the side detail panel; the panel never pushes the list around.
+- Due dates are local calendar days, with semantic colors for overdue and due-today tasks.
 
 ### Inspiration board
 
@@ -19,15 +26,14 @@ Lamp is a single-user Electron app for capturing ideas: a masonry board of Markd
 
 ### Settings
 
-- Local creator profile: pen name, preferred genre, writing motto and an avatar cropped to 256×256 JPEG in the renderer.
 - Light / dark / eye-care / follow-system theme.
 - Chinese and English interface.
-- Storage overview (database file, WAL cache, note content), WAL checkpoint + VACUUM cleanup, and a shortcut to the user data folder.
+- Storage overview (database file, WAL cache, note and task content), WAL checkpoint + VACUUM cleanup, and a shortcut to the user data folder.
 - Offline update check: it only verifies the bundled version and never contacts a server.
 
 ### Navigation
 
-- Sidebar with the board and settings, plus a command palette (`⌘K` / `Ctrl+K`) for pages, theme and language.
+- Sidebar with the task list, the board and settings, plus a command palette (`⌘K` / `Ctrl+K`) for pages, theme and language.
 
 ## Tech stack
 
@@ -68,8 +74,8 @@ pnpm dev
 ## Data and privacy
 
 - **Database:** `app.getPath('userData')/lamp.db` (SQLite, WAL mode) — macOS `~/Library/Application Support/lamp/lamp.db`, Windows `%APPDATA%\lamp\lamp.db`, Linux `~/.config/lamp/lamp.db`. Open the folder from **Settings → Storage management**.
-- **What is stored:** inspiration notes, the local creator profile and main-process preferences. The app ships without sample notes.
-- **Renderer preferences:** interface language, theme and board column count live in `localStorage` under the `lamp:` key prefix.
+- **What is stored:** inspiration notes, personal tasks and main-process preferences. The app ships without sample notes or tasks.
+- **Renderer preferences:** interface language, theme, task filter and board column count live in `localStorage` under the `lamp:` key prefix.
 - **Offline behavior:** no login, no cloud sync, no telemetry, no network requests of any kind.
 - **Recovery:** a corrupt database is renamed to `lamp.db.corrupt-<timestamp>` and a fresh empty one is created. To back up, quit the app and copy `lamp.db` (plus `lamp.db-wal` if present).
 
@@ -79,7 +85,7 @@ pnpm dev
 src/
   main/       Electron main process: window, IPC, SQLite store, domain services
   preload/    Narrow window.api bridge exposed to the renderer
-  renderer/   Vue 3 app: board, settings, components, composables, i18n bundles
+  renderer/   Vue 3 app: task list, board, settings, components, composables, i18n bundles
   shared/     Framework-free types and pure utilities
 docs/
   DATABASE.md SQLite schema, migrations and persistence strategy (in Chinese)

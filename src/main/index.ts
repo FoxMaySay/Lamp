@@ -9,7 +9,8 @@
 import { join } from 'node:path'
 import { electronApp, is, optimizer } from '@electron-toolkit/utils'
 import { app, BrowserWindow, shell } from 'electron'
-import icon from '../../resources/icon.png?asset'
+import windowsIcon from '../../resources/icon-win.png?asset'
+import appIcon from '../../resources/icon.png?asset'
 import { LocalStore } from './data/store'
 import { registerIpcHandlers } from './ipc'
 import {
@@ -21,6 +22,9 @@ import {
 } from './services/window-state'
 
 const store = new LocalStore()
+const icon = process.platform === 'win32'
+  ? windowsIcon
+  : appIcon
 
 let mainWindow: BrowserWindow | null = null
 let flushing = false

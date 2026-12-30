@@ -1,17 +1,21 @@
 /**
  * SQLite migration aggregator: the schema is split by domain category instead of numbered versions.
  *
- * Categories are reconciled idempotently on open so pre-release databases keep working. Version 12
- * also drops the app_profile table of the removed creator profile; the cleanup runs once, before
- * the version is written back, because those tables no longer exist in the schema.
+ * Categories are reconciled idempotently on open so pre-release databases keep working. Version 13
+ * also drops the pre-release flat `todos` table (an integer id and no status column, incompatible
+ * with the new `tasks` schema) together with the app_profile table of the removed creator profile;
+ * the cleanup runs once, before the version is written back, because those tables no longer exist in
+ * the schema.
  */
 
 import * as settings from './settings'
+import * as tasks from './tasks'
 
-export const SCHEMA_VERSION = 12
+export const SCHEMA_VERSION = 13
 
 const CATEGORIES = [
   settings,
+  tasks,
 ]
 
 export const SCHEMA_SQL = CATEGORIES.map(category => category.TABLES_SQL).join('\n')
@@ -44,6 +48,7 @@ const DROPPED_TABLES = [
   'scripts',
   'skills',
   'app_profile',
+  'todos',
 ]
 
 export const DROP_LEGACY_TABLES_SQL = DROPPED_TABLES

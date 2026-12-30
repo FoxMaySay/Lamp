@@ -7,15 +7,18 @@
  * Palette mirrors the Lamp design system: neutral zinc ramp, paper surfaces and the signal-yellow
  * accent, with dark mode swapping to the Lamp dark script theme and `.eyecare` swapping to a
  * low-saturation light green reading palette (canvas #e1f4e4) with green accents for eye comfort.
+ * Override Tailwind's monospace defaults to keep the interface on the system font stack.
  */
 @import 'tailwindcss';
-@import '@fontsource-variable/jetbrains-mono';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light;
 
+  --font-ui:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
   --canvas: #fafafa;
   --surface: #ffffff;
   --surface-2: #f3f3f5;
@@ -145,9 +148,7 @@
 }
 
 @theme inline {
-  --font-sans: system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, monospace;
-  --font-display: system-ui, sans-serif;
+  --font-sans: var(--font-ui);
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -209,6 +210,13 @@
   body,
   #app {
     height: 100%;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-ui);
   }
 
   body {

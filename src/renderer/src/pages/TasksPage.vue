@@ -1,0 +1,400 @@
+<script setup lang="ts">
+/**
+ * Tasks page: Linear-style status-grouped list with filters, quick capture, keyboard shortcuts and
+ * an overlay detail panel.
+ *
+ * Every mutation persists through useTasks and replaces the local DTO; a failure reloads the list so
+ * the UI never keeps an optimistic value the database rejected. `C` opens quick capture unless the
+ * user is typing, and Escape unwinds the composer before the detail panel.
+ */
+
+import type { TaskDto, TaskFilter, TaskStatus, TaskUpdateInput } from '@shared/types'
+import TaskDetailPanel from '@renderer/components/tasks/TaskDetailPanel.vue'
+import TaskRow from '@renderer/components/tasks/TaskRow.vue'
+import Alert from '@renderer/components/ui/Alert.vue'
+import Button from '@renderer/components/ui/Button.vue'
+import ConfirmDialog from '@renderer/components/ui/ConfirmDialog.vue'
+import EmptyState from '@renderer/components/ui/EmptyState.vue'
+import Input from '@renderer/components/ui/Input.vue'
+import Kbd from '@renderer/components/ui/Kbd.vue'
+import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
+import { useTasks } from '@renderer/composables/useTasks'
+import { useToast } from '@renderer/composables/useToast'
+import { ApiError } from '@renderer/lib/api'
+import { TASK_STATUS_META } from '@renderer/lib/tasks'
+import { isTaskFilter, TASK_FILTERS, TASK_STATUSES, TASK_TITLE_MAX_LENGTH } from '@shared/types'
+import { toLocalDateKey } from '@shared/utils/date'
+import { matchesTaskFilter } from '@shared/utils/task'
+import { useIntervalFn, useStorage } from '@vueuse/core'
+import { ChevronRight, ListTodo, Plus } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
+const toast = useToast()
+const { tasks, loading, error, load, create, update, remove } = useTasks()
+
+const todayKey = ref(toLocalDateKey(new Date()))
+useIntervalFn(() => {
+  todayKey.value = toLocalDateKey(new Date())
+}, 1000)
+
+const filterStorage = useStorage<string>('lamp:tasks-filter', 'all')
+const filter = computed<TaskFilter>(() => isTaskFilter(filterStorage.value)
+  ? filterStorage.value
+  : 'all')
+const filterSelection = computed<string>({
+  get: () => filter.value,
+  set: (value) => {
+    if (isTaskFilter(value)) {
+      filterStorage.value = value
+    }
+  },
+})
+const filterOptions = computed(() => TASK_FILTERS.map(value => ({
+  value,
+  label: t(`app.tasks.filters.${value}`),
+})))
+
+const collapsed = ref<Record<TaskStatus, boolean>>({
+  in_progress: false,
+  todo: false,
+  backlog: false,
+  done: true,
+  canceled: true,
+})
+
+watch(filter, (value) => {
+  if (value === 'done') {
+    collapsed.value.done = false
+  }
+}, { immediate: true })
+
+const visibleTasks = computed(() => tasks.value.filter(task =>
+  matchesTaskFilter(task, filter.value, todayKey.value)))
+
+const groups = computed(() => TASK_STATUSES
+  .map(status => ({
+    status,
+    items: visibleTasks.value.filter(task => task.status === status),
+  }))
+  .filter(group => group.items.length > 0))
+
+const selectedId = ref<string | null>(null)
+const selectedTask = computed<TaskDto | null>(() =>
+  tasks.value.find(task => task.id === selectedId.value) ?? null)
+
+const composing = ref(false)
+const composerDraft = ref('')
+const creating = ref(false)
+const composerInput = ref<InstanceType<typeof Input> | null>(null)
+
+const deleteTarget = ref<TaskDto | null>(null)
+const deleteOpen = ref(false)
+const deleteError = ref<{ cause: unknown } | null>(null)
+const deleting = ref(false)
+
+onMounted(() => {
+  void load()
+  window.addEventListener('keydown', onKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+})
+
+function failureMessage(cause: unknown): string {
+  const name = cause instanceof ApiError
+    ? cause.data.name
+    : 'INTERNAL_ERROR'
+  switch (name) {
+    case 'INVALID_TASK_INPUT':
+    case 'TASK_NOT_FOUND':
+    case 'STORE_WRITE_FAILED':
+      return t(`app.tasks.errors.${name}`)
+    default:
+      return t('app.tasks.errors.INTERNAL_ERROR')
+  }
+}
+
+function showFailure(cause: unknown, title = t('app.tasks.opFailed')): void {
+  toast.show({
+    tone: 'error',
+    title,
+    description: failureMessage(cause),
+  })
+}
+
+watch(error, (failure) => {
+  if (failure) {
+    showFailure(failure.cause, t('app.tasks.loadError'))
+  }
+})
+
+async function applyUpdate(task: TaskDto, input: TaskUpdateInput): Promise<void> {
+  try {
+    await update(task.id, input)
+  }
+  catch (cause) {
+    showFailure(cause)
+    await load()
+  }
+}
+
+function updateSelected(input: TaskUpdateInput): void {
+  const task = selectedTask.value
+  if (task) {
+    void applyUpdate(task, input)
+  }
+}
+
+async function openComposer(): Promise<void> {
+  composing.value = true
+  await nextTick()
+  composerInput.value?.focus()
+}
+
+function closeComposer(): void {
+  composing.value = false
+  composerDraft.value = ''
+}
+
+async function addTask(): Promise<void> {
+  const title = composerDraft.value.trim()
+  if (title === '' || creating.value) {
+    return
+  }
+  creating.value = true
+  try {
+    const created = await create({ title })
+    composerDraft.value = ''
+    if (!matchesTaskFilter(created, filter.value, todayKey.value)) {
+      filterStorage.value = 'all'
+    }
+    await nextTick()
+    composerInput.value?.focus()
+  }
+  catch (cause) {
+    showFailure(cause)
+  }
+  finally {
+    creating.value = false
+  }
+}
+
+function isGroupExpanded(status: TaskStatus): boolean {
+  return !collapsed.value[status]
+}
+
+function toggleGroup(status: TaskStatus): void {
+  collapsed.value[status] = !collapsed.value[status]
+}
+
+function requestRemove(task: TaskDto): void {
+  deleteTarget.value = task
+  deleteError.value = null
+  deleteOpen.value = true
+}
+
+async function confirmDelete(): Promise<void> {
+  const target = deleteTarget.value
+  if (!target || deleting.value) {
+    return
+  }
+  deleting.value = true
+  deleteError.value = null
+  try {
+    await remove(target.id)
+    if (selectedId.value === target.id) {
+      selectedId.value = null
+    }
+    deleteOpen.value = false
+    deleteTarget.value = null
+    toast.show({
+      tone: 'success',
+      title: t('app.tasks.deleted'),
+    })
+  }
+  catch (cause) {
+    deleteError.value = { cause }
+    showFailure(cause)
+  }
+  finally {
+    deleting.value = false
+  }
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || deleteOpen.value) {
+    return
+  }
+  if (event.key === 'Escape') {
+    if (composing.value) {
+      closeComposer()
+      return
+    }
+    if (selectedId.value !== null) {
+      selectedId.value = null
+    }
+    return
+  }
+  if (event.key.toLowerCase() === 'c' && !isEditableTarget(event.target) && selectedId.value === null) {
+    event.preventDefault()
+    void openComposer()
+  }
+}
+</script>
+
+<template>
+  <div class="h-full min-h-0 overflow-hidden">
+    <div class="relative mx-auto flex h-full w-full max-w-[1100px] flex-col gap-4 px-8 py-6">
+      <header class="flex shrink-0 items-center justify-end gap-2.5">
+        <SegmentedControl
+          v-model="filterSelection"
+          :options="filterOptions"
+          size="sm"
+          :aria-label="t('app.tasks.filterAria')"
+        />
+        <Button variant="primary" size="sm" @click="openComposer">
+          <Plus class="size-4" :stroke-width="1.8" />
+          {{ t('app.tasks.newTask') }}
+        </Button>
+      </header>
+
+      <form
+        v-if="composing"
+        class="flex shrink-0 items-center gap-2 rounded-lg border border-line bg-surface p-1.5 shadow-soft"
+        @submit.prevent="addTask"
+      >
+        <Input
+          ref="composerInput"
+          v-model="composerDraft"
+          :maxlength="TASK_TITLE_MAX_LENGTH"
+          :readonly="creating"
+          :placeholder="t('app.tasks.composerPlaceholder')"
+          :aria-label="t('app.tasks.composerPlaceholder')"
+          class="h-8 flex-1 shadow-none hover:shadow-none focus:shadow-none"
+          @keydown.esc.stop="closeComposer"
+        />
+        <span class="hidden items-center gap-1 text-[11px] text-muted sm:flex">
+          <Kbd>{{ t('app.tasks.composerKey') }}</Kbd>
+          {{ t('app.tasks.composerHint') }}
+        </span>
+        <Button type="button" variant="ghost" size="sm" @click="closeComposer">
+          {{ t('app.tasks.composerCancel') }}
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          :disabled="creating || composerDraft.trim() === ''"
+        >
+          {{ t('app.tasks.composerSubmit') }}
+        </Button>
+      </form>
+
+      <div class="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div v-if="loading && tasks.length === 0" class="text-[13px] text-muted">
+          {{ t('app.common.loading') }}
+        </div>
+
+        <Alert
+          v-else-if="error"
+          tone="error"
+          :title="t('app.tasks.loadError')"
+          :message="failureMessage(error.cause)"
+        >
+          <Button variant="outline" size="sm" class="mt-3" @click="load">
+            {{ t('app.tasks.retry') }}
+          </Button>
+        </Alert>
+
+        <EmptyState
+          v-else-if="tasks.length === 0"
+          :title="t('app.tasks.emptyTitle')"
+          :description="t('app.tasks.emptyDescription')"
+        >
+          <template #icon>
+            <ListTodo class="size-[18px]" :stroke-width="1.8" />
+          </template>
+          <template #action>
+            <Button variant="primary" size="sm" @click="openComposer">
+              <Plus class="size-4" :stroke-width="1.8" />
+              {{ t('app.tasks.newTask') }}
+            </Button>
+          </template>
+        </EmptyState>
+
+        <p v-else-if="groups.length === 0" class="py-10 text-center text-[12.5px] text-muted">
+          {{ t('app.tasks.filterEmpty') }}
+        </p>
+
+        <div v-else class="flex flex-col gap-4">
+          <section v-for="group in groups" :key="group.status">
+            <button
+              type="button"
+              class="flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md px-1 text-left transition-colors hover:bg-fill"
+              :aria-expanded="isGroupExpanded(group.status)"
+              @click="toggleGroup(group.status)"
+            >
+              <ChevronRight
+                class="size-3.5 shrink-0 text-muted transition-transform"
+                :class="isGroupExpanded(group.status) ? 'rotate-90' : undefined"
+                :stroke-width="1.8"
+              />
+              <component
+                :is="TASK_STATUS_META[group.status].icon"
+                class="size-3.5 shrink-0"
+                :class="TASK_STATUS_META[group.status].className"
+                :stroke-width="1.8"
+              />
+              <span class="text-[12.5px] font-medium text-ink-soft">
+                {{ t(`app.tasks.status.${group.status}`) }}
+              </span>
+              <span class="text-[11.5px] text-muted">{{ group.items.length }}</span>
+            </button>
+
+            <ul v-if="isGroupExpanded(group.status)" class="flex flex-col">
+              <TaskRow
+                v-for="task in group.items"
+                :key="task.id"
+                :task="task"
+                :today-key="todayKey"
+                @select="selectedId = task.id"
+                @update="input => applyUpdate(task, input)"
+                @remove="requestRemove(task)"
+              />
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <TaskDetailPanel
+        v-if="selectedTask"
+        :key="selectedTask.id"
+        :task="selectedTask"
+        :today-key="todayKey"
+        @close="selectedId = null"
+        @update="updateSelected"
+        @remove="requestRemove(selectedTask)"
+      />
+    </div>
+
+    <ConfirmDialog
+      v-model:open="deleteOpen"
+      :title="t('app.tasks.confirmDelete.title')"
+      :message="t('app.tasks.confirmDelete.message')"
+      :confirm-text="t('app.tasks.confirmDelete.confirm')"
+      :loading="deleting"
+      :error="deleteError ? failureMessage(deleteError.cause) : ''"
+      @confirm="confirmDelete"
+    />
+  </div>
+</template>

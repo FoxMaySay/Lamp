@@ -14,9 +14,12 @@ import type {
   NoteDto,
   NoteUpdateInput,
   StorageOverviewDto,
+  TaskCreateInput,
+  TaskDto,
+  TaskUpdateInput,
   UpdateCheckResultDto,
   UpdateStateDto,
-} from '../shared/types'
+} from '@shared/types'
 import { contextBridge, ipcRenderer } from 'electron'
 
 async function invoke<T>(channel: string, ...args: unknown[]): Promise<ApiResult<T>> {
@@ -46,6 +49,16 @@ const api: ElectronApi = {
     create: (input: NoteCreateInput) => invoke<NoteDto>('notes:create', input),
     update: (noteId: string, input: NoteUpdateInput) => invoke<NoteDto>('notes:update', noteId, input),
     remove: (noteId: string) => invoke<null>('notes:delete', noteId),
+  },
+
+  tasks: {
+    list: () => invoke<TaskDto[]>('tasks:list'),
+    listDeleted: () => invoke<TaskDto[]>('tasks:list-deleted'),
+    create: (input: TaskCreateInput) => invoke<TaskDto>('tasks:create', input),
+    update: (taskId: string, input: TaskUpdateInput) => invoke<TaskDto>('tasks:update', taskId, input),
+    remove: (taskId: string) => invoke<null>('tasks:delete', taskId),
+    restore: (taskId: string) => invoke<TaskDto>('tasks:restore', taskId),
+    purge: (taskId: string) => invoke<null>('tasks:purge', taskId),
   },
 
   storage: {
