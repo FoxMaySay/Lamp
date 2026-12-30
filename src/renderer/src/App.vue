@@ -6,7 +6,9 @@
 import type { AppInfo } from '@shared/types'
 import { Feather } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const info = ref<AppInfo | null>(null)
 
 onMounted(async () => {
@@ -29,7 +31,7 @@ onMounted(async () => {
             Quill
           </h1>
           <p class="text-sm text-zinc-500">
-            本地待办清单
+            {{ t('app.tagline') }}
           </p>
         </div>
       </header>
@@ -37,10 +39,10 @@ onMounted(async () => {
       <section class="mt-10 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">
         <Feather :size="28" class="text-zinc-300" />
         <h2 class="mt-4 text-base font-medium">
-          还没有任务
+          {{ t('empty.title') }}
         </h2>
         <p class="mt-1 max-w-xs text-sm text-zinc-500">
-          任务会保存在本机，离线也能使用。
+          {{ t('empty.description') }}
         </p>
       </section>
 

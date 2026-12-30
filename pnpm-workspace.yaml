@@ -1,5 +1,13 @@
+minimumReleaseAgeExclude:
+  - '@intlify/core-base@11.7.3'
+  - '@intlify/devtools-types@11.7.3'
+  - '@intlify/message-compiler@11.7.3'
+  - '@intlify/shared@11.7.3'
+  - vue-i18n@11.7.3
+
 nodeLinker: hoisted
 
 allowBuilds:
   electron: true
   electron-winstaller: true
+  simple-git-hooks: true

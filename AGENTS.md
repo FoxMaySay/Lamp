@@ -9,6 +9,12 @@ Quill 是本地单用户 Electron Todo 工具。应用启动后直接显示任�
 - 用 `@antfu/eslint-config` 维护 ESLint 配置，用 `tsc` 和 `vue-tsc` 检查类型，用 `electron-builder` 生成 Windows NSIS 安装包。已有依赖版本和脚本以本项目 `package.json`、锁文件和构建配置为准。
 - 搭建脚手架、调整构建插件或排查打包时，可参考本机 `D:\Code\Lamp` 的 `package.json`、`electron.vite.config.ts` 和 `electron-builder.yml`。选用兼容的依赖版本，为 Quill 设置独立的应用标识和产品名。
 
+## 国际化
+
+- 项目需要支持多语言：渲染层所有用户可见文案通过 `vue-i18n` 提供，默认 `zh-CN`，`en-US` 作为备选语言。
+- 文案统一放在 `src/renderer/src/i18n/locales/`；`zh-CN` 是 message schema 来源，新增或修改 key 必须同步 `en-US`，保持 `satisfies MessageSchema` 通过。
+- 组件内用 `useI18n()` 的 `t()` 取文案；模板不写死用户可见文字，也不拼接句子片段。
+
 ## 进程边界与数据
 
 - `src/main` 管理窗口、IPC 和数据库。`src/preload` 通过 `contextBridge` 暴露具名的 `window.api` 方法。`src/renderer/src` 通过这些方法读写任务。`src/shared` 放 DTO、IPC 契约和纯函数。
@@ -62,6 +68,7 @@ Quill 是本地单用户 Electron Todo 工具。应用启动后直接显示任�
 
 ## 工作方式
 
+- 修改界面前先读 `docs/UI.md`；颜色、字号、行高、圆角、控件高度只使用其中定义的语义 token，不临时决定取值。
 - 修改前先读相关文件和调用点，沿用既有模式，不做无关重构。
 - 只实现需求范围内的最小改动：不加未被要求的功能、抽象或配置项。
 - 本次改动产生的死代码由本次清理；用户已有的改动与无关死代码保持原样。
