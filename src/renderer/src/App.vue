@@ -1,11 +1,47 @@
 <script setup lang="ts">
 /**
- * Router outlet for the task list and settings page.
+ * App shell: sidebar, routed view, command palette and toast host.
+ *
+ * The ⌘K / Ctrl+K shortcut is registered once here so every page gets it for free.
  */
 
-import { RouterView } from 'vue-router'
+import AppSidebar from '@renderer/components/layout/AppSidebar.vue'
+import CommandPalette from '@renderer/components/layout/CommandPalette.vue'
+import Toaster from '@renderer/components/ui/Toaster.vue'
+import { TooltipProvider } from 'reka-ui'
+import { onMounted, onUnmounted, ref } from 'vue'
+
+const paletteOpen = ref(false)
+
+function onKeydown(event: KeyboardEvent): void {
+  const isPaletteShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'
+  if (!isPaletteShortcut) {
+    return
+  }
+  event.preventDefault()
+  paletteOpen.value = !paletteOpen.value
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>
-  <RouterView />
+  <TooltipProvider :delay-duration="300">
+    <div class="flex h-full w-full overflow-hidden bg-canvas text-ink">
+      <AppSidebar />
+      <div class="flex min-w-0 flex-1 flex-col">
+        <main class="min-h-0 flex-1">
+          <RouterView />
+        </main>
+      </div>
+      <CommandPalette v-model:open="paletteOpen" />
+      <Toaster />
+    </div>
+  </TooltipProvider>
 </template>

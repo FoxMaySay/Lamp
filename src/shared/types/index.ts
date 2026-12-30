@@ -1,8 +1,12 @@
 /**
- * Barrel for the shared contract used by main, preload and renderer.
+ * Barrel for the cross-process type contract, so every layer imports `@shared/types`.
+ *
+ * Types only: nothing here survives compilation, which keeps the main process, the preload bridge
+ * and the renderer from drifting apart.
  */
 
-export * from './api'
-export * from './ipc'
-export * from './theme'
-export * from './todo'
+export type * from './api'
+export * from './app'
+export type * from './ipc'
+export * from './note'
+export * from './settings'

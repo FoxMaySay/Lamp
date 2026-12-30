@@ -1,0 +1,192 @@
+{
+  "app": {
+    "name": "Lamp",
+    "tagline": "Idea notes",
+    "nav": {
+      "inspiration": "Inspiration",
+      "settings": "Settings"
+    },
+    "pages": {
+      "inspiration": "Inspiration",
+      "settings": "Settings"
+    },
+    "topBar": {
+      "themeAuto": "Follow system",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeEyecare": "Eye care"
+    },
+    "palette": {
+      "title": "Command palette",
+      "description": "Jump to a page, switch theme and language",
+      "placeholder": "Search pages or actions…",
+      "empty": "No matching commands",
+      "select": "Select",
+      "run": "Run",
+      "groups": {
+        "navigate": "Jump to",
+        "appearance": "Appearance",
+        "language": "Language"
+      },
+      "hints": {
+        "inspiration": "Jot down inspiration notes",
+        "settings": "Appearance, language and account settings",
+        "themeAuto": "Follow the system theme",
+        "themeLight": "Switch to light",
+        "themeDark": "Switch to dark",
+        "themeEyecare": "Switch to eye-care green",
+        "localeZh": "切换到中文",
+        "localeEn": "Switch to English"
+      }
+    },
+    "settings": {
+      "detailBack": "Back to settings",
+      "sidebar": {
+        "accountSystem": "Account & system"
+      },
+      "appearance": {
+        "description": "Dark mode lowers contrast for night notes; follow system tracks the operating system."
+      },
+      "language": {
+        "description": "Interface copy switches immediately; saved notes keep their own text.",
+        "nameZh": "Chinese",
+        "nameEn": "English"
+      },
+      "rows": {
+        "theme": "Theme",
+        "language": "Language",
+        "storage": {
+          "title": "Storage management",
+          "subtitle": "Inspect database usage and clear caches"
+        },
+        "updateAuto": {
+          "title": "Check for updates automatically",
+          "subtitle": "Verifies the local build on launch without using the network",
+          "failed": "Couldn't update the auto-check preference"
+        },
+        "updateCheck": {
+          "title": "Check for updates now",
+          "subtitle": "Compare the current version with the offline build"
+        }
+      },
+      "profile": {
+        "title": "Creator profile",
+        "subtitle": "Local profile, stored only on this device",
+        "placeholders": {
+          "nickname": "Unnamed creator",
+          "signature": "No writing motto yet"
+        },
+        "avatar": {
+          "change": "Change avatar",
+          "hint": "The cropped avatar is stored only in the local database and never uploaded",
+          "invalid": "Pick a PNG, JPEG or WebP image under 5 MB"
+        },
+        "fields": {
+          "nickname": "Pen name",
+          "nicknamePlaceholder": "What should we call you?",
+          "genre": "Preferred genre",
+          "signature": "Writing motto",
+          "signaturePlaceholder": "A line you write for yourself",
+          "updatedAt": "Last updated"
+        },
+        "genres": {
+          "short_drama": "Short drama",
+          "suspense": "Suspense",
+          "romance": "Romance",
+          "costume": "Period",
+          "scifi": "Sci-fi",
+          "comedy": "Comedy",
+          "literary": "Literary",
+          "other": "Other"
+        },
+        "actions": {
+          "edit": "Edit profile",
+          "save": "Save profile"
+        },
+        "validation": {
+          "nicknameRequired": "Pen name is required",
+          "signatureTooLong": "Writing motto is too long"
+        },
+        "saved": "Profile saved",
+        "saveFailed": "Couldn't save the profile"
+      },
+      "update": {
+        "checking": {
+          "title": "Checking for updates",
+          "body": "Verifying the local version and build info…"
+        },
+        "upToDate": {
+          "title": "You're up to date",
+          "body": "Version {version} is the latest local build. The offline desktop app does not contact an update server."
+        },
+        "error": {
+          "title": "Update check failed",
+          "body": "The version check could not complete. Please try again."
+        },
+        "ok": "Got it",
+        "retry": "Retry"
+      },
+      "storage": {
+        "retry": "Recalculate",
+        "database": {
+          "title": "Database location",
+          "pathLabel": "Database file",
+          "noteCountLabel": "Notes",
+          "noteCountValue": "{count}"
+        },
+        "usage": {
+          "title": "Usage breakdown",
+          "loading": "Measuring storage usage…",
+          "error": "Couldn't read storage usage",
+          "total": "Total on disk",
+          "categories": {
+            "database": "Database file",
+            "wal": "Write-ahead log cache",
+            "notes": "Note content"
+          }
+        },
+        "actions": {
+          "compact": "Clear cache and compact database",
+          "openDir": "Open data folder"
+        },
+        "compactConfirm": {
+          "title": "Clear cache and compact the database?",
+          "message": "Merges the write-ahead log and tidies the database file without removing any note content."
+        },
+        "compactSuccess": "Cache cleared and database compacted",
+        "compactFailed": "Couldn't clear the cache",
+        "openFailed": "Couldn't open the data folder"
+      }
+    },
+    "inspiration": {
+      "columnsAria": "Note column count",
+      "columns2": "2 cols",
+      "columns3": "3 cols",
+      "columns4": "4 cols",
+      "add": "New note",
+      "pin": "Pin note",
+      "unpin": "Unpin note",
+      "delete": "Delete note",
+      "placeholder": "Write an idea, Markdown supported…",
+      "editorAria": "Note content",
+      "resizeAria": "Drag to resize note height",
+      "loadError": "Couldn't load notes",
+      "retry": "Retry",
+      "emptyTitle": "No notes yet",
+      "emptyDescription": "Click \"New note\" to capture what's on your mind.",
+      "deleted": "Note deleted",
+      "opFailed": "Operation failed",
+      "confirmDelete": {
+        "title": "Delete note?",
+        "message": "This cannot be undone.",
+        "confirm": "Delete"
+      }
+    },
+    "common": {
+      "cancel": "Cancel",
+      "close": "Close",
+      "loading": "Loading…",
+      "toastClose": "Dismiss notification"
+    }
+  }
+}

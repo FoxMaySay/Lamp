@@ -1,0 +1,192 @@
+{
+  "app": {
+    "name": "Lamp",
+    "tagline": "灵感便签",
+    "nav": {
+      "inspiration": "灵感",
+      "settings": "设置"
+    },
+    "pages": {
+      "inspiration": "灵感",
+      "settings": "设置"
+    },
+    "topBar": {
+      "themeAuto": "跟随系统",
+      "themeLight": "浅色",
+      "themeDark": "深色",
+      "themeEyecare": "护眼"
+    },
+    "palette": {
+      "title": "命令面板",
+      "description": "跳转页面、切换主题与语言",
+      "placeholder": "搜索页面或动作…",
+      "empty": "没有匹配的命令",
+      "select": "选择",
+      "run": "执行",
+      "groups": {
+        "navigate": "跳转",
+        "appearance": "外观",
+        "language": "语言"
+      },
+      "hints": {
+        "inspiration": "随手记录灵感便签",
+        "settings": "外观、语言与账户设置",
+        "themeAuto": "跟随系统主题",
+        "themeLight": "切换到浅色",
+        "themeDark": "切换到深色",
+        "themeEyecare": "切换到护眼绿色背景",
+        "localeZh": "切换到中文",
+        "localeEn": "Switch to English"
+      }
+    },
+    "settings": {
+      "detailBack": "返回设置列表",
+      "sidebar": {
+        "accountSystem": "账户与系统"
+      },
+      "appearance": {
+        "description": "深色模式在夜间记录时对比更低；跟随系统会随操作系统设置自动切换。"
+      },
+      "language": {
+        "description": "界面文案立即切换，不会影响已保存的便签内容。",
+        "nameZh": "中文",
+        "nameEn": "English"
+      },
+      "rows": {
+        "theme": "主题",
+        "language": "语言",
+        "storage": {
+          "title": "存储管理",
+          "subtitle": "查看数据库占用并清理缓存"
+        },
+        "updateAuto": {
+          "title": "自动检查更新",
+          "subtitle": "启动时在本机核对版本，不连接网络",
+          "failed": "更新自动检查设置失败"
+        },
+        "updateCheck": {
+          "title": "立即检查更新",
+          "subtitle": "核对当前版本与离线构建信息"
+        }
+      },
+      "profile": {
+        "title": "创作者资料",
+        "subtitle": "本地资料，仅保存在此设备",
+        "placeholders": {
+          "nickname": "未命名创作者",
+          "signature": "还没有创作签名"
+        },
+        "avatar": {
+          "change": "更换头像",
+          "hint": "头像裁剪后仅保存在本机数据库，不上传",
+          "invalid": "请选择 5 MB 以内的 PNG、JPEG 或 WebP 图片"
+        },
+        "fields": {
+          "nickname": "笔名",
+          "nicknamePlaceholder": "怎么称呼你",
+          "genre": "常用题材",
+          "signature": "创作签名",
+          "signaturePlaceholder": "一句写给自己看的创作宣言",
+          "updatedAt": "最近更新"
+        },
+        "genres": {
+          "short_drama": "短剧",
+          "suspense": "悬疑",
+          "romance": "甜宠",
+          "costume": "古装",
+          "scifi": "科幻",
+          "comedy": "喜剧",
+          "literary": "文艺",
+          "other": "其他"
+        },
+        "actions": {
+          "edit": "编辑资料",
+          "save": "保存资料"
+        },
+        "validation": {
+          "nicknameRequired": "笔名不能为空",
+          "signatureTooLong": "创作签名超出长度上限"
+        },
+        "saved": "资料已保存",
+        "saveFailed": "保存资料失败"
+      },
+      "update": {
+        "checking": {
+          "title": "正在检查更新",
+          "body": "正在核对本机版本与构建信息…"
+        },
+        "upToDate": {
+          "title": "已是最新版本",
+          "body": "当前版本 {version} 已是本机最新版本。离线桌面版不连接更新服务器。"
+        },
+        "error": {
+          "title": "检查更新失败",
+          "body": "无法完成版本核对，请稍后重试。"
+        },
+        "ok": "知道了",
+        "retry": "重试"
+      },
+      "storage": {
+        "retry": "重新统计",
+        "database": {
+          "title": "数据库位置",
+          "pathLabel": "数据库文件",
+          "noteCountLabel": "便签数量",
+          "noteCountValue": "{count} 条"
+        },
+        "usage": {
+          "title": "占用明细",
+          "loading": "正在统计存储占用…",
+          "error": "读取存储占用失败",
+          "total": "占用合计",
+          "categories": {
+            "database": "数据库文件",
+            "wal": "预写日志缓存",
+            "notes": "便签内容"
+          }
+        },
+        "actions": {
+          "compact": "清理缓存并压缩数据库",
+          "openDir": "打开数据目录"
+        },
+        "compactConfirm": {
+          "title": "清理缓存并压缩数据库？",
+          "message": "会合并预写日志并整理数据库文件，不会删除任何便签内容。"
+        },
+        "compactSuccess": "缓存已清理，数据库已压缩",
+        "compactFailed": "清理缓存失败",
+        "openFailed": "打开数据目录失败"
+      }
+    },
+    "inspiration": {
+      "columnsAria": "便签排列列数",
+      "columns2": "两列",
+      "columns3": "三列",
+      "columns4": "四列",
+      "add": "新增便签",
+      "pin": "置顶便签",
+      "unpin": "取消置顶",
+      "delete": "删除便签",
+      "placeholder": "写下灵感，支持 Markdown…",
+      "editorAria": "便签内容",
+      "resizeAria": "拖动调整便签高度",
+      "loadError": "读取便签失败",
+      "retry": "重试",
+      "emptyTitle": "还没有便签",
+      "emptyDescription": "点击「新增便签」，把此刻想到的点子记下来。",
+      "deleted": "便签已删除",
+      "opFailed": "操作失败",
+      "confirmDelete": {
+        "title": "删除便签？",
+        "message": "删除后无法恢复。",
+        "confirm": "删除"
+      }
+    },
+    "common": {
+      "cancel": "取消",
+      "close": "关闭",
+      "loading": "加载中…",
+      "toastClose": "关闭提示"
+    }
+  }
+}

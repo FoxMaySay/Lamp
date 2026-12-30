@@ -1,25 +1,47 @@
 /**
- * Renderer i18n setup: the shared vue-i18n instance and the typed global message schema.
+ * Renderer i18n: Chinese and English bundles, locale persistence and `<html lang>` sync.
  *
- * Chinese is the product default and English is the fallback, so a missing key is visible in review
- * instead of rendering empty.
+ * The locale lives in `lamp:locale` and is the single source of truth for both the switch controls
+ * and `<html lang>`; the first run follows the operating system language, falling back to English.
  */
 
-import type { MessageSchema } from './locales/zh-CN'
+import type { AppLocale } from '@shared/types'
+import { useStorage } from '@vueuse/core'
+import { watch } from 'vue'
 import { createI18n } from 'vue-i18n'
-import enUS from './locales/en-US'
-import zhCN from './locales/zh-CN'
+import enApp from './locales/en/app.json'
+import zhApp from './locales/zh/app.json'
 
-declare module 'vue-i18n' {
-  interface DefineLocaleMessage extends MessageSchema {}
+export type { AppLocale }
+
+const LOCALE_STORAGE_KEY = 'lamp:locale'
+
+function detectLocale(): AppLocale {
+  return navigator.language.toLowerCase().startsWith('zh')
+    ? 'zh'
+    : 'en'
 }
+
+export const locale = useStorage<AppLocale>(LOCALE_STORAGE_KEY, detectLocale())
 
 export const i18n = createI18n({
   legacy: false,
-  locale: 'zh-CN',
-  fallbackLocale: 'en-US',
+  globalInjection: true,
+  locale: locale.value,
+  fallbackLocale: 'zh',
   messages: {
-    'en-US': enUS,
-    'zh-CN': zhCN,
+    zh: zhApp,
+    en: enApp,
   },
 })
+
+export function setLocale(next: AppLocale): void {
+  locale.value = next
+}
+
+watch(locale, (value) => {
+  i18n.global.locale.value = value
+  document.documentElement.lang = value === 'zh'
+    ? 'zh-CN'
+    : 'en'
+}, { immediate: true })

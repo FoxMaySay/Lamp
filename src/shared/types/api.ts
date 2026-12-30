@@ -1,20 +1,24 @@
 /**
- * Structured result shared by every IPC handler and the preload bridge.
+ * Result envelope shared by every IPC method and the error names the UI branches on.
  *
- * The renderer branches on `ok` instead of parsing rejected promises.
+ * Failures carry a stable `name` and a human-readable `message`; the renderer maps the name to
+ * localized copy, so main may change the message without breaking any UI decision.
  */
 
 export type ApiErrorName
-  = | 'INTERNAL_ERROR'
-    | 'VALIDATION_ERROR'
-    | 'NOT_FOUND'
-    | 'DATABASE_ERROR'
+  = | 'INVALID_NOTE_INPUT'
+    | 'NOTE_NOT_FOUND'
+    | 'INVALID_PROFILE_INPUT'
+    | 'INVALID_SETTINGS_INPUT'
+    | 'STORE_WRITE_FAILED'
+    | 'INTERNAL_ERROR'
 
-export interface ApiError {
+export interface ApiErrorPayload {
   name: ApiErrorName
   message: string
+  details?: Record<string, unknown>
 }
 
 export type ApiResult<T>
   = | { ok: true, data: T }
-    | { ok: false, error: ApiError }
+    | { ok: false, error: ApiErrorPayload }

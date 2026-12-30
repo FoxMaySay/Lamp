@@ -1,0 +1,50 @@
+/**
+ * SQLite migration aggregator: the schema is split by domain category instead of numbered versions.
+ *
+ * Categories are reconciled idempotently on open so pre-release databases keep working. Version 11
+ * drops the tables of the removed script, AI and skill modules; the cleanup runs once, before the
+ * version is written back, because those tables no longer exist in the schema.
+ */
+
+import * as settings from './settings'
+
+export const SCHEMA_VERSION = 11
+
+const CATEGORIES = [
+  settings,
+]
+
+export const SCHEMA_SQL = CATEGORIES.map(category => category.TABLES_SQL).join('\n')
+
+export const INDEX_SQL = CATEGORIES
+  .map(category => category.INDEXES_SQL)
+  .filter(Boolean)
+  .join('\n')
+
+export const RECONCILED_COLUMNS = CATEGORIES.flatMap(category => category.RECONCILED_COLUMNS)
+
+/**
+ * Child tables first: with `foreign_keys = ON`, dropping a parent before its children can leave
+ * the implicit row deletion fighting a constraint.
+ */
+const DROPPED_TABLES = [
+  'script_ai_edits',
+  'script_ai_messages',
+  'script_ai_runs',
+  'script_ai_compactions',
+  'script_ai_conversations',
+  'script_storyboards',
+  'script_scenes',
+  'script_character_relations',
+  'script_characters',
+  'script_locations',
+  'script_props',
+  'script_worldviews',
+  'script_outlines',
+  'scripts',
+  'skills',
+]
+
+export const DROP_LEGACY_TABLES_SQL = DROPPED_TABLES
+  .map(table => `DROP TABLE IF EXISTS ${table};`)
+  .join('\n')

@@ -1,13 +1,25 @@
 /**
  * Preload bridge: exposes the narrow `window.api` surface through contextBridge.
  *
- * The renderer never receives ipcRenderer or require. A rejected invoke is folded back into the
- * ApiResult failure shape so callers only ever branch on `ok`.
+ * The renderer never receives ipcRenderer or require. Each method mirrors one handler in
+ * src/main/ipc.ts and is typed by ElectronApi; a rejected invoke is folded back into the ApiResult
+ * failure shape with INTERNAL_ERROR so callers only ever branch on `ok`.
  */
 
-import type { ApiResult, ElectronApi } from '../shared/types'
+import type {
+  ApiResult,
+  AppInfo,
+  ElectronApi,
+  NoteCreateInput,
+  NoteDto,
+  NoteUpdateInput,
+  ProfileDto,
+  ProfileUpdateInput,
+  StorageOverviewDto,
+  UpdateCheckResultDto,
+  UpdateStateDto,
+} from '../shared/types'
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC_CHANNELS } from '../shared/types'
 
 async function invoke<T>(channel: string, ...args: unknown[]): Promise<ApiResult<T>> {
   try {
@@ -27,13 +39,31 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<ApiResult
 }
 
 const api: ElectronApi = {
-  setTheme: theme => invoke(IPC_CHANNELS.themeSet, { theme }),
-  todos: {
-    list: filter => invoke(IPC_CHANNELS.todoList, { filter }),
-    create: title => invoke(IPC_CHANNELS.todoCreate, { title }),
-    rename: (id, title) => invoke(IPC_CHANNELS.todoRename, { id, title }),
-    setCompleted: (id, completed) => invoke(IPC_CHANNELS.todoSetCompleted, { id, completed }),
-    remove: id => invoke(IPC_CHANNELS.todoDelete, { id }),
+  info: () => invoke<AppInfo>('app:info'),
+
+  openUserData: () => invoke<null>('shell:open-user-data'),
+
+  notes: {
+    list: () => invoke<NoteDto[]>('notes:list'),
+    create: (input: NoteCreateInput) => invoke<NoteDto>('notes:create', input),
+    update: (noteId: string, input: NoteUpdateInput) => invoke<NoteDto>('notes:update', noteId, input),
+    remove: (noteId: string) => invoke<null>('notes:delete', noteId),
+  },
+
+  profile: {
+    get: () => invoke<ProfileDto>('profile:get'),
+    save: (input: ProfileUpdateInput) => invoke<ProfileDto>('profile:save', input),
+  },
+
+  storage: {
+    overview: () => invoke<StorageOverviewDto>('storage:overview'),
+    compact: () => invoke<StorageOverviewDto>('storage:compact'),
+  },
+
+  updates: {
+    state: () => invoke<UpdateStateDto>('updates:state'),
+    setAutoCheck: (enabled: boolean) => invoke<UpdateStateDto>('updates:set-auto-check', enabled),
+    check: () => invoke<UpdateCheckResultDto>('updates:check'),
   },
 }
 
