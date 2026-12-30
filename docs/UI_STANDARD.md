@@ -14,7 +14,7 @@
 2. **统一优先**：同一角色的标题、正文、标签、图标和控制高度，在所有页面保持一致。
 3. **克制表达**：用字号、字重、颜色、留白和对齐建立层级，不靠夸张圆角、重阴影、渐变或大动画。
 4. **语义颜色**：只使用 `style.css` 暴露的语义 token，禁止在页面中硬编码颜色。
-5. **组件复用**：优先使用 `components/ui/**`；不要绕过已有 Button、Input、Select、Modal、Field、Alert、EmptyState 等组件重新拼一套。
+5. **组件复用**：优先使用 `components/ui/**`；不要绕过已有 Button、Input、Select、Modal、Alert、EmptyState 等组件重新拼一套。
 6. **双语等价**：中文与英文必须使用同一信息层级；模板中不得直接写中文文案。
 7. **状态完整**：默认、悬停、聚焦、按下、禁用、错误、空状态和加载状态都必须可辨认。
 
@@ -206,10 +206,9 @@ Lamp 统一使用 Lucide 图标，不允许混用其他图标库或使用 emoji 
 
 ### Input / Select / Textarea
 
-- 使用现有 Input、Select、Textarea 与 Field 组合。
+- 使用现有 Input、Select、Textarea 组合。
 - 字号 14px；圆角 12px；字段高度 36px（Textarea 按内容扩展）。
 - 使用 `shadow-field`、`shadow-field-hover`、`shadow-field-focus`。
-- Field label 使用 13px / 500；hint 使用 12.5px。
 - 错误优先通过现有 `invalid` 或 Alert 表达，不能只靠颜色变化。
 - 任务详情标题使用 `variant="plain"`：无背景、无边框、无字段阴影，使用 22px / 600，可点击区域不小于 40px，并以 accent outline 表示焦点。
 - 任务详情描述使用标准字段外观，显示态与编辑态均使用 14px / 24px、320px 最小高度、16px 水平内边距和 12px 垂直内边距。Markdown 段落和列表保持 24px 行高，空源码行按每行 `1lh` 保留，段落不再叠加默认外边距。一级和二级 Markdown 标题使用 16px / 24px。

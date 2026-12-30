@@ -230,7 +230,6 @@
         "urgent": "Urgent"
       },
       "due": {
-        "label": "Due date",
         "set": "Set due date",
         "today": "Today",
         "tomorrow": "Tomorrow",
@@ -269,13 +268,10 @@
         "confirm": "Delete"
       },
       "detail": {
-        "regionAria": "Task details",
-        "close": "Close details",
         "titleLabel": "Title",
         "titlePlaceholder": "Task title",
         "statusLabel": "Status",
         "priorityLabel": "Priority",
-        "dueLabel": "Due date",
         "descriptionLabel": "Description",
         "descriptionPlaceholder": "Add details, Markdown supported…",
         "descriptionEmpty": "Click to add a description",

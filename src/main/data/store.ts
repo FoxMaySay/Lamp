@@ -64,7 +64,7 @@ export interface StoreFile {
   tasks: TaskRecord[]
 }
 
-export type StoreTable = 'app_preferences' | 'notes' | 'projects' | 'tasks'
+type StoreTable = 'app_preferences' | 'notes' | 'projects' | 'tasks'
 
 const STORE_TABLES: readonly StoreTable[] = [
   'app_preferences',

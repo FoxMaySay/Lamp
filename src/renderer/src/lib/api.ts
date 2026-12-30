@@ -7,7 +7,7 @@
 
 import type { ApiErrorName, ApiResult } from '@shared/types'
 
-export interface ApiErrorData {
+interface ApiErrorData {
   name: ApiErrorName
   message: string
   details?: Record<string, unknown>

@@ -8,7 +8,6 @@
 
 import type {
   ApiResult,
-  AppInfo,
   ElectronApi,
   NoteCreateInput,
   NoteDto,
@@ -43,8 +42,6 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<ApiResult
 }
 
 const api: ElectronApi = {
-  info: () => invoke<AppInfo>('app:info'),
-
   openUserData: () => invoke<null>('shell:open-user-data'),
 
   notes: {

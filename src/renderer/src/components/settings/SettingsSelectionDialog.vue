@@ -8,7 +8,7 @@ import Button from '@renderer/components/ui/Button.vue'
 import Modal from '@renderer/components/ui/Modal.vue'
 import { useI18n } from 'vue-i18n'
 
-export interface SelectionOption {
+interface SelectionOption {
   value: string
   label: string
 }

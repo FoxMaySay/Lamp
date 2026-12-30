@@ -25,7 +25,7 @@ import {
   TriangleAlert,
 } from 'lucide-vue-next'
 
-export interface TaskMeta {
+interface TaskMeta {
   icon: Component
   className: string
 }
@@ -64,12 +64,12 @@ export const TASK_RECURRENCE_LABEL_KEYS: Record<TaskRecurrence, string> = {
   monthly: 'app.tasks.recurrence.monthly',
 }
 
-export interface DueDateLabels {
+interface DueDateLabels {
   today: string
   tomorrow: string
 }
 
-export function formatDueDateLabel(
+function formatDueDateLabel(
   dueDate: string,
   todayKey: string,
   locale: string,

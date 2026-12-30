@@ -7,7 +7,7 @@ import type { UpdateCheckResultDto, UpdateStateDto } from '@shared/types'
 import { call } from '@renderer/lib/api'
 import { ref } from 'vue'
 
-export type UpdateCheckPhase = 'idle' | 'checking' | 'up-to-date' | 'error'
+type UpdateCheckPhase = 'idle' | 'checking' | 'up-to-date' | 'error'
 
 export function useDesktopUpdate() {
   const state = ref<UpdateStateDto | null>(null)

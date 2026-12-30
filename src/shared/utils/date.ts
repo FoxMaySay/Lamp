@@ -8,18 +8,8 @@
 
 const DAY_MS = 86_400_000
 
-export function toIsoDate(value: Date | string): string {
-  return new Date(value).toISOString()
-}
-
 export function nowIso(): string {
   return new Date().toISOString()
-}
-
-export function toIsoDateOrNull(value: Date | string | null | undefined): string | null {
-  return value === null || value === undefined
-    ? null
-    : toIsoDate(value)
 }
 
 export function toLocalDateKey(value: Date): string {

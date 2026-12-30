@@ -89,7 +89,7 @@ function projectInvariantHolds(state: StoreFile): boolean {
     task.deletedAt !== null || (task.projectId !== null && ids.has(task.projectId)))
 }
 
-export function ensureProjectInvariant(state: StoreFile): string {
+function ensureProjectInvariant(state: StoreFile): string {
   let ordered = activeProjects(state)
   if (ordered.length === 0) {
     const defaultProject = createDefaultRecord(nowIso())

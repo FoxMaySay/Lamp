@@ -11,7 +11,7 @@ import type { TaskDto, TaskPriority, TaskStatus } from '../types/task'
 import { shiftDateKey, toLocalDateKey } from './date'
 import { isTaskOpen, taskDueState } from './task'
 
-export type ActivityLevel = 0 | 1 | 2 | 3 | 4
+type ActivityLevel = 0 | 1 | 2 | 3 | 4
 
 export interface ActivityCell {
   date: string
@@ -23,7 +23,7 @@ export interface ActivityCell {
 
 export type ActivityDay = ActivityCell | null
 
-export interface HeatmapMonthLabel {
+interface HeatmapMonthLabel {
   month: number
   weekIndex: number
 }
@@ -39,7 +39,7 @@ export interface ActivityHeatmap {
 
 export type TaskDueBucket = 'overdue' | 'today' | 'upcoming' | 'later' | 'none'
 
-export interface TaskStats {
+interface TaskStats {
   total: number
   open: number
   done: number

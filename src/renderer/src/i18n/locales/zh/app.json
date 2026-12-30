@@ -230,7 +230,6 @@
         "urgent": "紧急"
       },
       "due": {
-        "label": "截止日期",
         "set": "设置截止日期",
         "today": "今天",
         "tomorrow": "明天",
@@ -269,13 +268,10 @@
         "confirm": "删除"
       },
       "detail": {
-        "regionAria": "任务详情",
-        "close": "关闭详情",
         "titleLabel": "标题",
         "titlePlaceholder": "任务标题",
         "statusLabel": "状态",
         "priorityLabel": "优先级",
-        "dueLabel": "截止日期",
         "descriptionLabel": "描述",
         "descriptionPlaceholder": "补充细节，支持 Markdown…",
         "descriptionEmpty": "点击添加描述",

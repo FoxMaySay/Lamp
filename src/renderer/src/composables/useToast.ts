@@ -9,7 +9,7 @@ import { ref } from 'vue'
 
 export type ToastTone = 'success' | 'info' | 'error'
 
-export interface ToastItem {
+interface ToastItem {
   id: number
   title: string
   description?: string

@@ -9,19 +9,19 @@ import type { BrowserWindow, Rectangle } from 'electron'
 import type { LocalStore } from '../data/store'
 import { screen } from 'electron'
 
-export const PREF_WINDOW_STATE = 'window.state'
+const PREF_WINDOW_STATE = 'window.state'
 
-export const DEFAULT_WINDOW_BOUNDS = { width: 1080, height: 760 }
+const DEFAULT_WINDOW_BOUNDS = { width: 1080, height: 760 }
 export const MIN_WINDOW_WIDTH = 880
 export const MIN_WINDOW_HEIGHT = 620
 
-export interface WindowState {
+interface WindowState {
   bounds: Rectangle
   maximized: boolean
   fullscreen: boolean
 }
 
-export interface RestoreBounds {
+interface RestoreBounds {
   width: number
   height: number
   x?: number

@@ -16,7 +16,7 @@ export interface CalendarDay {
   inMonth: boolean
 }
 
-export type CalendarWeek = CalendarDay[]
+type CalendarWeek = CalendarDay[]
 
 export function toMonthKey(dateKey: string): string {
   return dateKey.slice(0, 7)

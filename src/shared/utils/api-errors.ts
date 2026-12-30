@@ -7,7 +7,7 @@
 
 import type { ApiErrorName } from '../types/api'
 
-export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
+const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
   INVALID_NOTE_INPUT: '便签数据格式无效',
   NOTE_NOT_FOUND: '便签不存在',
   INVALID_TASK_INPUT: '任务数据格式无效',

@@ -9,7 +9,7 @@ import type { Component } from 'vue'
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import { computed } from 'vue'
 
-export interface SegmentOption {
+interface SegmentOption {
   value: string
   label: string
   icon?: Component

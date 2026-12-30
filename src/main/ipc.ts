@@ -7,7 +7,6 @@
 
 import type {
   ApiResult,
-  AppInfo,
   NoteCreateInput,
   NoteUpdateInput,
   ProjectCreateInput,
@@ -86,17 +85,6 @@ function handle<T>(channel: string, run: (...args: unknown[]) => T | Promise<T>)
 }
 
 export function registerIpcHandlers(store: LocalStore): void {
-  handle<AppInfo>('app:info', () => ({
-    appName: app.getName(),
-    appVersion: app.getVersion(),
-    electron: process.versions.electron,
-    chrome: process.versions.chrome,
-    node: process.versions.node,
-    v8: process.versions.v8,
-    platform: `${process.platform} ${process.arch}`,
-    userData: app.getPath('userData'),
-  }))
-
   handle<null>('shell:open-user-data', async () => {
     const userDataPath = app.getPath('userData')
     const error = await shell.openPath(userDataPath)
