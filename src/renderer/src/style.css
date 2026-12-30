@@ -1,0 +1,16 @@
+/*
+ * Renderer base sheet: Tailwind 4 utilities plus the app font and background defaults.
+ */
+@import 'tailwindcss';
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

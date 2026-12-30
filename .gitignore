@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output (electron-vite -> out/, electron-builder -> dist/)
+out/
+dist/
+*.tsbuildinfo
+builder-debug.yml
+builder-effective-config.yaml
+
+# Environment files
+.env
+.env.*
+*.env
+!.env.example
+*.local
+.npmrc
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Local scratch (verification logs, downloaded binaries, temp user data)
+.cache/
+
+# OS junk
+Thumbs.db
+[Dd]esktop.ini
+.DS_Store
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
