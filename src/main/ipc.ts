@@ -10,13 +10,11 @@ import type {
   AppInfo,
   NoteCreateInput,
   NoteUpdateInput,
-  ProfileUpdateInput,
 } from '@shared/types'
 import type { LocalStore } from './data/store'
 import { app, ipcMain, shell } from 'electron'
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { createNote, deleteNote, listNotes, updateNote } from './services/note'
-import { getProfile, saveProfile } from './services/profile'
 import { compactStorage, getStorageOverview } from './services/storage'
 import { checkDesktopUpdates, getUpdateState, setAutoCheckUpdates } from './services/update'
 
@@ -70,9 +68,6 @@ export function registerIpcHandlers(store: LocalStore): void {
   handle('notes:update', (noteId, input) =>
     updateNote(store, String(noteId), asInput<NoteUpdateInput>(input)))
   handle('notes:delete', noteId => deleteNote(store, String(noteId)))
-
-  handle('profile:get', () => getProfile(store))
-  handle('profile:save', input => saveProfile(store, asInput<ProfileUpdateInput>(input)))
 
   handle('storage:overview', () => getStorageOverview(store))
   handle('storage:compact', () => compactStorage(store))

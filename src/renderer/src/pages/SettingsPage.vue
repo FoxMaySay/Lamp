@@ -1,16 +1,15 @@
 <script setup lang="ts">
 /**
- * Settings hub: a single category on the left-free layout, with detail panes (profile, storage
- * management) replacing the category content.
+ * Settings hub: a single grouped list on the left-free layout, with the storage detail pane
+ * replacing the list content.
  *
- * Every control has a real effect: theme and locale write the stored preferences, profile and
- * update toggles go through IPC to the local SQLite store, and the update check only verifies the
- * bundled offline version.
+ * Every control has a real effect: theme and locale write the stored preferences, the update
+ * toggles go through IPC to the local SQLite store, and the update check only verifies the bundled
+ * offline version.
  */
 
 import type { ThemePreference } from '@renderer/composables/useAppearance'
 import type { AppLocale } from '@renderer/i18n'
-import ProfileSettingsPanel from '@renderer/components/settings/ProfileSettingsPanel.vue'
 import SettingsListRow from '@renderer/components/settings/SettingsListRow.vue'
 import SettingsSectionCard from '@renderer/components/settings/SettingsSectionCard.vue'
 import SettingsSelectionDialog from '@renderer/components/settings/SettingsSelectionDialog.vue'
@@ -21,7 +20,6 @@ import Modal from '@renderer/components/ui/Modal.vue'
 import Switch from '@renderer/components/ui/Switch.vue'
 import { useAppearance } from '@renderer/composables/useAppearance'
 import { useDesktopUpdate } from '@renderer/composables/useDesktopUpdate'
-import { useSettingsProfile } from '@renderer/composables/useSettingsProfile'
 import { useToast } from '@renderer/composables/useToast'
 import { locale, setLocale } from '@renderer/i18n'
 import {
@@ -38,17 +36,16 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
-type SettingsDetail = 'profile' | 'storage'
+type SettingsDetail = 'storage'
 
 const { t } = useI18n()
 const toast = useToast()
 const route = useRoute()
 const { mode } = useAppearance()
-const { profile, load: loadProfile } = useSettingsProfile()
 const update = useDesktopUpdate()
 
 function isSettingsDetail(value: unknown): value is SettingsDetail {
-  return value === 'profile' || value === 'storage'
+  return value === 'storage'
 }
 
 const detail = ref<SettingsDetail | null>(
@@ -60,7 +57,6 @@ const showThemeDialog = ref(false)
 const showLanguageDialog = ref(false)
 
 onMounted(() => {
-  void loadProfile()
   void update.load()
 })
 
@@ -111,19 +107,6 @@ function onSelectLanguage(value: string): void {
   }
   showLanguageDialog.value = false
 }
-
-const profileNickname = computed(() =>
-  profile.value?.nickname || t('app.settings.profile.placeholders.nickname'),
-)
-
-const profileSignature = computed(() =>
-  profile.value?.signature || t('app.settings.profile.subtitle'),
-)
-
-const profileMonogram = computed(() => {
-  const source = profile.value?.nickname?.trim() || t('app.settings.profile.placeholders.nickname')
-  return Array.from(source.slice(0, 1))[0] ?? ''
-})
 
 const autoCheckModel = computed({
   get: () => update.state.value?.autoCheck ?? true,
@@ -181,35 +164,11 @@ function closeUpdateDialog(value: boolean): void {
           </IconButton>
         </div>
 
-        <ProfileSettingsPanel v-if="detail === 'profile'" />
-        <StorageManagementPanel v-else-if="detail === 'storage'" />
+        <StorageManagementPanel v-if="detail === 'storage'" />
       </template>
 
       <template v-else>
-        <SettingsSectionCard :title="t('app.settings.sidebar.accountSystem')">
-          <SettingsListRow
-            :title="t('app.settings.profile.title')"
-            :subtitle="profileSignature"
-            :value="profileNickname"
-            interactive
-            show-divider
-            @click="detail = 'profile'"
-          >
-            <template #leading>
-              <span
-                class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-accent-soft text-[12px] font-semibold text-accent-soft-foreground"
-              >
-                <img
-                  v-if="profile?.avatar"
-                  :src="profile.avatar"
-                  alt=""
-                  class="size-full object-cover"
-                >
-                <span v-else>{{ profileMonogram }}</span>
-              </span>
-            </template>
-          </SettingsListRow>
-
+        <SettingsSectionCard>
           <SettingsListRow
             :icon="Palette"
             :title="t('app.settings.rows.theme')"

@@ -10,7 +10,6 @@ import type { ApiErrorName } from '../types/api'
 export const API_ERROR_MESSAGES: Record<ApiErrorName, string> = {
   INVALID_NOTE_INPUT: '便签数据格式无效',
   NOTE_NOT_FOUND: '便签不存在',
-  INVALID_PROFILE_INPUT: '创作者资料格式无效',
   INVALID_SETTINGS_INPUT: '设置参数无效',
   STORE_WRITE_FAILED: '本地数据写入失败',
   INTERNAL_ERROR: '应用内部错误，请稍后重试',

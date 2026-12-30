@@ -30,7 +30,7 @@
       },
       "hints": {
         "inspiration": "随手记录灵感便签",
-        "settings": "外观、语言与账户设置",
+        "settings": "外观、语言与存储设置",
         "themeAuto": "跟随系统主题",
         "themeLight": "切换到浅色",
         "themeDark": "切换到深色",
@@ -41,9 +41,6 @@
     },
     "settings": {
       "detailBack": "返回设置列表",
-      "sidebar": {
-        "accountSystem": "账户与系统"
-      },
       "appearance": {
         "description": "深色模式在夜间记录时对比更低；跟随系统会随操作系统设置自动切换。"
       },
@@ -68,47 +65,6 @@
           "title": "立即检查更新",
           "subtitle": "核对当前版本与离线构建信息"
         }
-      },
-      "profile": {
-        "title": "创作者资料",
-        "subtitle": "本地资料，仅保存在此设备",
-        "placeholders": {
-          "nickname": "未命名创作者",
-          "signature": "还没有创作签名"
-        },
-        "avatar": {
-          "change": "更换头像",
-          "hint": "头像裁剪后仅保存在本机数据库，不上传",
-          "invalid": "请选择 5 MB 以内的 PNG、JPEG 或 WebP 图片"
-        },
-        "fields": {
-          "nickname": "笔名",
-          "nicknamePlaceholder": "怎么称呼你",
-          "genre": "常用题材",
-          "signature": "创作签名",
-          "signaturePlaceholder": "一句写给自己看的创作宣言",
-          "updatedAt": "最近更新"
-        },
-        "genres": {
-          "short_drama": "短剧",
-          "suspense": "悬疑",
-          "romance": "甜宠",
-          "costume": "古装",
-          "scifi": "科幻",
-          "comedy": "喜剧",
-          "literary": "文艺",
-          "other": "其他"
-        },
-        "actions": {
-          "edit": "编辑资料",
-          "save": "保存资料"
-        },
-        "validation": {
-          "nicknameRequired": "笔名不能为空",
-          "signatureTooLong": "创作签名超出长度上限"
-        },
-        "saved": "资料已保存",
-        "saveFailed": "保存资料失败"
       },
       "update": {
         "checking": {

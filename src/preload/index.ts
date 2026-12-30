@@ -13,8 +13,6 @@ import type {
   NoteCreateInput,
   NoteDto,
   NoteUpdateInput,
-  ProfileDto,
-  ProfileUpdateInput,
   StorageOverviewDto,
   UpdateCheckResultDto,
   UpdateStateDto,
@@ -48,11 +46,6 @@ const api: ElectronApi = {
     create: (input: NoteCreateInput) => invoke<NoteDto>('notes:create', input),
     update: (noteId: string, input: NoteUpdateInput) => invoke<NoteDto>('notes:update', noteId, input),
     remove: (noteId: string) => invoke<null>('notes:delete', noteId),
-  },
-
-  profile: {
-    get: () => invoke<ProfileDto>('profile:get'),
-    save: (input: ProfileUpdateInput) => invoke<ProfileDto>('profile:save', input),
   },
 
   storage: {

@@ -1,20 +1,11 @@
 /**
- * Settings migration category: app preferences, local creator profile and inspiration notes.
+ * Settings migration category: app preferences and inspiration notes.
  */
 
 export const TABLES_SQL = `
 CREATE TABLE IF NOT EXISTS app_preferences (
   key TEXT PRIMARY KEY NOT NULL,
   value TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS app_profile (
-  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
-  nickname TEXT NOT NULL DEFAULT '',
-  signature TEXT NOT NULL DEFAULT '',
-  genre TEXT NOT NULL DEFAULT 'short_drama',
-  avatar TEXT NOT NULL DEFAULT '',
-  updated_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS notes (

@@ -1,12 +1,12 @@
 ## Project
 
-Lamp is a local, single-user Electron inspiration board. There is no login, account, backend, telemetry, or network request: inspiration notes, the creator profile and preferences are all read and written locally through the main process. Main and renderer share types and pure functions through `src/shared`; persistence is a local SQLite database at `app.getPath('userData')/lamp.db` via `node:sqlite` (schema documented in `docs/DATABASE.md`). Use the current workspace and keep changes scoped to the request.
+Lamp is a local, single-user Electron inspiration board. There is no login, account, backend, telemetry, or network request: inspiration notes and preferences are all read and written locally through the main process. Main and renderer share types and pure functions through `src/shared`; persistence is a local SQLite database at `app.getPath('userData')/lamp.db` via `node:sqlite` (schema documented in `docs/DATABASE.md`). Use the current workspace and keep changes scoped to the request.
 
 ## Pages
 
 - `/inspiration`: the inspiration board — a masonry wall of Markdown-aware sticky notes with 2/3/4 columns, inline editing, drag-to-resize heights, pinning and deletion.
 - Page headers: never render an eyebrow/kicker line above the page title (including on new pages); prefix the title with a short thick accent (`bg-accent`) vertical bar.
-- `/settings`: creator profile, appearance, interface language, storage management, user data folder and the offline version check.
+- `/settings`: appearance, interface language, storage management, user data folder and the offline version check.
 
 ## Stack and boundaries
 

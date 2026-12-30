@@ -1,6 +1,6 @@
 /**
- * Local SQLite store: preferences, the creator profile and inspiration notes live in one database
- * under `userData`, loaded once per run.
+ * Local SQLite store: preferences and inspiration notes live in one database under `userData`,
+ * loaded once per run.
  *
  * Each mutation runs in memory and is then persisted as one immediate transaction, so a failed
  * write restores the previous snapshot and the IPC caller learns about it. The database uses
@@ -8,7 +8,6 @@
  * An unreadable database is moved aside as `*.corrupt-<timestamp>` and the app starts empty.
  */
 
-import type { ProfileGenre } from '@shared/types'
 import { existsSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -25,17 +24,8 @@ export interface NoteRecord {
   updatedAt: string
 }
 
-export interface ProfileRecord {
-  nickname: string
-  signature: string
-  genre: ProfileGenre
-  avatar: string
-  updatedAt: string | null
-}
-
 export interface StoreFile {
   version: 1
-  profile: ProfileRecord | null
   preferences: Record<string, string>
   notes: NoteRecord[]
 }
@@ -54,17 +44,6 @@ function describe(cause: unknown): string {
 
 function text(row: Record<string, unknown>, column: string): string {
   const value = row[column]
-  if (typeof value !== 'string') {
-    throw new TypeError(`SQLite 字段 ${column} 类型异常`)
-  }
-  return value
-}
-
-function nullableText(row: Record<string, unknown>, column: string): string | null {
-  const value = row[column]
-  if (value === null) {
-    return null
-  }
   if (typeof value !== 'string') {
     throw new TypeError(`SQLite 字段 ${column} 类型异常`)
   }
@@ -266,21 +245,6 @@ export class LocalStore {
 }
 
 function readGraph(db: DatabaseSync): StoreFile {
-  const profileRow = db.prepare(`
-    SELECT nickname, signature, genre, avatar, updated_at
-    FROM app_profile
-    WHERE id = 1
-  `).get()
-  const profile: ProfileRecord | null = profileRow
-    ? {
-        nickname: text(profileRow, 'nickname'),
-        signature: text(profileRow, 'signature'),
-        genre: text(profileRow, 'genre') as ProfileGenre,
-        avatar: text(profileRow, 'avatar'),
-        updatedAt: nullableText(profileRow, 'updated_at'),
-      }
-    : null
-
   const preferences: Record<string, string> = {}
   const preferenceRows = db.prepare('SELECT key, value FROM app_preferences').all()
   for (const row of preferenceRows) {
@@ -302,7 +266,6 @@ function readGraph(db: DatabaseSync): StoreFile {
 
   return {
     version: 1,
-    profile,
     preferences,
     notes,
   }
@@ -313,15 +276,10 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
   try {
     db.exec(`
       DELETE FROM notes;
-      DELETE FROM app_profile;
       DELETE FROM app_preferences;
     `)
 
     const insertPreference = db.prepare('INSERT INTO app_preferences (key, value) VALUES (?, ?)')
-    const insertProfile = db.prepare(`
-      INSERT INTO app_profile (id, nickname, signature, genre, avatar, updated_at)
-      VALUES (1, ?, ?, ?, ?, ?)
-    `)
     const insertNote = db.prepare(`
       INSERT INTO notes (id, content, height, pinned, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -329,15 +287,6 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
 
     for (const [key, value] of Object.entries(state.preferences)) {
       insertPreference.run(key, value)
-    }
-    if (state.profile) {
-      insertProfile.run(
-        state.profile.nickname,
-        state.profile.signature,
-        state.profile.genre,
-        state.profile.avatar,
-        state.profile.updatedAt,
-      )
     }
     for (const note of state.notes) {
       insertNote.run(

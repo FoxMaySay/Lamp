@@ -1,14 +1,14 @@
 /**
  * SQLite migration aggregator: the schema is split by domain category instead of numbered versions.
  *
- * Categories are reconciled idempotently on open so pre-release databases keep working. Version 11
- * drops the tables of the removed script, AI and skill modules; the cleanup runs once, before the
- * version is written back, because those tables no longer exist in the schema.
+ * Categories are reconciled idempotently on open so pre-release databases keep working. Version 12
+ * also drops the app_profile table of the removed creator profile; the cleanup runs once, before
+ * the version is written back, because those tables no longer exist in the schema.
  */
 
 import * as settings from './settings'
 
-export const SCHEMA_VERSION = 11
+export const SCHEMA_VERSION = 12
 
 const CATEGORIES = [
   settings,
@@ -43,6 +43,7 @@ const DROPPED_TABLES = [
   'script_outlines',
   'scripts',
   'skills',
+  'app_profile',
 ]
 
 export const DROP_LEGACY_TABLES_SQL = DROPPED_TABLES

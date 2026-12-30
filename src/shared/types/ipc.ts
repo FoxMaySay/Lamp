@@ -9,8 +9,6 @@ import type { ApiResult } from './api'
 import type { AppInfo } from './app'
 import type { NoteCreateInput, NoteDto, NoteUpdateInput } from './note'
 import type {
-  ProfileDto,
-  ProfileUpdateInput,
   StorageOverviewDto,
   UpdateCheckResultDto,
   UpdateStateDto,
@@ -21,11 +19,6 @@ export interface NotesApi {
   create: (input: NoteCreateInput) => Promise<ApiResult<NoteDto>>
   update: (noteId: string, input: NoteUpdateInput) => Promise<ApiResult<NoteDto>>
   remove: (noteId: string) => Promise<ApiResult<null>>
-}
-
-export interface ProfileApi {
-  get: () => Promise<ApiResult<ProfileDto>>
-  save: (input: ProfileUpdateInput) => Promise<ApiResult<ProfileDto>>
 }
 
 export interface StorageApi {
@@ -43,7 +36,6 @@ export interface ElectronApi {
   info: () => Promise<ApiResult<AppInfo>>
   openUserData: () => Promise<ApiResult<null>>
   notes: NotesApi
-  profile: ProfileApi
   storage: StorageApi
   updates: UpdatesApi
 }
