@@ -8,7 +8,7 @@
  * user is typing, and Escape unwinds the composer before the detail panel.
  */
 
-import type { TaskDto, TaskFilter, TaskStatus, TaskUpdateInput } from '@shared/types'
+import type { ProjectDto, TaskDto, TaskFilter, TaskStatus, TaskUpdateInput } from '@shared/types'
 import PageHeader from '@renderer/components/layout/PageHeader.vue'
 import TaskDetailPanel from '@renderer/components/tasks/TaskDetailPanel.vue'
 import TaskRow from '@renderer/components/tasks/TaskRow.vue'
@@ -20,6 +20,7 @@ import IconButton from '@renderer/components/ui/IconButton.vue'
 import Input from '@renderer/components/ui/Input.vue'
 import Kbd from '@renderer/components/ui/Kbd.vue'
 import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
+import { useProjects } from '@renderer/composables/useProjects'
 import { useTasks } from '@renderer/composables/useTasks'
 import { useToast } from '@renderer/composables/useToast'
 import { ApiError } from '@renderer/lib/api'
@@ -31,10 +32,34 @@ import { useIntervalFn, useStorage } from '@vueuse/core'
 import { ChevronRight, ListTodo, Plus } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const { tasks, loading, error, load, create, update, remove } = useTasks()
+const {
+  projects,
+  loading: projectsLoading,
+  revision: projectsRevision,
+  load: loadProjects,
+} = useProjects()
+
+const currentProjectId = computed<string | null>(() => {
+  const projectId = route.params.projectId
+  return typeof projectId === 'string'
+    ? projectId
+    : null
+})
+const currentProject = computed<ProjectDto | null>(() =>
+  projects.value.find(project => project.id === currentProjectId.value) ?? null)
+const pageTitle = computed(() => {
+  const project = currentProject.value
+  return project
+    ? project.name || t('app.projects.defaultName')
+    : t('app.pages.tasks')
+})
 
 const todayKey = ref(toLocalDateKey(new Date()))
 useIntervalFn(() => {
@@ -121,7 +146,10 @@ function matchesQuickFilter(task: TaskDto): boolean {
   return true
 }
 
-const visibleTasks = computed(() => tasks.value.filter(task =>
+const projectTasks = computed(() => tasks.value.filter(task =>
+  task.projectId === currentProjectId.value))
+
+const visibleTasks = computed(() => projectTasks.value.filter(task =>
   matchesTaskFilter(task, filter.value) && matchesQuickFilter(task)))
 
 const groups = computed(() => TASK_STATUSES
@@ -146,12 +174,32 @@ const deleteError = ref<{ cause: unknown } | null>(null)
 const deleting = ref(false)
 
 onMounted(() => {
-  void load()
+  void loadProjects().then(() => load())
   window.addEventListener('keydown', onKeydown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
+})
+
+watch([projects, currentProjectId], ([items, projectId]) => {
+  if (items.length === 0) {
+    return
+  }
+  if (!projectId || !items.some(project => project.id === projectId)) {
+    void router.replace({
+      name: 'tasks',
+      params: { projectId: items[0].id },
+    })
+  }
+}, { immediate: true })
+
+watch(currentProjectId, () => {
+  selectedId.value = null
+})
+
+watch(projectsRevision, () => {
+  void load()
 })
 
 function failureMessage(cause: unknown): string {
@@ -211,13 +259,17 @@ function closeComposer(): void {
 }
 
 async function addTask(): Promise<void> {
+  const projectId = currentProjectId.value
+  if (projectId === null) {
+    return
+  }
   const title = composerDraft.value.trim()
   if (title === '' || creating.value) {
     return
   }
   creating.value = true
   try {
-    const created = await create({ title })
+    const created = await create({ projectId, title })
     composerDraft.value = ''
     if (!matchesTaskFilter(created, filter.value)) {
       filterStorage.value = 'all'
@@ -309,7 +361,7 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <div class="h-full min-h-0 overflow-hidden">
     <div class="relative mx-auto flex h-full w-full max-w-[1100px] flex-col gap-4 px-8 py-6">
-      <PageHeader :title="t('app.pages.tasks')" />
+      <PageHeader :title="pageTitle" />
 
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <SegmentedControl
@@ -370,7 +422,7 @@ function onKeydown(event: KeyboardEvent): void {
       </form>
 
       <div class="min-h-0 flex-1 overflow-y-auto pr-1">
-        <div v-if="loading && tasks.length === 0" class="text-[14px] text-muted">
+        <div v-if="(loading || projectsLoading) && projectTasks.length === 0" class="text-[14px] text-muted">
           {{ t('app.common.loading') }}
         </div>
 
@@ -386,7 +438,7 @@ function onKeydown(event: KeyboardEvent): void {
         </Alert>
 
         <EmptyState
-          v-else-if="tasks.length === 0"
+          v-else-if="projectTasks.length === 0"
           :title="t('app.tasks.emptyTitle')"
           :description="t('app.tasks.emptyDescription')"
         >

@@ -1,6 +1,6 @@
 /**
- * Local SQLite store: preferences, inspiration notes and personal tasks live in one database under
- * `userData`, loaded once per run.
+ * Local SQLite store: preferences, inspiration notes, task projects and personal tasks live in one
+ * database under `userData`, loaded once per run.
  *
  * Each mutation runs in memory and is then persisted as one immediate transaction, so a failed
  * write restores the previous snapshot and the IPC caller learns about it. The database uses
@@ -35,6 +35,7 @@ export interface NoteRecord {
 
 export interface TaskRecord {
   id: string
+  projectId: string | null
   title: string
   description: string
   status: TaskStatus
@@ -47,10 +48,20 @@ export interface TaskRecord {
   deletedAt: string | null
 }
 
+export interface ProjectRecord {
+  id: string
+  name: string
+  position: number
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+}
+
 export interface StoreFile {
   version: 1
   preferences: Record<string, string>
   notes: NoteRecord[]
+  projects: ProjectRecord[]
   tasks: TaskRecord[]
 }
 
@@ -300,8 +311,21 @@ function readGraph(db: DatabaseSync): StoreFile {
     updatedAt: text(row, 'updated_at'),
   }))
 
+  const projects: ProjectRecord[] = db.prepare(`
+    SELECT id, name, position, created_at, updated_at, deleted_at
+    FROM projects
+    ORDER BY position ASC, created_at ASC, id ASC
+  `).all().map(row => ({
+    id: text(row, 'id'),
+    name: text(row, 'name'),
+    position: integer(row, 'position'),
+    createdAt: text(row, 'created_at'),
+    updatedAt: text(row, 'updated_at'),
+    deletedAt: textOrNull(row, 'deleted_at'),
+  }))
+
   const tasks: TaskRecord[] = db.prepare(`
-    SELECT id, title, description, status, priority, starred, due_date, completed_at, created_at, updated_at, deleted_at
+    SELECT id, project_id, title, description, status, priority, starred, due_date, completed_at, created_at, updated_at, deleted_at
     FROM tasks
     ORDER BY created_at ASC, id ASC
   `).all().map((row) => {
@@ -315,6 +339,7 @@ function readGraph(db: DatabaseSync): StoreFile {
     }
     return {
       id: text(row, 'id'),
+      projectId: textOrNull(row, 'project_id'),
       title: text(row, 'title'),
       description: text(row, 'description'),
       status,
@@ -332,6 +357,7 @@ function readGraph(db: DatabaseSync): StoreFile {
     version: 1,
     preferences,
     notes,
+    projects,
     tasks,
   }
 }
@@ -342,6 +368,7 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
     db.exec(`
       DELETE FROM notes;
       DELETE FROM tasks;
+      DELETE FROM projects;
       DELETE FROM app_preferences;
     `)
 
@@ -350,9 +377,13 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
       INSERT INTO notes (id, content, height, pinned, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?)
     `)
+    const insertProject = db.prepare(`
+      INSERT INTO projects (id, name, position, created_at, updated_at, deleted_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `)
     const insertTask = db.prepare(`
-      INSERT INTO tasks (id, title, description, status, priority, starred, due_date, completed_at, created_at, updated_at, deleted_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO tasks (id, project_id, title, description, status, priority, starred, due_date, completed_at, created_at, updated_at, deleted_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
 
     for (const [key, value] of Object.entries(state.preferences)) {
@@ -368,9 +399,20 @@ function writeGraph(db: DatabaseSync, state: StoreFile): void {
         note.updatedAt,
       )
     }
+    for (const project of state.projects) {
+      insertProject.run(
+        project.id,
+        project.name,
+        project.position,
+        project.createdAt,
+        project.updatedAt,
+        project.deletedAt,
+      )
+    }
     for (const task of state.tasks) {
       insertTask.run(
         task.id,
+        task.projectId,
         task.title,
         task.description,
         task.status,

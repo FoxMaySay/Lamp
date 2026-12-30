@@ -10,11 +10,13 @@ import type {
   AppInfo,
   NoteCreateInput,
   NoteUpdateInput,
+  ProjectCreateInput,
 } from '@shared/types'
 import type { LocalStore } from './data/store'
 import { app, ipcMain, shell } from 'electron'
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { createNote, deleteNote, listNotes, updateNote } from './services/note'
+import { createProject, deleteProject, listProjects, pinProject, renameProject } from './services/project'
 import { compactStorage, getStorageOverview } from './services/storage'
 import {
   createTask,
@@ -44,6 +46,27 @@ function taskInput(value: unknown): Record<string, unknown> {
 function taskIdInput(value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new DomainError('INVALID_TASK_INPUT', { resource: 'task', field: 'id' })
+  }
+  return value
+}
+
+function projectInput(value: unknown): ProjectCreateInput {
+  if (!value || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) {
+    throw new DomainError('INVALID_PROJECT_INPUT', { resource: 'project', field: 'body' })
+  }
+  return value as ProjectCreateInput
+}
+
+function projectIdInput(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new DomainError('INVALID_PROJECT_INPUT', { resource: 'project', field: 'id' })
+  }
+  return value
+}
+
+function projectNameInput(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new DomainError('INVALID_PROJECT_INPUT', { resource: 'project', field: 'name' })
   }
   return value
 }
@@ -100,6 +123,13 @@ export function registerIpcHandlers(store: LocalStore): void {
   handle('tasks:delete', taskId => deleteTask(store, taskIdInput(taskId)))
   handle('tasks:restore', taskId => restoreTask(store, taskIdInput(taskId)))
   handle('tasks:purge', taskId => purgeTask(store, taskIdInput(taskId)))
+
+  handle('projects:list', () => listProjects(store))
+  handle('projects:create', input => createProject(store, projectInput(input)))
+  handle('projects:rename', (projectId, name) =>
+    renameProject(store, projectIdInput(projectId), projectNameInput(name)))
+  handle('projects:pin', projectId => pinProject(store, projectIdInput(projectId)))
+  handle('projects:delete', projectId => deleteProject(store, projectIdInput(projectId)))
 
   handle('storage:overview', () => getStorageOverview(store))
   handle('storage:compact', () => compactStorage(store))

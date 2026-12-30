@@ -11,6 +11,30 @@
       "inspiration": "灵感",
       "settings": "设置"
     },
+    "projects": {
+      "defaultName": "默认项目",
+      "add": "添加项目",
+      "namePlaceholder": "项目名称",
+      "create": "创建项目",
+      "rename": "重命名",
+      "pin": "置顶",
+      "delete": "删除项目",
+      "deleted": "项目已删除，其任务已移至已删除任务",
+      "operationFailed": "项目操作失败",
+      "loadError": "读取项目失败",
+      "retry": "重试",
+      "errors": {
+        "INVALID_PROJECT_INPUT": "项目名称无效。",
+        "PROJECT_NOT_FOUND": "该项目已不存在。",
+        "STORE_WRITE_FAILED": "无法将项目更改保存到本地。",
+        "INTERNAL_ERROR": "发生错误，请重试。"
+      },
+      "confirmDelete": {
+        "title": "删除项目？",
+        "message": "删除“{name}”后，其任务将移至“已删除任务”。",
+        "confirm": "删除项目"
+      }
+    },
     "topBar": {
       "themeAuto": "跟随系统",
       "themeLight": "浅色",

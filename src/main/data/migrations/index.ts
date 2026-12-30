@@ -4,13 +4,15 @@
  * Categories are reconciled idempotently on open so pre-release databases keep working. Version 15
  * migrates the removed backlog status to todo before task rows are read. The upgrade also drops the
  * pre-release flat `todos` table and the removed creator profile table; cleanup runs once, before the
- * version is written back, because those tables no longer exist in the schema.
+ * version is written back, because those tables no longer exist in the schema. Version 16 adds
+ * task projects and the optional task-to-project relation. Version 17 adds project soft deletion so
+ * restoring an archived task can restore the project that contained it.
  */
 
 import * as settings from './settings'
 import * as tasks from './tasks'
 
-export const SCHEMA_VERSION = 15
+export const SCHEMA_VERSION = 17
 
 const CATEGORIES = [
   settings,

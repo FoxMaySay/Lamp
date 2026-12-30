@@ -2,7 +2,7 @@
 /**
  * Deleted-task bin: lists soft-deleted tasks so they can be restored or removed for good.
  *
- * Restoring returns the task to the active list on the next tasks-page load; purging deletes the row.
+ * Restoring returns the task and its project to the sidebar; purging permanently deletes the task row.
  */
 
 import type { TaskDto } from '@shared/types'
@@ -10,6 +10,7 @@ import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
 import ConfirmDialog from '@renderer/components/ui/ConfirmDialog.vue'
 import EmptyState from '@renderer/components/ui/EmptyState.vue'
+import { useProjects } from '@renderer/composables/useProjects'
 import { useTasks } from '@renderer/composables/useTasks'
 import { useToast } from '@renderer/composables/useToast'
 import { RotateCcw, Trash2 } from 'lucide-vue-next'
@@ -20,6 +21,7 @@ import SettingsSectionCard from './SettingsSectionCard.vue'
 const { t, locale } = useI18n()
 const toast = useToast()
 const { deletedTasks, deletedLoading, deletedError, loadDeleted, restore, purge } = useTasks()
+const { load: loadProjects } = useProjects()
 
 const busyId = ref<string | null>(null)
 const purgeTarget = ref<TaskDto | null>(null)
@@ -55,6 +57,7 @@ async function restoreTask(task: TaskDto): Promise<void> {
   busyId.value = task.id
   try {
     await restore(task.id)
+    await loadProjects()
     toast.show({
       tone: 'success',
       title: t('app.settings.deletedTasks.restored'),

@@ -10,7 +10,7 @@ defineProps<{
 </script>
 
 <template>
-  <header class="flex shrink-0 flex-wrap items-center gap-3">
+  <header class="flex min-h-9 shrink-0 flex-wrap items-center gap-3">
     <div class="mr-auto flex min-w-0 items-center gap-3">
       <slot name="leading" />
       <h1

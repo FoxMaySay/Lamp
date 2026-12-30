@@ -38,6 +38,7 @@
   --accent-hover: #f2c61f;
   --accent-line: #ffe08a;
   --accent-soft: #fff2c8;
+  --accent-faint: #fff9e6;
   --accent-soft-foreground: #5c4300;
   --accent-ink: #1a1800;
   --success: oklch(0.7329 0.1935 150.81);
@@ -84,6 +85,7 @@
   --accent-hover: #ffe082;
   --accent-line: #5c4a12;
   --accent-soft: #332a08;
+  --accent-faint: #25200f;
   --accent-soft-foreground: #ffe082;
   --success-soft: color-mix(in oklab, var(--success) 12%, transparent);
   --success-soft-foreground: color-mix(in oklab, var(--success) 80%, var(--ink) 30%);
@@ -126,6 +128,7 @@
   --accent-hover: #226e39;
   --accent-line: #93cfa5;
   --accent-soft: #d3eeda;
+  --accent-faint: #e7f6e9;
   --accent-soft-foreground: #1b5e32;
   --accent-ink: #ffffff;
   --success: oklch(0.7329 0.1935 150.81);
@@ -172,6 +175,7 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-line: var(--accent-line);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-faint: var(--accent-faint);
   --color-accent-soft-foreground: var(--accent-soft-foreground);
   --color-accent-ink: var(--accent-ink);
   --color-success: var(--success);

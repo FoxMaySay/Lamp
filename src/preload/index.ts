@@ -13,6 +13,9 @@ import type {
   NoteCreateInput,
   NoteDto,
   NoteUpdateInput,
+  ProjectCreateInput,
+  ProjectDeleteResultDto,
+  ProjectDto,
   StorageOverviewDto,
   TaskCreateInput,
   TaskDto,
@@ -59,6 +62,14 @@ const api: ElectronApi = {
     remove: (taskId: string) => invoke<null>('tasks:delete', taskId),
     restore: (taskId: string) => invoke<TaskDto>('tasks:restore', taskId),
     purge: (taskId: string) => invoke<null>('tasks:purge', taskId),
+  },
+
+  projects: {
+    list: () => invoke<ProjectDto[]>('projects:list'),
+    create: (input: ProjectCreateInput) => invoke<ProjectDto>('projects:create', input),
+    rename: (projectId: string, name: string) => invoke<ProjectDto>('projects:rename', projectId, name),
+    pin: (projectId: string) => invoke<ProjectDto[]>('projects:pin', projectId),
+    remove: (projectId: string) => invoke<ProjectDeleteResultDto>('projects:delete', projectId),
   },
 
   storage: {

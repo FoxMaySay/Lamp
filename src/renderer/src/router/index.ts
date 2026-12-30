@@ -27,7 +27,7 @@ export const router = createRouter({
       meta: { titleKey: 'app.pages.inspiration' },
     },
     {
-      path: '/tasks',
+      path: '/tasks/:projectId?',
       name: 'tasks',
       component: TasksPage,
       meta: { titleKey: 'app.pages.tasks' },

@@ -56,6 +56,15 @@ const detail = ref<SettingsDetail | null>(
     ? route.query.section
     : null,
 )
+const pageTitle = computed(() => {
+  if (detail.value === 'storage') {
+    return t('app.settings.rows.storage.title')
+  }
+  if (detail.value === 'deleted') {
+    return t('app.settings.rows.deletedTasks.title')
+  }
+  return t('app.pages.settings')
+})
 const showThemeDialog = ref(false)
 const showLanguageDialog = ref(false)
 
@@ -155,7 +164,7 @@ function closeUpdateDialog(value: boolean): void {
 <template>
   <div class="h-full min-h-0 overflow-hidden">
     <div class="mx-auto flex h-full min-h-0 w-full max-w-[720px] flex-col gap-6 px-6 py-6">
-      <PageHeader :title="t('app.pages.settings')">
+      <PageHeader :title="pageTitle">
         <template #leading>
           <IconButton
             v-if="detail"

@@ -1,11 +1,21 @@
 /**
- * Tasks migration category: personal tasks with status, priority, starring, a local due date and a
- * soft-delete timestamp used by the deleted-task bin.
+ * Tasks migration category: task projects and personal tasks with status, priority, starring, a
+ * local due date and soft-delete timestamps used by the deleted-task bin.
  */
 
 export const TABLES_SQL = `
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY NOT NULL,
+  project_id TEXT,
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'todo'
@@ -29,6 +39,8 @@ WHERE status = 'backlog';
 `
 
 export const RECONCILED_COLUMNS: ReadonlyArray<readonly [table: string, column: string, definition: string]> = [
+  ['projects', 'deleted_at', 'TEXT'],
+  ['tasks', 'project_id', 'TEXT'],
   ['tasks', 'starred', 'INTEGER NOT NULL DEFAULT 0 CHECK (starred IN (0, 1))'],
   ['tasks', 'deleted_at', 'TEXT'],
 ]

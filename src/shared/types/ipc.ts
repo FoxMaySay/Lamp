@@ -8,6 +8,7 @@
 import type { ApiResult } from './api'
 import type { AppInfo } from './app'
 import type { NoteCreateInput, NoteDto, NoteUpdateInput } from './note'
+import type { ProjectCreateInput, ProjectDeleteResultDto, ProjectDto } from './project'
 import type {
   StorageOverviewDto,
   UpdateCheckResultDto,
@@ -32,6 +33,14 @@ export interface TasksApi {
   purge: (taskId: string) => Promise<ApiResult<null>>
 }
 
+export interface ProjectsApi {
+  list: () => Promise<ApiResult<ProjectDto[]>>
+  create: (input: ProjectCreateInput) => Promise<ApiResult<ProjectDto>>
+  rename: (projectId: string, name: string) => Promise<ApiResult<ProjectDto>>
+  pin: (projectId: string) => Promise<ApiResult<ProjectDto[]>>
+  remove: (projectId: string) => Promise<ApiResult<ProjectDeleteResultDto>>
+}
+
 export interface StorageApi {
   overview: () => Promise<ApiResult<StorageOverviewDto>>
   compact: () => Promise<ApiResult<StorageOverviewDto>>
@@ -48,6 +57,7 @@ export interface ElectronApi {
   openUserData: () => Promise<ApiResult<null>>
   notes: NotesApi
   tasks: TasksApi
+  projects: ProjectsApi
   storage: StorageApi
   updates: UpdatesApi
 }

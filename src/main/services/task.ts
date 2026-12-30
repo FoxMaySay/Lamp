@@ -4,9 +4,10 @@
  * The title is normalized to one nonempty line. The description preserves Markdown indentation
  * and line breaks. Length limits count code points. The service owns the completion timestamp.
  * Deleting only stamps `deletedAt`, so the row survives in the deleted-task bin until it is purged.
+ * Restoring a task also reopens its soft-deleted project so the task always returns to a container.
  */
 
-import type { TaskDto, TaskPriority, TaskStatus, TaskUpdateInput } from '@shared/types'
+import type { TaskCreateInput, TaskDto, TaskPriority, TaskStatus, TaskUpdateInput } from '@shared/types'
 import type { LocalStore, TaskRecord } from '../data/store'
 import {
   isTaskPriority,
@@ -18,10 +19,11 @@ import { nowIso } from '@shared/utils/date'
 import { sortTasks } from '@shared/utils/task'
 import { uuid7 } from '@shared/utils/uuid7'
 import { DomainError } from './errors'
+import { restoreTaskProject } from './project'
 
 const CONTROL_PATTERN = /[\p{Cc}\p{Cs}]/gu
 const DATE_KEY_PATTERN = /^(?!0000)\d{4}-\d{2}-\d{2}$/u
-type TaskInput = Partial<Record<keyof TaskUpdateInput, unknown>>
+type TaskInput = Partial<Record<keyof TaskCreateInput | keyof TaskUpdateInput, unknown>>
 
 function invalid(field: string): DomainError {
   return new DomainError('INVALID_TASK_INPUT', { resource: 'task', field })
@@ -103,6 +105,7 @@ function parseDueDate(raw: unknown): string | null {
 function toDto(record: TaskRecord): TaskDto {
   return {
     id: record.id,
+    projectId: record.projectId,
     title: record.title,
     description: record.description,
     status: record.status,
@@ -132,6 +135,10 @@ export async function listDeletedTasks(store: LocalStore): Promise<TaskDto[]> {
 }
 
 export async function createTask(store: LocalStore, input: TaskInput): Promise<TaskDto> {
+  if (typeof input.projectId !== 'string' || input.projectId.trim() === '') {
+    throw invalid('projectId')
+  }
+  const projectId = input.projectId
   const title = assertTitle(input.title)
   const description = input.description === undefined
     ? ''
@@ -147,9 +154,13 @@ export async function createTask(store: LocalStore, input: TaskInput): Promise<T
     : parseDueDate(input.dueDate)
 
   return store.update((state) => {
+    if (!state.projects.some(project => project.id === projectId)) {
+      throw invalid('projectId')
+    }
     const now = nowIso()
     const record: TaskRecord = {
       id: uuid7(),
+      projectId,
       title,
       description,
       status,
@@ -243,6 +254,7 @@ export async function restoreTask(store: LocalStore, taskId: string): Promise<Ta
     if (!task) {
       throw new DomainError('TASK_NOT_FOUND', { taskId })
     }
+    task.projectId = restoreTaskProject(state, task.projectId)
     task.deletedAt = null
     task.updatedAt = nowIso()
     return toDto(task)

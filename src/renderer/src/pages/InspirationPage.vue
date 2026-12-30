@@ -193,7 +193,7 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <div class="flex h-full flex-col overflow-hidden">
-    <div class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-5 px-8 py-7">
+    <div class="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-5 px-8 py-6">
       <PageHeader :title="t('app.pages.inspiration')">
         <SegmentedControl
           v-model="columns"

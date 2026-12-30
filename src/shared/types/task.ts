@@ -41,6 +41,7 @@ export const TASK_UPCOMING_DAYS = 7
 
 export interface TaskDto {
   id: string
+  projectId: string | null
   title: string
   description: string
   status: TaskStatus
@@ -54,6 +55,7 @@ export interface TaskDto {
 }
 
 export interface TaskCreateInput {
+  projectId: string
   title: string
   description?: string
   status?: TaskStatus

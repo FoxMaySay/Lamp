@@ -11,6 +11,30 @@
       "inspiration": "Inspiration",
       "settings": "Settings"
     },
+    "projects": {
+      "defaultName": "Default project",
+      "add": "Add project",
+      "namePlaceholder": "Project name",
+      "create": "Create project",
+      "rename": "Rename",
+      "pin": "Move to top",
+      "delete": "Delete project",
+      "deleted": "Project deleted; its tasks moved to deleted tasks",
+      "operationFailed": "Project operation failed",
+      "loadError": "Couldn't load projects",
+      "retry": "Retry",
+      "errors": {
+        "INVALID_PROJECT_INPUT": "The project name is invalid.",
+        "PROJECT_NOT_FOUND": "The project no longer exists.",
+        "STORE_WRITE_FAILED": "Couldn't save project changes locally.",
+        "INTERNAL_ERROR": "Something went wrong. Please try again."
+      },
+      "confirmDelete": {
+        "title": "Delete project?",
+        "message": "Deleting \"{name}\" moves its tasks to Deleted tasks.",
+        "confirm": "Delete project"
+      }
+    },
     "topBar": {
       "themeAuto": "Follow system",
       "themeLight": "Light",
