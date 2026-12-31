@@ -81,6 +81,17 @@
         "nameZh": "Chinese",
         "nameEn": "English"
       },
+      "reminders": {
+        "title": "Reminders",
+        "unfinished": "Unfinished tasks due today",
+        "time": "Daily reminder time",
+        "hour": "Hour",
+        "minute": "Minute",
+        "description": "Keep Lamp running and allow system notifications to see your unfinished tasks at the reminder time.",
+        "save": "Save",
+        "loadFailed": "Couldn't load reminder settings",
+        "saveFailed": "Couldn't save reminder settings"
+      },
       "rows": {
         "theme": "Theme",
         "language": "Language",
@@ -200,8 +211,6 @@
       },
       "newTask": "New task",
       "composerPlaceholder": "What needs doing next?",
-      "composerKey": "Enter",
-      "composerHint": "to create",
       "composerSubmit": "Create",
       "composerCancel": "Cancel",
       "statusAria": "Change status",
@@ -230,6 +239,7 @@
         "urgent": "Urgent"
       },
       "due": {
+        "label": "Due date",
         "set": "Set due date",
         "today": "Today",
         "tomorrow": "Tomorrow",
@@ -298,8 +308,6 @@
       "dayPanelAria": "Tasks for the selected day",
       "prevDay": "Previous day",
       "nextDay": "Next day",
-      "completeTask": "Mark complete",
-      "reopenTask": "Reopen task",
       "starred": "Starred",
       "dayEmptyTitle": "No tasks on this day",
       "dayEmptyDescription": "Click \"Add task\" to schedule something for this day.",

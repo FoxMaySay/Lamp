@@ -259,7 +259,7 @@ Lamp 统一使用 Lucide 图标，不允许混用其他图标库或使用 emoji 
 - 星期栏高 36px，使用卡片表面色，文字 12.5px；月历单元格最小高度 `96px`，内边距 6px，随任务条数量向下撑开，单元格之间用 `border-line-subtle` 分隔且不使用独立阴影；非本月单元格使用 `bg-canvas` 与弱化日期文字。
 - 日期按钮为 24px 圆形，文字 13px；今天使用 `bg-accent text-accent-ink` 的日期圆底，选中日期（非今天）使用 `bg-accent-soft text-accent-soft-foreground`。选中单元格使用 `bg-accent-faint` 与 `ring-1 ring-inset ring-accent`，不额外添加发光或阴影。
 - 单元格内任务条高 24px、水平内边距 8px、文字 12.5px / 18px、`rounded-md`，前置 6px 状态圆点：待办使用 `bg-surface-2 text-ink-soft`，进行中使用 `bg-warning-soft text-warning-soft-foreground`，已完成使用 `bg-success-soft text-success-soft-foreground`，已取消使用 `bg-surface-2 text-muted`；已完成和已取消任务使用删除线与弱化文字。每格最多显示 3 条，超出的条目折叠为 24px 的“还有 N 项”按钮。
-- 选中日期任务面板使用普通 Card 外观；面板头部使用 `bg-accent-faint` 和底部分隔线，日期数字使用 22px / 600，星期与年月使用 13px，今天使用 `bg-accent text-accent-ink` 胶囊。面板内任务行最小高度 40px、标题 14px，行内状态按钮 28px，图标 16px。
+- 选中日期任务面板使用普通 Card 外观；面板头部使用 `bg-accent-faint` 和底部分隔线，日期数字使用 22px / 600，星期与年月使用 13px，今天使用 `bg-accent text-accent-ink` 胶囊。面板内任务行最小高度 40px、标题 14px，前置状态图标 16px。点击任务行打开只读详情，沿用任务详情的布局与属性行规格。
 
 ### 笔记卡片
 

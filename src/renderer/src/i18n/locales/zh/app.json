@@ -81,6 +81,17 @@
         "nameZh": "中文",
         "nameEn": "English"
       },
+      "reminders": {
+        "title": "提醒",
+        "unfinished": "当天任务未完成提醒",
+        "time": "每日提醒时间",
+        "hour": "小时",
+        "minute": "分钟",
+        "description": "保持 Lamp 运行并允许系统通知。到设定时间时，通知会显示今天到期且仍处于待办或进行中的任务。",
+        "save": "保存",
+        "loadFailed": "读取提醒设置失败",
+        "saveFailed": "保存提醒设置失败"
+      },
       "rows": {
         "theme": "主题",
         "language": "语言",
@@ -200,8 +211,6 @@
       },
       "newTask": "新建任务",
       "composerPlaceholder": "接下来要做什么？",
-      "composerKey": "Enter",
-      "composerHint": "创建",
       "composerSubmit": "创建",
       "composerCancel": "取消",
       "statusAria": "更改状态",
@@ -230,6 +239,7 @@
         "urgent": "紧急"
       },
       "due": {
+        "label": "截止日期",
         "set": "设置截止日期",
         "today": "今天",
         "tomorrow": "明天",
@@ -298,8 +308,6 @@
       "dayPanelAria": "选中日期的任务",
       "prevDay": "前一天",
       "nextDay": "后一天",
-      "completeTask": "标记完成",
-      "reopenTask": "重新打开",
       "starred": "已加星标",
       "dayEmptyTitle": "这一天没有任务",
       "dayEmptyDescription": "点击「添加任务」，把要做的事安排到这一天。",

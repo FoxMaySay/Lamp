@@ -1,5 +1,5 @@
 /**
- * Settings-domain DTOs and closed sets: storage usage and desktop update state.
+ * Settings-domain DTOs and closed sets for local storage, reminders and desktop updates.
  *
  * Everything here is local to the device: there is no account, cloud sync or update server. Values
  * stay in English; translated copy lives in the renderer locale bundles.
@@ -25,6 +25,11 @@ export interface StorageOverviewDto {
   taskCount: number
   rows: StorageUsageRowDto[]
   totalBytes: number
+}
+
+export interface TaskReminderSettingsDto {
+  enabled: boolean
+  time: string
 }
 
 export interface UpdateStateDto {

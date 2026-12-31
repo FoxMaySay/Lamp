@@ -16,6 +16,7 @@ import { app, ipcMain, shell } from 'electron'
 import { DomainError, toApiErrorPayload } from './services/errors'
 import { createNote, deleteNote, listNotes, updateNote } from './services/note'
 import { createProject, deleteProject, listProjects, pinProject, renameProject } from './services/project'
+import { getTaskReminderSettings, updateTaskReminderSettings } from './services/reminders'
 import { compactStorage, getStorageOverview } from './services/storage'
 import {
   createTask,
@@ -121,6 +122,9 @@ export function registerIpcHandlers(store: LocalStore): void {
 
   handle('storage:overview', () => getStorageOverview(store))
   handle('storage:compact', () => compactStorage(store))
+
+  handle('reminders:settings', () => getTaskReminderSettings(store))
+  handle('reminders:update', settings => updateTaskReminderSettings(store, settings))
 
   handle('updates:state', () => getUpdateState(store))
   handle('updates:set-auto-check', enabled => setAutoCheckUpdates(store, enabled === true))

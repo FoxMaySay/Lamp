@@ -5,10 +5,9 @@
  * drifts across time zones; `completedAt` is set by the main process when a task enters the done
  * status and cleared when it leaves. The status array order is also the list group order.
  * `recurrence` repeats the task from `dueDate` onward; any value other than `none` requires a due
- * date. On an open recurring task, `dueDate` is its current occurrence: completing it turns that
- * row into a standalone non-recurring `done` task with `completedAt` and creates a new open row for
- * the next occurrence. `recurrenceAnchorDay` preserves the monthly day-of-month across short months. `TaskUpdateInput.occurrenceDate` pins the calendar
- * occurrence being completed (requires `status: 'done'`).
+ * date. On an open recurring task, `dueDate` is its current occurrence. Completing or canceling
+ * that occurrence stores it as a standalone terminal task and creates a new open row for the next
+ * occurrence. `recurrenceAnchorDay` preserves the monthly day-of-month across short months.
  *
  * Deleting marks `deletedAt` and keeps the row in the deleted-task bin until it is restored or
  * purged; the active list never sees a deleted task.
@@ -88,7 +87,6 @@ export interface TaskUpdateInput {
   starred?: boolean
   dueDate?: string | null
   recurrence?: TaskRecurrence
-  occurrenceDate?: string
 }
 
 export function isTaskStatus(value: unknown): value is TaskStatus {

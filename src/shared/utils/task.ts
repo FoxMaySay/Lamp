@@ -5,8 +5,8 @@
  * One comparator keeps the persisted list, the composable state and the grouped page in the same
  * order: status group first, then newest first within the group (done by completion time).
  * An open recurring series keeps one row whose `dueDate` is its current occurrence (so an overdue
- * series stays overdue). Completing it in the main process turns that row into a standalone `done`
- * record and creates the next open occurrence; future occurrences are derived on demand from
+ * series stays overdue). Completing or canceling it in the main process stores that row as a
+ * standalone terminal record and creates the next open occurrence. Future occurrences are derived from
  * `dueDate`, weekly by 7-day steps and monthly aligned to `recurrenceAnchorDay` clamped to month
  * length. Completed occurrences are ordinary `done` tasks with `completedAt`, so `stats.ts` counts
  * them without special cases.

@@ -217,7 +217,7 @@ function select(value: string | null): void {
           </button>
         </div>
 
-        <template v-if="props.dueDate">
+        <template v-if="props.dueDate && props.recurrence === 'none'">
           <div class="my-1.5 border-t border-line" />
 
           <Button

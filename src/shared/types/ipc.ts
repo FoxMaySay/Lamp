@@ -10,6 +10,7 @@ import type { NoteCreateInput, NoteDto, NoteUpdateInput } from './note'
 import type { ProjectCreateInput, ProjectDeleteResultDto, ProjectDto } from './project'
 import type {
   StorageOverviewDto,
+  TaskReminderSettingsDto,
   UpdateCheckResultDto,
   UpdateStateDto,
 } from './settings'
@@ -45,6 +46,11 @@ interface StorageApi {
   compact: () => Promise<ApiResult<StorageOverviewDto>>
 }
 
+interface RemindersApi {
+  settings: () => Promise<ApiResult<TaskReminderSettingsDto>>
+  update: (settings: TaskReminderSettingsDto) => Promise<ApiResult<TaskReminderSettingsDto>>
+}
+
 interface UpdatesApi {
   state: () => Promise<ApiResult<UpdateStateDto>>
   setAutoCheck: (enabled: boolean) => Promise<ApiResult<UpdateStateDto>>
@@ -57,5 +63,6 @@ export interface ElectronApi {
   tasks: TasksApi
   projects: ProjectsApi
   storage: StorageApi
+  reminders: RemindersApi
   updates: UpdatesApi
 }

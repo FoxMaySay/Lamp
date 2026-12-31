@@ -1,0 +1,10 @@
+{
+  "en": {
+    "title": "Unfinished tasks due today ({count})",
+    "moreTasks": "+{count} more"
+  },
+  "zh": {
+    "title": "今天还有 {count} 项任务未完成",
+    "moreTasks": "另有 {count} 项"
+  }
+}

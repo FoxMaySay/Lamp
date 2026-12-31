@@ -7,12 +7,13 @@
  */
 
 import { join } from 'node:path'
-import { electronApp, is, optimizer } from '@electron-toolkit/utils'
+import { is, optimizer } from '@electron-toolkit/utils'
 import { app, BrowserWindow, shell } from 'electron'
 import windowsIcon from '../../resources/icon-win.png?asset'
 import appIcon from '../../resources/icon.png?asset'
 import { LocalStore } from './data/store'
 import { registerIpcHandlers } from './ipc'
+import { startTaskReminders } from './services/reminders'
 import {
   getRestoreBounds,
   MIN_WINDOW_HEIGHT,
@@ -28,6 +29,7 @@ const icon = process.platform === 'win32'
 
 let mainWindow: BrowserWindow | null = null
 let flushing = false
+let stopTaskReminders: (() => void) | undefined
 let pendingWindowStateSave: Promise<void> = Promise.resolve()
 let windowStateTimer: ReturnType<typeof setTimeout> | null = null
 const WINDOW_STATE_SAVE_DELAY = 300
@@ -157,8 +159,11 @@ async function createWindow(): Promise<void> {
 
 app.setName('Lamp')
 
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.lamp.app')
+}
+
 app.whenReady().then(async () => {
-  electronApp.setAppUserModelId('com.lamp.app')
   if (process.platform === 'darwin') {
     app.dock?.setIcon(icon)
   }
@@ -169,6 +174,9 @@ app.whenReady().then(async () => {
 
   registerIpcHandlers(store)
   await createWindow()
+  if (!flushing) {
+    stopTaskReminders = startTaskReminders(store)
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -194,6 +202,7 @@ app.on('before-quit', (event) => {
   }
   flushing = true
   event.preventDefault()
+  stopTaskReminders?.()
   void persistWindowState(mainWindow)
     .then(() => store.flush())
     .catch((cause) => {

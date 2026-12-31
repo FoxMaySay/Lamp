@@ -1,27 +1,21 @@
 <script setup lang="ts">
 /**
  * Calendar page: month-first task calendar with per-day due tasks, paging, a selected-day agenda,
- * inline quick add, status filtering and the shared task detail dialog.
+ * inline quick add, status filtering and read-only task details.
  *
- * Every mutation persists through useTasks and updates the shared task list; a failure reloads the
- * list so the grid never keeps an optimistic value the store rejected. Tasks are grouped by local
- * due-date keys; open recurring tasks are expanded across matching current/future grid cells, while
- * canceled recurring tasks and standalone completed occurrence records only appear on their due
- * date, so a task without a due date never appears on the calendar. Sidebar project deletions
- * trigger a task reload via `projectsRevision`.
- * Future non-current occurrences of a recurring series cannot be toggled complete because advancing
- * the cursor past them would drop the pending current occurrence. Weekday labels count from Monday
+ * An open recurring task shows its stored status on its current due date and projects later
+ * occurrences as todo. Terminal tasks appear only on their stored due date. Sidebar project
+ * deletions trigger a task reload via `projectsRevision`. Weekday labels count from Monday
  * 2024-01-01, matching the Monday-first grid.
  */
 
 import type { CalendarDay } from '@renderer/lib/calendar'
-import type { TaskDto, TaskUpdateInput } from '@shared/types'
+import type { TaskDto } from '@shared/types'
 import CalendarTaskItem from '@renderer/components/calendar/CalendarTaskItem.vue'
 import PageHeader from '@renderer/components/layout/PageHeader.vue'
 import TaskDetailPanel from '@renderer/components/tasks/TaskDetailPanel.vue'
 import Alert from '@renderer/components/ui/Alert.vue'
 import Button from '@renderer/components/ui/Button.vue'
-import ConfirmDialog from '@renderer/components/ui/ConfirmDialog.vue'
 import EmptyState from '@renderer/components/ui/EmptyState.vue'
 import IconButton from '@renderer/components/ui/IconButton.vue'
 import Input from '@renderer/components/ui/Input.vue'
@@ -54,7 +48,7 @@ const EMPTY_TASKS: TaskDto[] = []
 
 const { t, locale } = useI18n()
 const toast = useToast()
-const { tasks, loading, error, load, create, update, remove } = useTasks()
+const { tasks, loading, error, load, create } = useTasks()
 const {
   projects,
   loading: projectsLoading,
@@ -78,13 +72,6 @@ const dayPanel = ref<HTMLElement | null>(null)
 const grid = ref<HTMLElement | null>(null)
 
 const selectedId = ref<string | null>(null)
-const selectedTask = computed<TaskDto | null>(() =>
-  tasks.value.find(task => task.id === selectedId.value) ?? null)
-
-const deleteTarget = ref<TaskDto | null>(null)
-const deleteOpen = ref(false)
-const deleteError = ref<{ cause: unknown } | null>(null)
-const deleting = ref(false)
 
 const filter = ref<CalendarFilter>('all')
 const filterSelection = computed<string>({
@@ -158,16 +145,13 @@ const tasksByDate = computed(() => {
     if (task.dueDate === null || !matchesFilter(task)) {
       continue
     }
+    push(task.dueDate, task)
     if (task.recurrence === 'none' || !isTaskOpen(task)) {
-      push(task.dueDate, task)
       continue
     }
     for (const key of gridKeys) {
-      if (key < todayKey.value && key !== task.dueDate) {
-        continue
-      }
-      if (taskOccursOnDate(task, key)) {
-        push(key, task)
+      if (key > task.dueDate && key >= todayKey.value && taskOccursOnDate(task, key)) {
+        push(key, { ...task, dueDate: key, status: 'todo' })
       }
     }
   }
@@ -175,6 +159,7 @@ const tasksByDate = computed(() => {
 })
 
 const selectedTasks = computed(() => dayTasks(selectedKey.value))
+const selectedTask = computed(() => selectedTasks.value.find(task => task.id === selectedId.value))
 
 onMounted(() => {
   void loadProjects().then(() => load())
@@ -388,40 +373,6 @@ function openTask(task: TaskDto, dateKey: string): void {
   selectedId.value = task.id
 }
 
-async function applyUpdate(task: TaskDto, input: TaskUpdateInput): Promise<void> {
-  try {
-    await update(task.id, input)
-  }
-  catch (cause) {
-    showFailure(cause)
-    await load()
-  }
-}
-
-function updateSelected(input: TaskUpdateInput): void {
-  const task = selectedTask.value
-  if (task) {
-    void applyUpdate(task, input)
-  }
-}
-
-function toggleDisabled(task: TaskDto, dateKey: string): boolean {
-  return task.recurrence !== 'none' && dateKey > todayKey.value && dateKey !== task.dueDate
-}
-
-function toggleComplete(task: TaskDto, dateKey: string): void {
-  if (toggleDisabled(task, dateKey)) {
-    return
-  }
-  if (task.status === 'done') {
-    void applyUpdate(task, { status: 'todo' })
-    return
-  }
-  void applyUpdate(task, task.recurrence === 'none'
-    ? { status: 'done' }
-    : { status: 'done', occurrenceDate: dateKey })
-}
-
 async function openComposer(): Promise<void> {
   composing.value = true
   await nextTick()
@@ -468,40 +419,6 @@ async function addTask(): Promise<void> {
   }
   finally {
     creating.value = false
-  }
-}
-
-function requestRemove(task: TaskDto): void {
-  deleteTarget.value = task
-  deleteError.value = null
-  deleteOpen.value = true
-}
-
-async function confirmDelete(): Promise<void> {
-  const target = deleteTarget.value
-  if (!target || deleting.value) {
-    return
-  }
-  deleting.value = true
-  deleteError.value = null
-  try {
-    await remove(target.id)
-    if (selectedId.value === target.id) {
-      selectedId.value = null
-    }
-    deleteOpen.value = false
-    deleteTarget.value = null
-    toast.show({
-      tone: 'success',
-      title: t('app.tasks.deleted'),
-    })
-  }
-  catch (cause) {
-    deleteError.value = { cause }
-    showFailure(cause)
-  }
-  finally {
-    deleting.value = false
   }
 }
 </script>
@@ -753,9 +670,7 @@ async function confirmDelete(): Promise<void> {
                   v-for="task in selectedTasks"
                   :key="task.id"
                   :task="task"
-                  :toggle-disabled="toggleDisabled(task, selectedKey)"
                   @select="openTask(task, selectedKey)"
-                  @toggle="toggleComplete(task, selectedKey)"
                 />
               </ul>
               <EmptyState
@@ -779,20 +694,9 @@ async function confirmDelete(): Promise<void> {
         :key="selectedTask.id"
         :task="selectedTask"
         :today-key="todayKey"
+        readonly
         @close="selectedId = null"
-        @update="updateSelected"
-        @remove="requestRemove(selectedTask)"
       />
     </div>
-
-    <ConfirmDialog
-      v-model:open="deleteOpen"
-      :title="t('app.tasks.confirmDelete.title')"
-      :message="t('app.tasks.confirmDelete.message')"
-      :confirm-text="t('app.tasks.confirmDelete.confirm')"
-      :loading="deleting"
-      :error="deleteError ? failureMessage(deleteError.cause) : ''"
-      @confirm="confirmDelete"
-    />
   </div>
 </template>

@@ -19,7 +19,6 @@ import ConfirmDialog from '@renderer/components/ui/ConfirmDialog.vue'
 import EmptyState from '@renderer/components/ui/EmptyState.vue'
 import IconButton from '@renderer/components/ui/IconButton.vue'
 import Input from '@renderer/components/ui/Input.vue'
-import Kbd from '@renderer/components/ui/Kbd.vue'
 import SegmentedControl from '@renderer/components/ui/SegmentedControl.vue'
 import { useProjects } from '@renderer/composables/useProjects'
 import { useTasks } from '@renderer/composables/useTasks'
@@ -391,10 +390,6 @@ function onKeydown(event: KeyboardEvent): void {
           class="flex-1"
           @keydown.esc.stop="closeComposer"
         />
-        <span class="hidden items-center gap-1 text-[12px] text-muted sm:flex">
-          <Kbd>{{ t('app.tasks.composerKey') }}</Kbd>
-          {{ t('app.tasks.composerHint') }}
-        </span>
         <Button type="button" variant="ghost" @click="closeComposer">
           {{ t('app.tasks.composerCancel') }}
         </Button>

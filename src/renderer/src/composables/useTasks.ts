@@ -6,12 +6,13 @@
  * the caller's toast handler. `load` / `loadDeleted` coalesce concurrent calls by chaining a fresh
  * read rather than dropping reloads, and sequence guards stop an older in-flight read from
  * overwriting a newer mutation result. Restoring a task returns it to both the bin and active list.
- * Completing a recurring task spawns a successor row on the server, so `update` reloads the list in
- * that case to pick up both the completed record and the next open occurrence.
+ * Completing or canceling a recurring task creates a successor row in the main process, so
+ * `update` reloads the list to pick up the next open occurrence.
  */
 
 import type { TaskCreateInput, TaskDto, TaskUpdateInput } from '@shared/types'
 import { call } from '@renderer/lib/api'
+import { isTaskStatusTerminal } from '@shared/types'
 import { sortTasks } from '@shared/utils/task'
 import { createGlobalState } from '@vueuse/core'
 import { ref } from 'vue'
@@ -67,18 +68,20 @@ export const useTasks = createGlobalState(() => {
   }
 
   async function update(taskId: string, input: TaskUpdateInput): Promise<TaskDto> {
-    const recurringCompletion = input.status === 'done'
-      && tasks.value.some(task =>
-        task.id === taskId && task.status !== 'done' && task.recurrence !== 'none')
+    const current = tasks.value.find(task => task.id === taskId)
+    const recurrence = input.recurrence ?? current?.recurrence
+    const advancesRecurrence = input.status !== undefined
+      && input.status !== current?.status
+      && isTaskStatusTerminal(input.status)
+      && recurrence !== undefined
+      && recurrence !== 'none'
     const updated = await call(window.api.tasks.update(taskId, input))
     loadSeq += 1
-    if (recurringCompletion) {
+    tasks.value = sortTasks(tasks.value.map(task => task.id === taskId
+      ? updated
+      : task))
+    if (advancesRecurrence) {
       await load()
-    }
-    else {
-      tasks.value = sortTasks(tasks.value.map(task => task.id === taskId
-        ? updated
-        : task))
     }
     return updated
   }

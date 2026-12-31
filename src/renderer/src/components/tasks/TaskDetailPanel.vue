@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * Task detail dialog with a Linear-style two-column layout: editable task content on the left
- * and task properties on the right, including status, priority, and due date.
+ * Task detail dialog with editable and read-only views of task content and properties.
  *
  * Title and description save on blur or the save shortcut, never per keystroke, because every task
  * mutation rewrites the whole local graph. The preview reads the persisted description.
@@ -36,6 +35,7 @@ import { useI18n } from 'vue-i18n'
 const props = defineProps<{
   task: TaskDto
   todayKey: string
+  readonly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -80,6 +80,24 @@ const priorityOptions = computed(() => TASK_PRIORITIES.map(value => ({
 const dueText = computed(() => buildTaskDueText(props.task, props.todayKey, locale.value, t))
 const dueLabel = computed(() => dueText.value.label || t('app.tasks.due.set'))
 const dueTriggerLabel = computed(() => dueText.value.ariaLabel)
+const readonlyProperties = computed(() => [
+  {
+    label: t('app.tasks.detail.statusLabel'),
+    value: t(`app.tasks.status.${props.task.status}`),
+    ...TASK_STATUS_META[props.task.status],
+  },
+  {
+    label: t('app.tasks.detail.priorityLabel'),
+    value: t(`app.tasks.priority.${TASK_PRIORITY_KEYS[props.task.priority]}`),
+    ...TASK_PRIORITY_META[props.task.priority],
+  },
+  {
+    label: t('app.tasks.due.label'),
+    value: dueText.value.label,
+    icon: Calendar,
+    className: 'text-ink-soft',
+  },
+])
 
 function saveTitle(): void {
   const next = titleDraft.value
@@ -126,7 +144,7 @@ function onPriority(value: string | undefined): void {
 }
 
 async function startDescriptionEdit(event: Event): Promise<void> {
-  if (event.target instanceof Element && event.target.closest('a')) {
+  if (props.readonly || (event.target instanceof Element && event.target.closest('a'))) {
     return
   }
   event.preventDefault()
@@ -197,7 +215,10 @@ function onOpenChange(open: boolean): void {
     @update:open="onOpenChange"
   >
     <template #header-title>
-      <div class="-ml-2">
+      <p v-if="props.readonly" class="break-words text-[22px] font-semibold leading-tight text-ink">
+        {{ props.task.title }}
+      </p>
+      <div v-else class="-ml-2">
         <Input
           v-model="titleDraft"
           variant="plain"
@@ -212,7 +233,7 @@ function onOpenChange(open: boolean): void {
       </div>
     </template>
 
-    <template #header-actions>
+    <template v-if="!props.readonly" #header-actions>
       <Button type="button" variant="danger-soft" @click="emit('remove')">
         <Trash2 class="size-4 shrink-0" :stroke-width="1.8" aria-hidden="true" />
         {{ t('app.tasks.detail.delete') }}
@@ -237,13 +258,13 @@ function onOpenChange(open: boolean): void {
 
           <div
             v-show="!editingDescription"
-            class="w-full cursor-text rounded-xl bg-surface text-ink shadow-field transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus"
-            :class="descriptionLayout"
-            role="textbox"
-            aria-readonly="true"
-            aria-multiline="true"
-            tabindex="0"
-            :aria-label="t('app.tasks.detail.descriptionLabel')"
+            class="w-full rounded-xl bg-surface text-ink shadow-field"
+            :class="[descriptionLayout, !props.readonly && 'cursor-text transition-shadow outline-none hover:shadow-field-hover focus-visible:shadow-field-focus']"
+            :role="props.readonly ? undefined : 'textbox'"
+            :aria-readonly="props.readonly ? undefined : true"
+            :aria-multiline="props.readonly ? undefined : true"
+            :tabindex="props.readonly ? undefined : 0"
+            :aria-label="props.readonly ? undefined : t('app.tasks.detail.descriptionLabel')"
             @click="startDescriptionEdit"
             @keydown.enter="startDescriptionEdit"
           >
@@ -265,7 +286,24 @@ function onOpenChange(open: boolean): void {
       </div>
 
       <aside class="min-w-0 self-start md:w-64">
-        <div class="flex flex-col gap-1">
+        <div v-if="props.readonly" class="flex flex-col gap-1">
+          <div
+            v-for="property in readonlyProperties"
+            :key="property.label"
+            class="flex min-h-8 items-center gap-2 px-2 text-[13px] text-ink-soft"
+          >
+            <component
+              :is="property.icon"
+              class="size-4 shrink-0"
+              :class="property.className"
+              :stroke-width="1.8"
+              aria-hidden="true"
+            />
+            <span class="sr-only">{{ property.label }}</span>
+            <span>{{ property.value }}</span>
+          </div>
+        </div>
+        <div v-else class="flex flex-col gap-1">
           <Select
             :model-value="props.task.status"
             :options="statusOptions"

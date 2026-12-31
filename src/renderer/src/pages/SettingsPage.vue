@@ -1,17 +1,13 @@
 <script setup lang="ts">
 /**
- * Settings hub: a single grouped list on the left-free layout, with the storage detail pane
- * replacing the list content.
- *
- * Every control has a real effect: theme and locale write the stored preferences, the update
- * toggles go through IPC to the local SQLite store, and the update check only verifies the bundled
- * offline version.
+ * Groups preferences and opens storage and deleted-task details in the settings page.
  */
 
 import type { ThemePreference } from '@renderer/composables/useAppearance'
 import type { AppLocale } from '@renderer/i18n'
 import PageHeader from '@renderer/components/layout/PageHeader.vue'
 import DeletedTasksPanel from '@renderer/components/settings/DeletedTasksPanel.vue'
+import RemindersSettingsPanel from '@renderer/components/settings/RemindersSettingsPanel.vue'
 import SettingsListRow from '@renderer/components/settings/SettingsListRow.vue'
 import SettingsSectionCard from '@renderer/components/settings/SettingsSectionCard.vue'
 import SettingsSelectionDialog from '@renderer/components/settings/SettingsSelectionDialog.vue'
@@ -183,7 +179,7 @@ function closeUpdateDialog(value: boolean): void {
           <DeletedTasksPanel v-else-if="detail === 'deleted'" />
         </template>
 
-        <template v-else>
+        <div v-else class="flex flex-col gap-4">
           <SettingsSectionCard>
             <SettingsListRow
               :icon="Palette"
@@ -238,7 +234,8 @@ function closeUpdateDialog(value: boolean): void {
               @click="update.check()"
             />
           </SettingsSectionCard>
-        </template>
+          <RemindersSettingsPanel />
+        </div>
       </div>
     </div>
 

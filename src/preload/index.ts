@@ -18,6 +18,7 @@ import type {
   StorageOverviewDto,
   TaskCreateInput,
   TaskDto,
+  TaskReminderSettingsDto,
   TaskUpdateInput,
   UpdateCheckResultDto,
   UpdateStateDto,
@@ -72,6 +73,11 @@ const api: ElectronApi = {
   storage: {
     overview: () => invoke<StorageOverviewDto>('storage:overview'),
     compact: () => invoke<StorageOverviewDto>('storage:compact'),
+  },
+
+  reminders: {
+    settings: () => invoke<TaskReminderSettingsDto>('reminders:settings'),
+    update: settings => invoke<TaskReminderSettingsDto>('reminders:update', settings),
   },
 
   updates: {
